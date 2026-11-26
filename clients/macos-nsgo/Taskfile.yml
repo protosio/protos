@@ -1,0 +1,78 @@
+version: "3"
+
+# Prototype Protos macOS client on NSGo. It links the Go core in-process and
+# builds without cgo. The module is kept out of go.work (it needs Go 1.27.3,
+# the workspace pins 1.26), so every command runs with GOWORK=off.
+
+vars:
+  GO_TAGS: dolt_purego_zstd,gms_pure_go
+  BIN_DIR: build/bin
+
+env:
+  GOWORK: "off"
+  CGO_ENABLED: "0"
+
+tasks:
+  deps:
+    desc: Resolve the module graph and pin the nsgo tool
+    cmds:
+      - go get -tool github.com/nsgo-dev/nsgo/cmd/nsgo@v0.3.0
+      - go mod tidy
+
+  vet:
+    desc: Vet the prototype with the canonical tags
+    cmds:
+      - go vet -tags {{.GO_TAGS}} ./...
+
+  build:
+    desc: Build the macOS .app package with nsgo (CGO_ENABLED=0)
+    cmds:
+      - go tool nsgo build -target macos_arm64 -installers=false -channel none {{.CLI_ARGS}}
+
+  build:bin:
+    desc: Build the bare executable and print its build settings and size
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - go build -trimpath -ldflags "-s -w" -tags {{.GO_TAGS}} -o {{.BIN_DIR}}/protos-macos .
+      - go version -m {{.BIN_DIR}}/protos-macos | grep -E "CGO_ENABLED|-tags|GOOS|GOARCH|nsgo-dev/nsgo "
+      - ls -lh {{.BIN_DIR}}/protos-macos
+
+  run:
+    desc: Run the prototype with nsgo dev (hot reload) against ~/.protos
+    cmds:
+      - go tool nsgo dev {{.CLI_ARGS}}
+
+  run:smoke:
+    desc: Launch the built app on a throwaway data dir for SMOKE_SECONDS, then stop it and print its log
+    vars:
+      SMOKE_SECONDS: '{{.SMOKE_SECONDS | default "20"}}'
+    cmds:
+      - |
+        set -eu
+        app="dist/Protos-0.1.0-macos_arm64/Protos.app/Contents/MacOS/Protos"
+        [ -x "$app" ] || { echo "Built app not found at $app. Run build first." >&2; exit 1; }
+        data_dir="$(mktemp -d)"
+        log="$data_dir/app.log"
+        PROTOS_FLUTTER_DATA_DIR="$data_dir" "$app" >"$log" 2>&1 &
+        pid=$!
+        sleep {{.SMOKE_SECONDS}}
+        if kill -0 "$pid" 2>/dev/null; then
+          echo "app still running after {{.SMOKE_SECONDS}}s (pid $pid); stopping it"
+          kill "$pid"
+          for _ in 1 2 3 4 5; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "app ignored SIGTERM for 5s; sending SIGKILL"
+            kill -9 "$pid"
+          fi
+          wait "$pid" 2>/dev/null || true
+        else
+          wait "$pid" && status=0 || status=$?
+          echo "app exited early with status $status"
+        fi
+        echo "--- data dir: $data_dir"; ls "$data_dir"
+        echo "--- log"; tail -40 "$log"
+
+  run:built:
+    desc: Launch the last nsgo build
+    cmds:
+      - open dist/Protos-0.1.0-macos_arm64/Protos.app

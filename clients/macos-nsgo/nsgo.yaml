@@ -1,0 +1,18 @@
+name: Protos
+id: io.protos.macos.nsgo
+version: 0.1.0
+
+dev:
+  target: native
+
+build:
+  output: dist
+  targets: [macos_arm64]
+  # The canonical pure-Go Dolt/Swarmion tags (see core/Taskfile.yaml).
+  tags: [dolt_purego_zstd, gms_pure_go]
+
+# NSGo refuses dependencies whose license text it cannot classify, which
+# includes Swarmion and Protos themselves (no LICENSE yet). Warn for the
+# prototype; a release build needs a reviewed licenses.allow list instead.
+licenses:
+  unknown: warn
