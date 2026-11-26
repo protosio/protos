@@ -24,6 +24,11 @@ tasks:
     cmds:
       - go vet -tags {{.GO_TAGS}} ./...
 
+  test:
+    desc: Drive the client headlessly against a real embedded core (nsgotest)
+    cmds:
+      - go test -count=1 -timeout 10m -tags {{.GO_TAGS}} {{.CLI_ARGS}} ./...
+
   build:
     desc: Build the macOS .app package with nsgo (CGO_ENABLED=0)
     cmds:
