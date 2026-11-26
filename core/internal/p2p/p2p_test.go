@@ -19,8 +19,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
 	ma "github.com/multiformats/go-multiaddr"
-	swarmionapp "github.com/nustiueudinastea/swarmion/runtime"
-	swarmiontransport "github.com/nustiueudinastea/swarmion/transports"
+	swarmiontransport "github.com/nustiueudinastea/swarmion/transport"
 	"github.com/protosio/protos/internal/config"
 	"github.com/protosio/protos/internal/db"
 	p2pproto "github.com/protosio/protos/internal/p2p/proto"
@@ -749,19 +748,6 @@ func TestTofuTransportAddrsPreferTCPBeforeQUIC(t *testing.T) {
 	}
 }
 
-func TestGetRuntimeStateRequiresStrictCatchUp(t *testing.T) {
-	wantErr := fmt.Errorf("strict catch-up failed")
-	server := &Server{DB: runtimeStateExternalDB{strictErr: wantErr}}
-
-	_, err := server.GetRuntimeState(context.Background(), &p2pproto.GetRuntimeStateRequest{})
-	if err == nil {
-		t.Fatal("GetRuntimeState returned nil error, want strict catch-up error")
-	}
-	if err.Error() != wantErr.Error() {
-		t.Fatalf("GetRuntimeState error = %v, want %v", err, wantErr)
-	}
-}
-
 func TestGetRuntimeStateExposesEventReceiptContentDissentObservations(t *testing.T) {
 	t.Parallel()
 
@@ -774,6 +760,29 @@ func TestGetRuntimeStateExposesEventReceiptContentDissentObservations(t *testing
 	}
 	if got := response.GetState().GetEventReceiptContentDissentObservations(); got != 13 {
 		t.Fatalf("event receipt content dissent observations = %d, want 13", got)
+	}
+}
+
+func TestGetRuntimeStateReportsPlacementFlipsAndParticipation(t *testing.T) {
+	t.Parallel()
+
+	server := &Server{DB: runtimeStateExternalDB{
+		eventReceiptMetrics: db.EventReceiptMetrics{AcceptedOutcomes: 5, RejectedOutcomes: 1, RewoundOutcomes: 2, LifecycleRewoundOutcomes: 1},
+	}}
+	response, err := server.GetRuntimeState(context.Background(), &p2pproto.GetRuntimeStateRequest{})
+	if err != nil {
+		t.Fatalf("GetRuntimeState() error = %v", err)
+	}
+	state := response.GetState()
+	if trace := state.GetContentSyncTrace(); len(trace) != 1 || !strings.Contains(trace[0], "rewound=2") || !strings.Contains(trace[0], "lifecycle_rewound=1") {
+		t.Fatalf("content sync trace = %v, want the outcome counters", trace)
+	}
+	participating := map[string]bool{}
+	for _, status := range state.GetPeerStatuses() {
+		participating[status.GetPeerId()] = status.GetParticipating()
+	}
+	if !participating["peer-a"] || participating["peer-b"] {
+		t.Fatalf("participation = %v, want peer-a only", participating)
 	}
 }
 
@@ -1594,8 +1603,11 @@ var blockingGRPCServiceDesc = grpc.ServiceDesc{
 
 type runtimeStateExternalDB struct {
 	testExternalDB
-	strictErr           error
 	eventReceiptMetrics db.EventReceiptMetrics
+}
+
+func (f runtimeStateExternalDB) SwarmionStatus(context.Context) (db.SwarmionStatus, bool) {
+	return db.SwarmionStatus{PeerID: "local-peer", RoutedPeers: []string{"peer-a", "peer-b"}, ParticipatingPeers: []string{"peer-a"}}, true
 }
 
 type fakeImagesClient struct{}
@@ -1622,12 +1634,6 @@ func (f testExternalDB) ExecuteSQL(context.Context, string, int) (db.SQLResult, 
 	return db.SQLResult{}, nil
 }
 func (f testExternalDB) GetLastCommit(string) (db.Commit, error) { return db.Commit{}, nil }
-func (f testExternalDB) CatchUpCheckpoint(context.Context, string) error {
-	return nil
-}
-func (f testExternalDB) CatchUpCheckpointStrict(context.Context, string) error {
-	return nil
-}
 func (f testExternalDB) InitFromPeerContext(context.Context, string, []string) error { return nil }
 func (f testExternalDB) EnableGRPCServers(*grpc.Server) error {
 	return nil
@@ -1639,26 +1645,6 @@ func (f testExternalDB) RepositoryReadiness() db.RepositoryReadiness {
 		readiness.Initialized = true
 	}
 	return readiness
-}
-
-func (f runtimeStateExternalDB) CatchUpCheckpointStrict(context.Context, string) error {
-	return f.strictErr
-}
-
-func (f runtimeStateExternalDB) SwarmionStatus() (swarmionapp.Status, bool) {
-	return swarmionapp.Status{}, true
-}
-
-func (f runtimeStateExternalDB) SwarmionCompatibility(context.Context) ([]swarmionapp.ManifestCompatibility, error) {
-	return nil, nil
-}
-
-func (f runtimeStateExternalDB) SwarmionPeerStatus(context.Context) ([]swarmionapp.PeerStatus, error) {
-	return nil, nil
-}
-
-func (f runtimeStateExternalDB) SwarmionContentSyncTrace() ([]string, bool) {
-	return nil, false
 }
 
 func (f runtimeStateExternalDB) EventReceiptMetrics() db.EventReceiptMetrics {

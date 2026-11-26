@@ -5,7 +5,7 @@ import (
 
 	libp2pnetwork "github.com/libp2p/go-libp2p/core/network"
 
-	"github.com/nustiueudinastea/swarmion/transports"
+	"github.com/nustiueudinastea/swarmion/transport"
 )
 
 type stream struct {
@@ -24,16 +24,16 @@ func (s *stream) Write(payload []byte) (int, error) {
 	return s.raw.Write(payload)
 }
 
-func (s *stream) LocalPeer() transports.PeerID {
-	return transports.PeerID(s.raw.Conn().LocalPeer().String())
+func (s *stream) LocalPeer() transport.PeerID {
+	return transport.PeerID(s.raw.Conn().LocalPeer().String())
 }
 
-func (s *stream) RemotePeer() transports.PeerID {
-	return transports.PeerID(s.raw.Conn().RemotePeer().String())
+func (s *stream) RemotePeer() transport.PeerID {
+	return transport.PeerID(s.raw.Conn().RemotePeer().String())
 }
 
-func (s *stream) Protocol() transports.ProtocolID {
-	return transports.ProtocolID(s.raw.Protocol())
+func (s *stream) Protocol() transport.ProtocolID {
+	return transport.ProtocolID(s.raw.Protocol())
 }
 
 func (s *stream) SetDeadline(deadline time.Time) error {
@@ -64,4 +64,4 @@ func (s *stream) Close() error {
 	return s.raw.Close()
 }
 
-var _ transports.Stream = (*stream)(nil)
+var _ transport.Stream = (*stream)(nil)

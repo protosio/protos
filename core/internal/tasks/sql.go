@@ -71,8 +71,8 @@ func createTaskRecoveryEventInsertMapper(record Record, event Event) db.InsertMa
 		return sq.InsertInto(e).
 			Columns(e.ID, e.TASK_ID, e.STATUS, e.MESSAGE, e.PROGRESS, e.DETAILS, e.CREATED_AT).
 			Select(sq.Select(
-				sq.Expr("{}", db.MustUUIDBytes(event.ID)),
-				sq.Expr("{}", db.MustUUIDBytes(event.TaskID)),
+				sq.Expr("{}", db.MustCanonicalUUID(event.ID)),
+				sq.Expr("{}", db.MustCanonicalUUID(event.TaskID)),
 				sq.Expr("{}", string(event.Status)),
 				sq.Expr("{}", event.Message),
 				sq.Expr("{}", event.Progress),
@@ -92,8 +92,8 @@ func createTaskEventInsertMapper(event Event) db.InsertMapper {
 	return func() sq.InsertQuery {
 		e := sq.New[db.TASK_EVENT]("")
 		return sq.InsertInto(e).ColumnValues(func(col *sq.Column) {
-			col.SetBytes(e.ID, db.MustUUIDBytes(event.ID))
-			col.SetBytes(e.TASK_ID, db.MustUUIDBytes(event.TaskID))
+			col.SetString(e.ID, db.MustCanonicalUUID(event.ID))
+			col.SetString(e.TASK_ID, db.MustCanonicalUUID(event.TaskID))
 			col.SetString(e.STATUS, string(event.Status))
 			col.SetString(e.MESSAGE, event.Message)
 			col.SetInt(e.PROGRESS, event.Progress)
@@ -129,7 +129,7 @@ func selectTaskRecordsContext(ctx context.Context, database *db.DB, filters task
 
 	for _, id := range filters.IDs {
 		if id = strings.TrimSpace(id); id != "" {
-			idBytes, err := db.UUIDBytes(id)
+			idBytes, err := db.CanonicalUUID(id)
 			if err != nil {
 				addPredicate("1 = ?", 0)
 			} else {
@@ -172,7 +172,7 @@ func selectTaskRecordsContext(ctx context.Context, database *db.DB, filters task
 }
 
 func selectTaskEvents(database *db.DB, taskID string) ([]Event, error) {
-	taskIDBytes, err := db.UUIDBytes(strings.TrimSpace(taskID))
+	taskIDBytes, err := db.CanonicalUUID(strings.TrimSpace(taskID))
 	if err != nil {
 		return nil, fmt.Errorf("invalid task id %q: %w", taskID, err)
 	}
@@ -258,7 +258,7 @@ func scanTaskEventRow(rows *stdsql.Rows) (Event, error) {
 }
 
 func setTaskColumns(col *sq.Column, t db.TASK, record Record) {
-	col.SetBytes(t.ID, db.MustUUIDBytes(record.ID))
+	col.SetString(t.ID, db.MustCanonicalUUID(record.ID))
 	col.SetString(t.TASK_STREAM, record.Stream)
 	col.SetString(t.SUBJECT_TYPE, record.SubjectType)
 	col.SetString(t.SUBJECT_ID, record.SubjectID)

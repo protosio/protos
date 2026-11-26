@@ -8,11 +8,11 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
-	swarmion "github.com/nustiueudinastea/swarmion/runtime"
 	pbApic "github.com/protosio/protos/apic/proto"
 	"github.com/protosio/protos/internal/db"
 	"github.com/protosio/protos/internal/invitations"
@@ -252,9 +252,6 @@ func (b *Backend) JoinOrganisation(ctx context.Context, in *pbApic.JoinOrganisat
 	}
 	if err := b.protosClient.DB.InitFromPeer(nearby.PeerID, nearby.SwarmionAddrs); err != nil {
 		return nil, fmt.Errorf("join organisation from %s: %w", nearby.PeerID, err)
-	}
-	if err := b.protosClient.DB.CatchUpCheckpoint(ctx, "join organisation user/device registration"); err != nil {
-		return nil, fmt.Errorf("sync organisation state after joining: %w", err)
 	}
 	if err := b.ensureJoinedUserDevice(in.GetUsername(), in.GetName(), joinMode, nearby.TargetUserID); err != nil {
 		return nil, err
@@ -972,7 +969,7 @@ func (b *Backend) runtimeRoutedPeerIDs() map[string]struct{} {
 	if b == nil || b.protosClient == nil || b.protosClient.DB == nil {
 		return out
 	}
-	status, ok := b.protosClient.DB.SwarmionStatus()
+	status, ok := b.protosClient.DB.SwarmionStatus(context.Background())
 	if !ok {
 		return out
 	}
@@ -1960,59 +1957,42 @@ func networkStateFromP2PProto(state *p2pproto.NetworkState) *pbApic.NetworkState
 	return out
 }
 
-func (b *Backend) localRuntimeState(ctx context.Context, allowStale bool) (*pbApic.RuntimeState, error) {
-	var readErr error
-	if err := b.protosClient.DB.CatchUpCheckpointStrict(ctx, "apic get runtime state"); err != nil {
-		if !allowStale || !db.IsRetryableCheckpointCatchUp(err) {
-			return nil, err
-		}
-		readErr = err
-	}
-	status, ok := b.protosClient.DB.SwarmionStatus()
+func (b *Backend) localRuntimeState(ctx context.Context, _ bool) (*pbApic.RuntimeState, error) {
+	status, ok := b.protosClient.DB.SwarmionStatus(ctx)
 	if !ok {
 		return nil, fmt.Errorf("swarmion status is not available")
 	}
+	metrics := b.protosClient.DB.EventReceiptMetrics()
 	out := &pbApic.RuntimeState{
-		PeerId:                       status.PeerID,
-		ManifestDigest:               status.ManifestDigest,
-		CheckpointRootHash:           status.CheckpointRootHash.String(),
-		TentativeRootHash:            status.TentativeRootHash.String(),
-		ProtocolCheckpointRootHash:   status.RuntimeCheckpointDesiredRootHash.String(),
-		DurableMainRootHash:          status.DurableMainRootHash.String(),
-		StateProviders:               append([]string(nil), status.StateProviders...),
-		RoutedPeers:                  append([]string(nil), status.RoutedPeers...),
-		ParticipatingPeers:           append([]string(nil), status.ParticipatingPeers...),
-		LogicalPeers:                 append([]string(nil), status.LogicalPeers...),
-		LogicalPeerTarget:            int32(status.LogicalPeerTarget),
-		RuntimeRefreshPending:        status.RuntimeRefreshPending,
-		RuntimeRefreshLastError:      status.RuntimeRefreshLastError,
-		RuntimeCheckpointPending:     status.RuntimeCheckpointMaterializePending,
-		RuntimeCheckpointLastError:   status.RuntimeCheckpointMaterializeLastError,
-		RuntimeMaterializationPolicy: status.RuntimeCheckpointMaterializationPolicy.String(),
-		ProtocolCheckpointDigest:     formatRuntimeDigest(status.ProtocolCheckpointDigest),
-		ReadConsistency:              runtimeReadConsistency(readErr),
+		PeerId:                     status.PeerID,
+		ManifestDigest:             status.GenesisDigest,
+		CheckpointRootHash:         status.Head.Root,
+		ProtocolCheckpointRootHash: status.Head.Root,
+		DurableMainRootHash:        status.Head.Root,
+		RoutedPeers:                append([]string(nil), status.RoutedPeers...),
+		ParticipatingPeers:         append([]string(nil), status.ParticipatingPeers...),
+		RuntimeRefreshLastError:    status.LastError,
+		ReadConsistency:            runtimeReadConsistency(nil),
+		// Placement flips of this peer's writes: Swarmion placement is not
+		// final, and these counters measure how often that matters.
+		ContentSyncTrace: []string{fmt.Sprintf(
+			"outcomes accepted=%d rejected=%d rewound=%d lifecycle_rewound=%d lifecycle_rejected=%d",
+			metrics.AcceptedOutcomes, metrics.RejectedOutcomes, metrics.RewoundOutcomes,
+			metrics.LifecycleRewoundOutcomes, metrics.LifecycleRejectedOutcomes,
+		)},
 	}
 	if b.protosClient.P2PManager != nil {
 		out.PhysicalConnectedPeers = b.protosClient.P2PManager.PhysicalConnectedPeerIDs()
 	}
-	applyEventReceiptMetrics(out, b.protosClient.DB.EventReceiptMetrics())
-	if readErr != nil {
-		out.ReadError = readErr.Error()
-	}
-	if status.Fatal != nil {
-		out.FatalState = status.Fatal.State
-	} else {
-		out.FatalState = status.FatalState.String()
-	}
-
-	if readErr == nil || ctx.Err() == nil {
-		peerStatuses, err := b.protosClient.DB.SwarmionPeerStatus(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, peerStatus := range peerStatuses {
-			out.PeerStatuses = append(out.PeerStatuses, runtimePeerStatusFromSwarmion(peerStatus))
-		}
+	applyEventReceiptMetrics(out, metrics)
+	for _, peerID := range status.RoutedPeers {
+		participating := slices.Contains(status.ParticipatingPeers, peerID)
+		out.PeerStatuses = append(out.PeerStatuses, &pbApic.RuntimePeerStatus{
+			PeerId:        peerID,
+			Routed:        true,
+			Participating: participating,
+			Compatible:    participating,
+		})
 	}
 	peerIDs, err := db.GetActiveRuntimePeerIDs(b.protosClient.DB)
 	if err != nil {
@@ -2022,51 +2002,17 @@ func (b *Backend) localRuntimeState(ctx context.Context, allowStale bool) (*pbAp
 	if err != nil {
 		return nil, err
 	}
-	if readErr == nil || ctx.Err() == nil {
-		compatibility, err := b.protosClient.DB.SwarmionCompatibility(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, item := range compatibility {
-			out.Compatibility = append(out.Compatibility, &pbApic.RuntimeCompatibility{
-				PeerId:       item.PeerID,
-				LocalDigest:  item.LocalDigest,
-				RemoteDigest: item.RemoteDigest,
-				Compatible:   item.Compatible,
-				Blocking:     item.Blocking,
-				Reason:       item.Reason,
-			})
-		}
-	}
 	filterRuntimePeerSurface(out, peerIDs)
 	addKnownRuntimePeerStatuses(out, peerIDs)
 	annotateRuntimePeerReplication(out, metadata)
-	if trace, ok := b.protosClient.DB.SwarmionContentSyncTrace(); ok {
-		out.ContentSyncTrace = append([]string(nil), trace...)
-	}
 	return out, nil
-}
-
-func runtimePeerStatusFromSwarmion(peerStatus swarmion.PeerStatus) *pbApic.RuntimePeerStatus {
-	return &pbApic.RuntimePeerStatus{
-		PeerId:               peerStatus.PeerID,
-		StateProvider:        peerStatus.StateProvider,
-		Compatible:           peerStatus.Compatible,
-		Incompatible:         peerStatus.Incompatible,
-		Addresses:            append([]string(nil), peerStatus.Addresses...),
-		Reason:               peerStatus.Reason,
-		Routed:               peerStatus.Routed,
-		Participating:        peerStatus.Participating,
-		Logical:              peerStatus.Logical,
-		LastRoutedAtUnixNano: runtimeLastRoutedAtUnixNano(peerStatus.LastRoutedAt),
-	}
 }
 
 func runtimeReadConsistency(readErr error) string {
 	if readErr != nil {
 		return "stale"
 	}
-	return "checkpointed"
+	return "live"
 }
 
 func filterRuntimePeerSurface(out *pbApic.RuntimeState, peerIDs map[string]struct{}) {

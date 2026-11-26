@@ -201,14 +201,17 @@ func publishOperationFactAndWaitDurable(t *testing.T, store *db.DB, fact Operati
 	if err != nil {
 		t.Fatalf("publish operation fact: %v", err)
 	}
+	if !receipt.Committed {
+		t.Fatalf("operation fact was not placed: %+v", receipt)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	observation, err := store.WaitForPublishedWriteApplied(ctx, receipt, "operation fact checkpoint test")
-	if err != nil {
-		t.Fatalf("wait for operation fact durable checkpoint: %v", err)
+	if err := store.Flush(ctx); err != nil {
+		t.Fatalf("flush operation fact: %v", err)
 	}
-	if !observation.Status.AppliedDurably || observation.Status.DurableCheckpointCommitID == "" {
-		t.Fatalf("operation fact did not reach an exact durable checkpoint: %+v", observation.Status)
+	head, err := store.HeadCheckpoint(ctx)
+	if err != nil || head.Commit == "" {
+		t.Fatalf("read materialized checkpoint: %+v %v", head, err)
 	}
-	return observation.Status.DurableCheckpointCommitID
+	return head.Commit
 }

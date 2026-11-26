@@ -6,11 +6,11 @@ import (
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/protocol"
-	"github.com/nustiueudinastea/swarmion/transports"
+	"github.com/nustiueudinastea/swarmion/transport"
 	"github.com/protosio/protos/internal/swarmionlink"
 )
 
-func (p2p *P2P) registerProtocolScope(registry *swarmionlink.Registry) (transports.Registration, error) {
+func (p2p *P2P) registerProtocolScope(registry *swarmionlink.Registry) (transport.Registration, error) {
 	listener, controlHandler, err := registry.NewApplicationListener(
 		protosRPCProtocol,
 		func(_ context.Context, stream network.Stream) error {
@@ -18,7 +18,7 @@ func (p2p *P2P) registerProtocolScope(registry *swarmionlink.Registry) (transpor
 				return nil
 			}
 			log.Warnf("rejecting Protos control stream from unadmitted peer %s", stream.Conn().RemotePeer())
-			return transports.ErrPolicyDenied
+			return transport.ErrPolicyDenied
 		},
 	)
 	if err != nil {

@@ -10,7 +10,7 @@ func createAppInsertMapper(app App) db.InsertMapper {
 		a := sq.New[db.APP]("")
 		mapper := func(col *sq.Column) {
 			col.SetString(a.NAME, app.Name)
-			col.SetBytes(a.ID, db.MustUUIDBytes(app.ID))
+			col.SetString(a.ID, db.MustCanonicalUUID(app.ID))
 			col.SetString(a.INSTALLER_REF, app.InstallerRef)
 			col.SetString(a.INSTANCE_ID, app.InstanceID)
 			col.SetString(a.DESIRED_STATUS, app.DesiredStatus)
@@ -51,7 +51,7 @@ func createAppQueryMapper(predicates []sq.Predicate) db.QueryMapper[App] {
 		mapper := func(row *sq.Row) App {
 			return App{
 				Name:          row.StringField(a.NAME),
-				ID:            db.UUIDString(row.BytesField(a.ID)),
+				ID:            row.StringField(a.ID),
 				InstallerRef:  row.StringField(a.INSTALLER_REF),
 				InstanceID:    row.StringField(a.INSTANCE_ID),
 				DesiredStatus: row.StringField(a.DESIRED_STATUS),

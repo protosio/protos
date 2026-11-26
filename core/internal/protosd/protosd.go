@@ -713,18 +713,8 @@ func (dbn *DBNotifier) Notify() {
 		return
 	}
 
-	catchUpCtx, catchUpCancel := context.WithTimeout(context.Background(), 10*time.Second)
-	catchUpErr := dbn.database.CatchUpCheckpointStrict(catchUpCtx, "database notifier reconcile")
-	catchUpCancel()
-	if catchUpErr != nil {
-		if db.IsRetryableCheckpointCatchUp(catchUpErr) {
-			log.Debugf("deferred database notifier reconcile after retryable checkpoint catch-up: %s", catchUpErr.Error())
-		} else {
-			log.Error(fmt.Errorf("failed to catch up checkpoint before database notifier reconcile: %w", catchUpErr))
-		}
-		return
-	}
-
+	// Runs on every Swarmion change notification: desired state may have
+	// moved (including by a placement flip), so reconcile towards it.
 	if dbn.capabilities.Provision {
 		if err := dbn.cm.QueueDesiredInstanceReconciles(context.Background()); err != nil {
 			log.Error(fmt.Errorf("failed to queue desired instance reconciliation: %w", err))

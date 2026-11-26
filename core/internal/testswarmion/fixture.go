@@ -16,7 +16,7 @@ import (
 	libp2phost "github.com/libp2p/go-libp2p/core/host"
 	libp2ppeer "github.com/libp2p/go-libp2p/core/peer"
 
-	"github.com/nustiueudinastea/swarmion/transports"
+	"github.com/nustiueudinastea/swarmion/transport"
 	"github.com/protosio/protos/internal/swarmionlink"
 )
 
@@ -34,7 +34,7 @@ type Signer interface {
 // closes Host.
 type Fixture struct {
 	Host libp2phost.Host
-	Link transports.Link
+	Link transport.Link
 }
 
 // New creates a caller-owned loopback libp2p host and wraps it with Protos'
@@ -74,7 +74,7 @@ func New(t testing.TB, signer Signer) *Fixture {
 
 // NewBorrowedLink creates a fixture and returns its borrowed Link. The
 // physical host remains owned by the test and is closed by test cleanup.
-func NewBorrowedLink(t testing.TB, signer Signer) transports.Link {
+func NewBorrowedLink(t testing.TB, signer Signer) transport.Link {
 	t.Helper()
 	return New(t, signer).Link
 }

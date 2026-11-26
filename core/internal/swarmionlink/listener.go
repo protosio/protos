@@ -12,7 +12,7 @@ import (
 	ma "github.com/multiformats/go-multiaddr"
 	manet "github.com/multiformats/go-multiaddr/net"
 
-	"github.com/nustiueudinastea/swarmion/transports"
+	"github.com/nustiueudinastea/swarmion/transport"
 )
 
 // ApplicationStreamAdmission runs before an inbound stream is offered by an
@@ -38,10 +38,10 @@ func (r *Registry) NewApplicationListener(
 	admit ApplicationStreamAdmission,
 ) (net.Listener, ApplicationProtocolHandler, error) {
 	if r == nil || r.link == nil || r.link.host == nil {
-		return nil, ApplicationProtocolHandler{}, transports.NewError(
-			transports.ErrorCodeClosedLink,
+		return nil, ApplicationProtocolHandler{}, transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"create application listener",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		)
 	}
 	if id == "" {

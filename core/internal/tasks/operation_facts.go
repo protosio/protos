@@ -69,7 +69,7 @@ func NewOperationFact(
 	authorPeerID := strings.TrimSpace(operation.AuthorPeerID())
 	subjectType = strings.TrimSpace(subjectType)
 	subjectID = strings.TrimSpace(subjectID)
-	if _, err := db.UUIDBytes(taskID); err != nil {
+	if _, err := db.CanonicalUUID(taskID); err != nil {
 		return OperationFact{}, fmt.Errorf("task operation fact task ID is invalid: %w", err)
 	}
 	if kind == "" {
@@ -132,7 +132,7 @@ func InsertOperationFactMapper(fact OperationFact) db.InsertMapper {
 		table := sq.New[db.TASK_OPERATION_FACT]("")
 		return sq.InsertInto(table).ColumnValues(func(col *sq.Column) {
 			col.SetString(table.ID, fact.ID)
-			col.SetBytes(table.TASK_ID, db.MustUUIDBytes(fact.TaskID))
+			col.SetString(table.TASK_ID, db.MustCanonicalUUID(fact.TaskID))
 			col.SetString(table.FACT_KIND, fact.Kind)
 			col.SetString(table.OPERATION_KEY, fact.OperationKey)
 			col.SetString(table.INTENT_DIGEST, fact.IntentDigest)
@@ -179,7 +179,7 @@ func (m *Manager) OperationFact(ctx context.Context, taskID, kind string) (Opera
 			}
 			parsedTaskID := db.UUIDString(taskIDBytes)
 			if parsedTaskID == "" {
-				return fmt.Errorf("decode task operation fact task ID: expected %d bytes, got %d", db.UUIDBinaryLength, len(taskIDBytes))
+				return fmt.Errorf("decode task operation fact task ID: %q is not a UUID", string(taskIDBytes))
 			}
 			fact.TaskID = parsedTaskID
 			canonical, err := canonicalOperationFactPayload(json.RawMessage(payload))
@@ -253,7 +253,7 @@ func (m *Manager) OperationFactMatchesAtCheckpoint(
 			}
 			stored.TaskID = db.UUIDString(taskIDBytes)
 			if stored.TaskID == "" {
-				return fmt.Errorf("decode task operation fact task ID: expected %d bytes, got %d", db.UUIDBinaryLength, len(taskIDBytes))
+				return fmt.Errorf("decode task operation fact task ID: %q is not a UUID", string(taskIDBytes))
 			}
 			canonical, err := canonicalOperationFactPayload(json.RawMessage(payload))
 			if err != nil {

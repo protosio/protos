@@ -42,10 +42,10 @@ func SetExitRouteWithConfirmationContext(ctx context.Context, database *db.DB, d
 	if instanceID == "" {
 		return ExitRoute{}, db.PublishedWriteConfirmation{}, fmt.Errorf("instance id is required")
 	}
-	if _, err := db.UUIDBytes(deviceID); err != nil {
+	if _, err := db.CanonicalUUID(deviceID); err != nil {
 		return ExitRoute{}, db.PublishedWriteConfirmation{}, fmt.Errorf("device id must be a UUID: %w", err)
 	}
-	if _, err := db.UUIDBytes(instanceID); err != nil {
+	if _, err := db.CanonicalUUID(instanceID); err != nil {
 		return ExitRoute{}, db.PublishedWriteConfirmation{}, fmt.Errorf("instance id must be a UUID: %w", err)
 	}
 	normalizedDNSServer, err := NormalizeDNSServer(dnsServer)
@@ -251,9 +251,9 @@ func createExitRouteInsertMapper(route ExitRoute) db.InsertMapper {
 	return func() sq.InsertQuery {
 		m := sq.New[db.EXIT_ROUTE]("")
 		mapper := func(col *sq.Column) {
-			col.SetBytes(m.ID, db.MustUUIDBytes(route.ID))
-			col.SetBytes(m.DEVICE_ID, db.MustUUIDBytes(route.DeviceID))
-			col.SetBytes(m.INSTANCE_ID, db.MustUUIDBytes(route.InstanceID))
+			col.SetString(m.ID, db.MustCanonicalUUID(route.ID))
+			col.SetString(m.DEVICE_ID, db.MustCanonicalUUID(route.DeviceID))
+			col.SetString(m.INSTANCE_ID, db.MustCanonicalUUID(route.InstanceID))
 			col.SetString(m.DESIRED_STATUS, NormalizeExitRouteStatus(route.DesiredStatus))
 			col.SetString(m.DNS_SERVER, route.DNSServer)
 			col.SetString(m.CIDRS, encodeExitRouteCIDRs(route.CIDRs))
@@ -266,8 +266,8 @@ func createExitRouteUpdateMapper(route ExitRoute) db.UpdateMapper {
 	return func() sq.UpdateQuery {
 		m := sq.New[db.EXIT_ROUTE]("")
 		mapper := func(col *sq.Column) {
-			col.SetBytes(m.DEVICE_ID, db.MustUUIDBytes(route.DeviceID))
-			col.SetBytes(m.INSTANCE_ID, db.MustUUIDBytes(route.InstanceID))
+			col.SetString(m.DEVICE_ID, db.MustCanonicalUUID(route.DeviceID))
+			col.SetString(m.INSTANCE_ID, db.MustCanonicalUUID(route.InstanceID))
 			col.SetString(m.DESIRED_STATUS, NormalizeExitRouteStatus(route.DesiredStatus))
 			col.SetString(m.DNS_SERVER, route.DNSServer)
 			col.SetString(m.CIDRS, encodeExitRouteCIDRs(route.CIDRs))
@@ -293,9 +293,9 @@ func createExitRouteQueryMapper(predicates []sq.Predicate) db.QueryMapper[ExitRo
 	return func() (sq.SelectQuery, func(row *sq.Row) ExitRoute) {
 		mapper := func(row *sq.Row) ExitRoute {
 			return ExitRoute{
-				ID:            db.UUIDString(row.BytesField(m.ID)),
-				DeviceID:      db.UUIDString(row.BytesField(m.DEVICE_ID)),
-				InstanceID:    db.UUIDString(row.BytesField(m.INSTANCE_ID)),
+				ID:            row.StringField(m.ID),
+				DeviceID:      row.StringField(m.DEVICE_ID),
+				InstanceID:    row.StringField(m.INSTANCE_ID),
 				DesiredStatus: row.StringField(m.DESIRED_STATUS),
 				DNSServer:     row.StringField(m.DNS_SERVER),
 				cidrsJSON:     row.StringField(m.CIDRS),

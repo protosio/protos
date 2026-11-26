@@ -23,7 +23,7 @@ import (
 	quic "github.com/libp2p/go-libp2p/p2p/transport/quic"
 	tcp "github.com/libp2p/go-libp2p/p2p/transport/tcp"
 	"github.com/multiformats/go-multiaddr"
-	swarmiontransport "github.com/nustiueudinastea/swarmion/transports"
+	swarmiontransport "github.com/nustiueudinastea/swarmion/transport"
 	"github.com/protosio/protos/internal/config"
 	"github.com/protosio/protos/internal/imageregistry"
 	networkmodule "github.com/protosio/protos/internal/network/module"

@@ -38,9 +38,7 @@ func (cm *Manager) localLifecycleExecutorPeerID() string {
 		}
 	}
 	if cm.db != nil {
-		if status, ok := cm.db.SwarmionStatus(); ok {
-			return strings.TrimSpace(status.PeerID)
-		}
+		return strings.TrimSpace(cm.db.LocalPeerID())
 	}
 	return ""
 }
@@ -79,11 +77,7 @@ func (cm *Manager) assertInstanceLifecycleExecutor(instance InstanceInfo, taskOw
 		)
 	}
 	if cm != nil && cm.db != nil {
-		if status, ok := cm.db.SwarmionStatus(); !ok || strings.TrimSpace(status.PeerID) != ownerPeerID {
-			statusPeerID := ""
-			if ok {
-				statusPeerID = strings.TrimSpace(status.PeerID)
-			}
+		if statusPeerID := strings.TrimSpace(cm.db.LocalPeerID()); statusPeerID != ownerPeerID {
 			return fmt.Errorf(
 				"%w: instance=%s persisted_owner=%s database_author=%s",
 				ErrInstanceLifecycleOwnerConflict,

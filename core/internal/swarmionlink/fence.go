@@ -13,7 +13,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	ma "github.com/multiformats/go-multiaddr"
 
-	"github.com/nustiueudinastea/swarmion/transports"
+	"github.com/nustiueudinastea/swarmion/transport"
 )
 
 var (
@@ -549,11 +549,11 @@ func (f *RouteFence) InterceptUpgraded(connection libp2pnetwork.Conn) (bool, lib
 	return false, 0
 }
 
-func policyDenied(peerID transports.PeerID, operation string) error {
-	err := transports.NewError(
-		transports.ErrorCodePolicyDenied,
+func policyDenied(peerID transport.PeerID, operation string) error {
+	err := transport.NewError(
+		transport.ErrorCodePolicyDenied,
 		operation,
-		transports.ErrPolicyDenied,
+		transport.ErrPolicyDenied,
 	)
 	err.Peer = peerID
 	return err

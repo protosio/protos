@@ -386,7 +386,7 @@ func insertTestMachine(t *testing.T, store *db.DB, name string) (string, string)
 	machineInsert := func() sq.InsertQuery {
 		m := sq.New[db.MACHINE]("")
 		mapper := func(col *sq.Column) {
-			col.SetBytes(m.ID, db.MustUUIDBytes(instanceID))
+			col.SetString(m.ID, db.MustCanonicalUUID(instanceID))
 			col.SetString(m.NAME, name)
 			col.SetString(m.KIND, "cloud_vm")
 			col.SetString(m.DESIRED_STATUS, "running")
@@ -397,7 +397,7 @@ func insertTestMachine(t *testing.T, store *db.DB, name string) (string, string)
 	metadataInsert := func() sq.InsertQuery {
 		cmm := sq.New[db.CLOUD_MACHINE_METADATA]("")
 		mapper := func(col *sq.Column) {
-			col.SetBytes(cmm.ID, db.MustUUIDBytes(instanceID))
+			col.SetString(cmm.ID, db.MustCanonicalUUID(instanceID))
 			col.SetString(cmm.CLOUD_ID, "test-provider")
 			col.SetString(cmm.PROVIDER_RESOURCE_ID, name)
 			col.SetString(cmm.PUBLIC_IP, "127.0.0.1")

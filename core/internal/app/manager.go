@@ -410,7 +410,7 @@ func (am *Manager) shouldReconcile(app App) bool {
 	if instanceID == "" || strings.TrimSpace(am.ptype) == "" {
 		return false
 	}
-	if _, err := db.UUIDBytes(instanceID); err != nil {
+	if _, err := db.CanonicalUUID(instanceID); err != nil {
 		log.Debugf("Skipping app '%s': assigned instance id %q is not a UUID", app.Name, instanceID)
 		return false
 	}

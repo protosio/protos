@@ -14,7 +14,7 @@ import (
 	libp2peventbus "github.com/libp2p/go-libp2p/p2p/host/eventbus"
 	ma "github.com/multiformats/go-multiaddr"
 
-	"github.com/nustiueudinastea/swarmion/transports"
+	"github.com/nustiueudinastea/swarmion/transport"
 )
 
 type endpointSubscription struct {
@@ -24,8 +24,8 @@ type endpointSubscription struct {
 	initializing  bool
 	closed        bool
 	terminal      error
-	snapshot      transports.EndpointSnapshot
-	events        chan transports.EndpointEvent
+	snapshot      transport.EndpointSnapshot
+	events        chan transport.EndpointEvent
 	done          chan struct{}
 	stopOnce      sync.Once
 	addressEvents libp2pevent.Subscription
@@ -34,15 +34,15 @@ type endpointSubscription struct {
 
 func newEndpointSubscription(
 	host libp2phost.Host,
-) (transports.EndpointSnapshot, transports.EndpointSubscription, error) {
+) (transport.EndpointSnapshot, transport.EndpointSubscription, error) {
 	addressEvents, err := host.EventBus().Subscribe(
 		new(libp2pevent.EvtLocalAddressesUpdated),
 		libp2peventbus.BufSize(observationQueueSize),
 		libp2peventbus.Name("protos-swarmion-local-endpoints"),
 	)
 	if err != nil {
-		return transports.EndpointSnapshot{}, nil, transports.NewError(
-			transports.ErrorCodeTemporarilyUnavailable,
+		return transport.EndpointSnapshot{}, nil, transport.NewError(
+			transport.ErrorCodeTemporarilyUnavailable,
 			"observe libp2p local addresses",
 			fmt.Errorf("subscribe to local address updates: %w", err),
 		)
@@ -50,7 +50,7 @@ func newEndpointSubscription(
 	sub := &endpointSubscription{
 		host:          host,
 		initializing:  true,
-		events:        make(chan transports.EndpointEvent, observationQueueSize),
+		events:        make(chan transport.EndpointEvent, observationQueueSize),
 		done:          make(chan struct{}),
 		addressEvents: addressEvents,
 		watchDone:     make(chan struct{}),
@@ -60,7 +60,7 @@ func newEndpointSubscription(
 	// either in the snapshot or delivered at a strictly newer revision.
 	host.Network().Notify(sub)
 	sub.mu.Lock()
-	sub.snapshot = transports.EndpointSnapshot{
+	sub.snapshot = transport.EndpointSnapshot{
 		Revision:  1,
 		Endpoints: localEndpoints(host),
 	}
@@ -90,10 +90,10 @@ func (s *endpointSubscription) watchAddressEvents() {
 	}
 	s.mu.Lock()
 	if !s.closed {
-		s.failLocked(transports.NewError(
-			transports.ErrorCodeClosedLink,
+		s.failLocked(transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"observe local endpoints",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		))
 	}
 	s.mu.Unlock()
@@ -111,35 +111,35 @@ func (s *endpointSubscription) refresh() {
 	if s.initializing {
 		return
 	}
-	event := transports.EndpointEvent{
+	event := transport.EndpointEvent{
 		Revision: s.snapshot.Revision,
 		Snapshot: cloneEndpointSnapshot(s.snapshot),
 	}
 	select {
 	case s.events <- event:
 	default:
-		s.failLocked(transports.NewError(
-			transports.ErrorCodeObservationOverflow,
+		s.failLocked(transport.NewError(
+			transport.ErrorCodeObservationOverflow,
 			"observe local endpoints",
-			transports.ErrObservationOverflow,
+			transport.ErrObservationOverflow,
 		))
 	}
 }
 
-func (s *endpointSubscription) Next(ctx context.Context) (transports.EndpointEvent, error) {
+func (s *endpointSubscription) Next(ctx context.Context) (transport.EndpointEvent, error) {
 	if err := s.terminalError(); err != nil {
-		return transports.EndpointEvent{}, err
+		return transport.EndpointEvent{}, err
 	}
 	select {
 	case event := <-s.events:
 		if err := s.terminalError(); err != nil {
-			return transports.EndpointEvent{}, err
+			return transport.EndpointEvent{}, err
 		}
 		return event, nil
 	case <-s.done:
-		return transports.EndpointEvent{}, s.terminalError()
+		return transport.EndpointEvent{}, s.terminalError()
 	case <-ctx.Done():
-		return transports.EndpointEvent{}, ctx.Err()
+		return transport.EndpointEvent{}, ctx.Err()
 	}
 }
 
@@ -152,10 +152,10 @@ func (s *endpointSubscription) Close(ctx context.Context) error {
 	}
 	s.mu.Lock()
 	if !s.closed {
-		s.failLocked(transports.NewError(
-			transports.ErrorCodeClosedLink,
+		s.failLocked(transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"observe local endpoints",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		))
 	}
 	s.mu.Unlock()
@@ -191,17 +191,17 @@ func (s *endpointSubscription) stopNotifications() {
 	})
 }
 
-func localEndpoints(host libp2phost.Host) []transports.Endpoint {
+func localEndpoints(host libp2phost.Host) []transport.Endpoint {
 	info := peer.AddrInfo{ID: host.ID(), Addrs: host.Addrs()}
 	addresses, err := peer.AddrInfoToP2pAddrs(&info)
 	if err != nil {
 		return nil
 	}
-	endpoints := make([]transports.Endpoint, 0, len(addresses))
+	endpoints := make([]transport.Endpoint, 0, len(addresses))
 	for _, address := range addresses {
-		endpoints = append(endpoints, transports.Endpoint{
+		endpoints = append(endpoints, transport.Endpoint{
 			URI:    address.String(),
-			Source: transports.EndpointSourceApplication,
+			Source: transport.EndpointSourceApplication,
 		})
 	}
 	sort.Slice(endpoints, func(i, j int) bool {
@@ -210,14 +210,14 @@ func localEndpoints(host libp2phost.Host) []transports.Endpoint {
 	return endpoints
 }
 
-func cloneEndpointSnapshot(snapshot transports.EndpointSnapshot) transports.EndpointSnapshot {
-	return transports.EndpointSnapshot{
+func cloneEndpointSnapshot(snapshot transport.EndpointSnapshot) transport.EndpointSnapshot {
+	return transport.EndpointSnapshot{
 		Revision:  snapshot.Revision,
-		Endpoints: append([]transports.Endpoint(nil), snapshot.Endpoints...),
+		Endpoints: append([]transport.Endpoint(nil), snapshot.Endpoints...),
 	}
 }
 
 var (
 	_ libp2pnetwork.Notifiee          = (*endpointSubscription)(nil)
-	_ transports.EndpointSubscription = (*endpointSubscription)(nil)
+	_ transport.EndpointSubscription = (*endpointSubscription)(nil)
 )

@@ -170,6 +170,7 @@ type ProgressUpdate struct {
 // accepted outcome and never grants permission to replay the task write.
 type WriteConfirmation struct {
 	Stage                  db.PublishedWriteConfirmationStage
+	Token                  string
 	EventID                string
 	PublishedRootHash      string
 	RequiredOtherPeers     int
@@ -185,6 +186,7 @@ type WriteConfirmation struct {
 func taskWriteConfirmation(confirmation db.PublishedWriteConfirmation) WriteConfirmation {
 	return WriteConfirmation{
 		Stage:                  confirmation.Stage,
+		Token:                  confirmation.Receipt.Token,
 		EventID:                confirmation.Receipt.EventID,
 		PublishedRootHash:      confirmation.Receipt.PublishedRootHash,
 		RequiredOtherPeers:     confirmation.Availability.RequiredOtherPeers,
@@ -510,7 +512,7 @@ type Manager struct {
 	// observeWriteReceipt is a passive exact-receipt observation seam. It keeps
 	// an in-process unresolved publication fenced from any task bookkeeping
 	// replay until Swarmion reports that exact event/root as known.
-	observeWriteReceipt func(context.Context, db.PublishedWriteReceipt) (db.EventReceiptObservation, error)
+	observeWriteReceipt func(context.Context, db.PublishedWriteReceipt) (bool, error)
 	// beforeSaveTaskUpdate is an internal fault-injection seam used to prove
 	// receipt ownership across task-state publication failures.
 	beforeSaveTaskUpdate func(Record, Event) error
@@ -527,7 +529,7 @@ func NewManager(database *db.DB) *Manager {
 		taskWrites:         databaseTaskWritePublisher{database: database},
 	}
 	if database != nil {
-		manager.observeWriteReceipt = database.ObservePublishedWriteReceipt
+		manager.observeWriteReceipt = database.PublishedWriteSettled
 	}
 	return manager
 }
@@ -1333,7 +1335,7 @@ func (m *Manager) unresolvedWriteRequiresFreshRead(ctx context.Context, taskID s
 	m.progressMu.Lock()
 	confirmation, found := m.writeConfirmations[taskID]
 	m.progressMu.Unlock()
-	if !found || confirmation.Stage != "" || strings.TrimSpace(confirmation.EventID) == "" || strings.TrimSpace(confirmation.PublishedRootHash) == "" {
+	if !found || confirmation.Stage != "" || strings.TrimSpace(confirmation.Token) == "" {
 		return false
 	}
 	observer := m.observeWriteReceipt
@@ -1343,17 +1345,18 @@ func (m *Manager) unresolvedWriteRequiresFreshRead(ctx context.Context, taskID s
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	observation, err := observer(ctx, db.PublishedWriteReceipt{
+	settled, err := observer(ctx, db.PublishedWriteReceipt{
+		Token:             confirmation.Token,
 		EventID:           confirmation.EventID,
 		PublishedRootHash: confirmation.PublishedRootHash,
 	})
-	if err != nil || !observation.Status.Known {
+	if err != nil || !settled {
 		return true
 	}
 
 	m.progressMu.Lock()
 	current, currentFound := m.writeConfirmations[taskID]
-	if currentFound && current.Stage == "" && current.EventID == confirmation.EventID && current.PublishedRootHash == confirmation.PublishedRootHash {
+	if currentFound && current.Stage == "" && current.Token == confirmation.Token {
 		delete(m.writeConfirmations, taskID)
 		if latest, latestFound := m.latestProgress[taskID]; latestFound && writeConfirmationsEqual(latest.WriteConfirmation, current) {
 			latest.WriteConfirmation = WriteConfirmation{}

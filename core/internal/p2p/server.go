@@ -15,7 +15,6 @@ import (
 
 	p2pgrpc "github.com/birros/go-libp2p-grpc"
 	"github.com/go-playground/validator/v10"
-	swarmionapp "github.com/nustiueudinastea/swarmion/runtime"
 	"github.com/protosio/protos/internal/db"
 	"github.com/protosio/protos/internal/imageregistry"
 	networkmodule "github.com/protosio/protos/internal/network/module"
@@ -40,8 +39,6 @@ type ExternalDB interface {
 	GetCommitDiff(ctx context.Context, targetHash string, baseHash string) (db.CommitDiff, error)
 	ExecuteSQL(ctx context.Context, statement string, maxRows int) (db.SQLResult, error)
 	GetLastCommit(branch string) (db.Commit, error)
-	CatchUpCheckpoint(ctx context.Context, reason string) error
-	CatchUpCheckpointStrict(ctx context.Context, reason string) error
 	InitFromPeerContext(ctx context.Context, peerID string, bootstrapPeers []string) error
 	Initialized() bool
 	RepositoryReadiness() db.RepositoryReadiness
@@ -72,10 +69,7 @@ type Server struct {
 }
 
 type swarmionRuntimeReader interface {
-	SwarmionStatus() (swarmionapp.Status, bool)
-	SwarmionCompatibility(context.Context) ([]swarmionapp.ManifestCompatibility, error)
-	SwarmionPeerStatus(context.Context) ([]swarmionapp.PeerStatus, error)
-	SwarmionContentSyncTrace() ([]string, bool)
+	SwarmionStatus(context.Context) (db.SwarmionStatus, bool)
 	EventReceiptMetrics() db.EventReceiptMetrics
 }
 
@@ -133,9 +127,6 @@ func (s *Server) ExecSQL(ctx context.Context, req *proto.ExecSQLRequest) (*proto
 }
 
 func (s *Server) GetAllCommits(ctx context.Context, _ *proto.GetAllCommitsRequest) (*proto.GetAllCommitsResponse, error) {
-	if err := s.DB.CatchUpCheckpoint(ctx, "p2p get all commits"); err != nil {
-		return nil, err
-	}
 	commits, err := s.DB.GetAllCommits()
 	if err != nil {
 		return nil, err
@@ -160,9 +151,6 @@ func (s *Server) GetAllCommits(ctx context.Context, _ *proto.GetAllCommitsReques
 }
 
 func (s *Server) GetCommitDiff(ctx context.Context, req *proto.GetCommitDiffRequest) (*proto.GetCommitDiffResponse, error) {
-	if err := s.DB.CatchUpCheckpoint(ctx, "p2p get commit diff"); err != nil {
-		return nil, err
-	}
 	diff, err := s.DB.GetCommitDiff(ctx, req.GetCommitHash(), req.GetBaseHash())
 	if err != nil {
 		return nil, err
@@ -250,9 +238,6 @@ func commitDiffValueToP2PProto(value db.CommitDiffValue) *proto.CommitDiffValue 
 }
 
 func (s *Server) GetHead(ctx context.Context, _ *proto.GetHeadRequest) (*proto.GetHeadResponse, error) {
-	if err := s.DB.CatchUpCheckpoint(ctx, "p2p get head"); err != nil {
-		return nil, err
-	}
 	commit, err := s.DB.GetLastCommit("main")
 	if err != nil {
 		return nil, err
@@ -296,9 +281,6 @@ func (s *Server) GetExitRoutes(ctx context.Context, _ *proto.GetExitRoutesReques
 	if !ok || database == nil {
 		return nil, fmt.Errorf("exit route reader is not configured")
 	}
-	if err := s.DB.CatchUpCheckpoint(ctx, "p2p get exit routes"); err != nil {
-		return nil, err
-	}
 	routes, err := readExitRoutes(ctx, database)
 	if err != nil {
 		return nil, err
@@ -316,12 +298,6 @@ func (s *Server) GetRuntimeState(ctx context.Context, req *proto.GetRuntimeState
 		return nil, fmt.Errorf("runtime state reader is not configured")
 	}
 	var readErr error
-	if err := s.DB.CatchUpCheckpointStrict(ctx, "p2p get runtime state"); err != nil {
-		if !req.GetAllowStale() || !db.IsRetryableCheckpointCatchUp(err) {
-			return nil, err
-		}
-		readErr = err
-	}
 	var physicalConnectedPeers []string
 	if s.p2p != nil {
 		physicalConnectedPeers = s.p2p.PhysicalConnectedPeerIDs()
@@ -794,107 +770,58 @@ func formatTaskTime(value time.Time) string {
 }
 
 func runtimeStateToP2PProto(ctx context.Context, reader swarmionRuntimeReader, readErr error, physicalConnectedPeers []string) (*proto.RuntimeState, error) {
-	status, ok := reader.SwarmionStatus()
+	status, ok := reader.SwarmionStatus(ctx)
 	if !ok {
 		return nil, fmt.Errorf("swarmion status is not available")
 	}
+	metrics := reader.EventReceiptMetrics()
 	out := &proto.RuntimeState{
 		PeerId:                                 status.PeerID,
-		ManifestDigest:                         status.ManifestDigest,
-		CheckpointRootHash:                     status.CheckpointRootHash.String(),
-		TentativeRootHash:                      status.TentativeRootHash.String(),
-		ProtocolCheckpointRootHash:             status.RuntimeCheckpointDesiredRootHash.String(),
-		DurableMainRootHash:                    status.DurableMainRootHash.String(),
-		StateProviders:                         append([]string(nil), status.StateProviders...),
+		ManifestDigest:                         status.GenesisDigest,
+		CheckpointRootHash:                     status.Head.Root,
+		DurableMainRootHash:                    status.Head.Root,
+		ProtocolCheckpointRootHash:             status.Head.Root,
 		RoutedPeers:                            append([]string(nil), status.RoutedPeers...),
 		ParticipatingPeers:                     append([]string(nil), status.ParticipatingPeers...),
-		LogicalPeers:                           append([]string(nil), status.LogicalPeers...),
-		LogicalPeerTarget:                      int32(status.LogicalPeerTarget),
 		PhysicalConnectedPeers:                 append([]string(nil), physicalConnectedPeers...),
-		RuntimeRefreshPending:                  status.RuntimeRefreshPending,
-		RuntimeRefreshLastError:                status.RuntimeRefreshLastError,
-		RuntimeCheckpointPending:               status.RuntimeCheckpointMaterializePending,
-		RuntimeCheckpointLastError:             status.RuntimeCheckpointMaterializeLastError,
-		RuntimeMaterializationPolicy:           status.RuntimeCheckpointMaterializationPolicy.String(),
-		ProtocolCheckpointDigest:               formatRuntimeDigest(status.ProtocolCheckpointDigest),
+		RuntimeRefreshLastError:                status.LastError,
 		ReadConsistency:                        runtimeReadConsistency(readErr),
-		EventReceiptContentDissentObservations: reader.EventReceiptMetrics().ContentDissentObservations,
+		EventReceiptContentDissentObservations: metrics.ContentDissentObservations,
+		ContentSyncTrace: []string{fmt.Sprintf(
+			"outcomes accepted=%d rejected=%d rewound=%d lifecycle_rewound=%d lifecycle_rejected=%d",
+			metrics.AcceptedOutcomes, metrics.RejectedOutcomes, metrics.RewoundOutcomes,
+			metrics.LifecycleRewoundOutcomes, metrics.LifecycleRejectedOutcomes,
+		)},
 	}
 	if readErr != nil {
 		out.ReadError = readErr.Error()
 	}
-	if status.Fatal != nil {
-		out.FatalState = status.Fatal.State
-	} else {
-		out.FatalState = status.FatalState.String()
-	}
-
-	if readErr == nil || ctx.Err() == nil {
-		peerStatuses, err := reader.SwarmionPeerStatus(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, peerStatus := range peerStatuses {
-			out.PeerStatuses = append(out.PeerStatuses, runtimePeerStatusToP2PProto(peerStatus))
-		}
+	for _, peerID := range status.RoutedPeers {
+		out.PeerStatuses = append(out.PeerStatuses, &proto.RuntimePeerStatus{
+			PeerId:        peerID,
+			Routed:        true,
+			Participating: stringInList(peerID, status.ParticipatingPeers),
+			Compatible:    stringInList(peerID, status.ParticipatingPeers),
+		})
 	}
 	synchronizeRuntimePeerStatusPlanes(out)
-	var peerIDs map[string]struct{}
 	if database, ok := reader.(*db.DB); ok {
-		var err error
-		peerIDs, err = db.GetActiveRuntimePeerIDs(database)
+		peerIDs, err := db.GetActiveRuntimePeerIDs(database)
 		if err != nil {
 			return nil, err
 		}
-	}
-
-	if readErr == nil || ctx.Err() == nil {
-		compatibility, err := reader.SwarmionCompatibility(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, item := range compatibility {
-			out.Compatibility = append(out.Compatibility, &proto.RuntimeCompatibility{
-				PeerId:       item.PeerID,
-				LocalDigest:  item.LocalDigest,
-				RemoteDigest: item.RemoteDigest,
-				Compatible:   item.Compatible,
-				Blocking:     item.Blocking,
-				Reason:       item.Reason,
-			})
-		}
-	}
-	if peerIDs != nil {
 		filterRuntimePeerSurface(out, peerIDs)
 		addKnownRuntimePeerStatuses(out, peerIDs)
 	}
-	if trace, ok := reader.SwarmionContentSyncTrace(); ok {
-		out.ContentSyncTrace = append([]string(nil), trace...)
-	}
 	sanitizeRuntimeStateStrings(out)
 	return out, nil
-}
-
-func runtimePeerStatusToP2PProto(peerStatus swarmionapp.PeerStatus) *proto.RuntimePeerStatus {
-	return &proto.RuntimePeerStatus{
-		PeerId:               peerStatus.PeerID,
-		StateProvider:        peerStatus.StateProvider,
-		Compatible:           peerStatus.Compatible,
-		Incompatible:         peerStatus.Incompatible,
-		Addresses:            append([]string(nil), peerStatus.Addresses...),
-		Reason:               peerStatus.Reason,
-		Routed:               peerStatus.Routed,
-		Participating:        peerStatus.Participating,
-		Logical:              peerStatus.Logical,
-		LastRoutedAtUnixNano: runtimeLastRoutedAtUnixNano(peerStatus.LastRoutedAt),
-	}
 }
 
 func runtimeReadConsistency(readErr error) string {
 	if readErr != nil {
 		return "stale"
 	}
-	return "checkpointed"
+	return "live"
 }
 
 func sanitizeRuntimeStateStrings(out *proto.RuntimeState) {
@@ -1220,9 +1147,6 @@ func (s *Server) GetAppLogs(ctx context.Context, req *proto.GetAppLogsRequest) (
 }
 
 func (s *Server) GetAppStatus(ctx context.Context, req *proto.GetAppStatusRequest) (*proto.GetAppStatusResponse, error) {
-	if err := s.DB.CatchUpCheckpointStrict(ctx, "p2p get app status"); err != nil {
-		return nil, err
-	}
 
 	status, err := s.p2p.appManager.GetStatus(req.AppName)
 	if err != nil {

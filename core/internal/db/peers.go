@@ -25,7 +25,7 @@ func CreatePeerInsertMapper(publicKey string) InsertMapper {
 	return func() sq.InsertQuery {
 		p := sq.New[PEER]("")
 		mapper := func(col *sq.Column) {
-			col.SetBytes(p.ID, MustUUIDBytes(MustNewUUIDv7()))
+			col.SetString(p.ID, MustCanonicalUUID(MustNewUUIDv7()))
 			col.SetString(p.PUBLIC_KEY, publicKey)
 		}
 		return sq.InsertInto(p).ColumnValues(mapper)

@@ -15,7 +15,7 @@ func createInstanceInsertMapper(instance InstanceInfo) (db.InsertMapper, db.Inse
 	machineMapper := func() sq.InsertQuery {
 		m := sq.New[db.MACHINE]("")
 		mapper := func(col *sq.Column) {
-			col.SetBytes(m.ID, db.MustUUIDBytes(instance.ID))
+			col.SetString(m.ID, db.MustCanonicalUUID(instance.ID))
 			col.SetString(m.NAME, instance.Name)
 			col.SetString(m.KIND, instance.Kind)
 			col.SetString(m.DESIRED_STATUS, instance.DesiredStatus)
@@ -28,7 +28,7 @@ func createInstanceInsertMapper(instance InstanceInfo) (db.InsertMapper, db.Inse
 	cloudMachineMetadataMapper := func() sq.InsertQuery {
 		cmm := sq.New[db.CLOUD_MACHINE_METADATA]("")
 		mapper := func(col *sq.Column) {
-			col.SetBytes(cmm.ID, db.MustUUIDBytes(instance.ID))
+			col.SetString(cmm.ID, db.MustCanonicalUUID(instance.ID))
 			col.SetString(cmm.CLOUD_ID, instance.KindID)
 			col.SetString(cmm.PROVIDER_RESOURCE_ID, instance.ProviderResourceID)
 			col.SetString(cmm.PUBLIC_IP, instance.PublicIP)
@@ -99,7 +99,7 @@ func createInstancePeerDrainAuthorizationFactCASMapper(fact tasks.OperationFact,
 			).
 			Select(sq.Select(
 				sq.Expr("{}", fact.ID),
-				sq.Expr("{}", db.MustUUIDBytes(fact.TaskID)),
+				sq.Expr("{}", db.MustCanonicalUUID(fact.TaskID)),
 				sq.Expr("{}", fact.Kind),
 				sq.Expr("{}", fact.OperationKey),
 				sq.Expr("{}", fact.IntentDigest),
@@ -261,7 +261,7 @@ func createInstanceQueryMapper(id string) db.QueryMapper[InstanceInfo] {
 	return func() (sq.SelectQuery, func(row *sq.Row) InstanceInfo) {
 		mapper := func(row *sq.Row) InstanceInfo {
 			return InstanceInfo{
-				ID:                   db.UUIDString(row.BytesField(m.ID)),
+				ID:                   row.StringField(m.ID),
 				Name:                 row.StringField(m.NAME),
 				Kind:                 row.StringField(m.KIND),
 				DesiredStatus:        row.StringField(m.DESIRED_STATUS),
@@ -291,7 +291,7 @@ func createInstanceQueryByNameMapper(name string) db.QueryMapper[InstanceInfo] {
 	return func() (sq.SelectQuery, func(row *sq.Row) InstanceInfo) {
 		mapper := func(row *sq.Row) InstanceInfo {
 			return InstanceInfo{
-				ID:                   db.UUIDString(row.BytesField(m.ID)),
+				ID:                   row.StringField(m.ID),
 				Name:                 row.StringField(m.NAME),
 				Kind:                 row.StringField(m.KIND),
 				DesiredStatus:        row.StringField(m.DESIRED_STATUS),
@@ -324,7 +324,7 @@ func createInstanceQueryAllMapper(excludePublicKey string) db.QueryMapper[Instan
 	return func() (sq.SelectQuery, func(row *sq.Row) InstanceInfo) {
 		mapper := func(row *sq.Row) InstanceInfo {
 			return InstanceInfo{
-				ID:                   db.UUIDString(row.BytesField(m.ID)),
+				ID:                   row.StringField(m.ID),
 				Name:                 row.StringField(m.NAME),
 				Kind:                 row.StringField(m.KIND),
 				DesiredStatus:        row.StringField(m.DESIRED_STATUS),
@@ -372,7 +372,7 @@ func createProvisionerInsertMapper(provisioner ProvisionerRecord) db.InsertMappe
 		provisioner = provisioner.normalized()
 		c := sq.New[db.CLOUD_PROVIDER]("")
 		mapper := func(col *sq.Column) {
-			col.SetBytes(c.ID, db.MustUUIDBytes(provisioner.ID))
+			col.SetString(c.ID, db.MustCanonicalUUID(provisioner.ID))
 			col.SetString(c.NAME, provisioner.Name)
 			col.SetString(c.TYPE, provisioner.Type.String())
 			col.SetJSON(c.AUTH, provisioner.Auth)
@@ -410,7 +410,7 @@ func createProvisionerQueryMapper(predicates []sq.Predicate) db.QueryMapper[Prov
 	return func() (sq.SelectQuery, func(row *sq.Row) ProvisionerRecord) {
 		mapper := func(row *sq.Row) ProvisionerRecord {
 			record := ProvisionerRecord{
-				ID:   db.UUIDString(row.BytesField(cp.ID)),
+				ID:   row.StringField(cp.ID),
 				Name: row.StringField(cp.NAME),
 				Type: Type(row.StringField(cp.TYPE)),
 			}

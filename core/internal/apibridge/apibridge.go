@@ -278,6 +278,28 @@ func (b *Bridge) WatchTask(ctx context.Context, request []byte, emit func([]byte
 	}
 }
 
+// Client returns a typed ProtosClientApi client on the embedded in-process
+// connection, for Go clients that link the core directly instead of calling
+// it by method name through Call. It fails once the bridge is stopped.
+func (b *Bridge) Client() (pbApic.ProtosClientApiClient, error) {
+	if b == nil {
+		return nil, fmt.Errorf("bridge is not started")
+	}
+	b.mu.Lock()
+	conn := b.conn
+	b.mu.Unlock()
+	if conn == nil {
+		return nil, fmt.Errorf("bridge is stopped")
+	}
+	return pbApic.NewProtosClientApiClient(conn), nil
+}
+
+// UserError reduces a gRPC status error to its message, as Call does, so
+// typed clients show users the same text.
+func UserError(err error) error {
+	return bridgeUserError(err)
+}
+
 func bridgeUserError(err error) error {
 	if err == nil {
 		return nil

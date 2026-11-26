@@ -8,7 +8,9 @@ import (
 	"github.com/google/uuid"
 )
 
-const UUIDBinaryLength = 16
+// UUIDs are stored as canonical lower-case 36-character strings. Swarmion
+// primary keys must be INT, BIGINT or VARCHAR(n), so the schema uses
+// VARCHAR(36) rather than raw 16-byte values.
 
 func NewUUIDv7() (string, error) {
 	id, err := uuid.NewV7()
@@ -26,37 +28,39 @@ func MustNewUUIDv7() string {
 	return id
 }
 
-func UUIDBytes(id string) ([]byte, error) {
+// CanonicalUUID parses id and returns its canonical stored form.
+func CanonicalUUID(id string) (string, error) {
 	parsed, err := uuid.Parse(strings.TrimSpace(id))
 	if err != nil {
-		return nil, fmt.Errorf("parse uuid %q: %w", id, err)
+		return "", fmt.Errorf("parse uuid %q: %w", id, err)
 	}
-	out := make([]byte, UUIDBinaryLength)
-	copy(out, parsed[:])
-	return out, nil
+	return parsed.String(), nil
 }
 
-func MustUUIDBytes(id string) []byte {
-	bytes, err := UUIDBytes(id)
+func MustCanonicalUUID(id string) string {
+	canonical, err := CanonicalUUID(id)
 	if err != nil {
 		panic(err)
 	}
-	return bytes
+	return canonical
 }
 
-func UUIDString(bytes []byte) string {
-	if len(bytes) != UUIDBinaryLength {
-		return ""
-	}
-	var id uuid.UUID
-	copy(id[:], bytes)
-	return id.String()
-}
-
-func UUIDEq(field sq.BinaryField, id string) sq.Predicate {
-	bytes, err := UUIDBytes(id)
+// UUIDEq matches a UUID column against id, matching nothing when id is not a
+// valid UUID.
+func UUIDEq(field sq.StringField, id string) sq.Predicate {
+	canonical, err := CanonicalUUID(id)
 	if err != nil {
 		return sq.Expr("1 = 0")
 	}
-	return field.EqBytes(bytes)
+	return field.EqString(canonical)
+}
+
+// UUIDString returns the canonical UUID held in a scanned text column, or ""
+// when raw is not a UUID.
+func UUIDString(raw []byte) string {
+	canonical, err := CanonicalUUID(string(raw))
+	if err != nil {
+		return ""
+	}
+	return canonical
 }

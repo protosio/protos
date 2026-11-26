@@ -170,7 +170,7 @@ func (um *Manager) GetUser(username string) (*User, error) {
 }
 
 func (um *Manager) GetUserByID(id string) (*User, error) {
-	if _, err := db.UUIDBytes(id); err != nil {
+	if _, err := db.CanonicalUUID(id); err != nil {
 		return nil, errors.Wrap(err, "invalid user id")
 	}
 	userModel := sq.New[db.USER]("")
@@ -272,7 +272,7 @@ func (um *Manager) resolveUserRefContext(ctx context.Context, ref string) (User,
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if _, err := db.UUIDBytes(ref); err == nil {
+	if _, err := db.CanonicalUUID(ref); err == nil {
 		userModel := sq.New[db.USER]("")
 		user, selectErr := db.SelectOneContext(ctx, um.db, createUserQueryMapper([]sq.Predicate{db.UUIDEq(userModel.ID, ref)}))
 		if selectErr == nil {

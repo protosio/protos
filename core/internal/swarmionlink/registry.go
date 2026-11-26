@@ -11,7 +11,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/protocol"
 
-	"github.com/nustiueudinastea/swarmion/transports"
+	"github.com/nustiueudinastea/swarmion/transport"
 )
 
 // hostMuxMutationMu closes the check/install race if more than one Link is
@@ -77,15 +77,15 @@ func NewRegistry(host libp2phost.Host) (*Registry, error) {
 // protocol registrations to the exact gate installed on the physical host.
 func NewRegistryWithRouteFence(host libp2phost.Host, fence *RouteFence) (*Registry, error) {
 	if host == nil {
-		return nil, transports.NewError(
-			transports.ErrorCodeInvalidArgument,
+		return nil, transport.NewError(
+			transport.ErrorCodeInvalidArgument,
 			"borrow libp2p host",
 			fmt.Errorf("host is nil"),
 		)
 	}
 	if fence == nil {
-		return nil, transports.NewError(
-			transports.ErrorCodeInvalidArgument,
+		return nil, transport.NewError(
+			transport.ErrorCodeInvalidArgument,
 			"borrow libp2p host",
 			fmt.Errorf("route fence is nil"),
 		)
@@ -128,18 +128,18 @@ func (r *Registry) RouteFence() *RouteFence {
 func (r *Registry) RegisterApplicationProtocols(
 	ctx context.Context,
 	bundle ApplicationProtocolBundle,
-) (transports.Registration, error) {
+) (transport.Registration, error) {
 	if r == nil || r.protocols == nil {
-		return nil, transports.NewError(
-			transports.ErrorCodeClosedLink,
+		return nil, transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"register application protocols",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		)
 	}
 	handlers := make([]registeredProtocolHandler, 0, len(bundle.Handlers))
 	for _, handler := range bundle.Handlers {
 		handlers = append(handlers, registeredProtocolHandler{
-			id:     transports.ProtocolID(handler.ID),
+			id:     transport.ProtocolID(handler.ID),
 			handle: handler.Handler,
 			valid:  handler.Handler != nil,
 		})
@@ -154,7 +154,7 @@ type protocolRegistry struct {
 
 	dispatchMu sync.RWMutex
 	mu         sync.Mutex
-	entries    map[transports.ProtocolID]*protocolEntry
+	entries    map[transport.ProtocolID]*protocolEntry
 }
 
 type protocolEntry struct {
@@ -165,7 +165,7 @@ type protocolEntry struct {
 }
 
 type registeredProtocolHandler struct {
-	id     transports.ProtocolID
+	id     transport.ProtocolID
 	handle func(context.Context, libp2pnetwork.Stream)
 	valid  bool
 }
@@ -173,7 +173,7 @@ type registeredProtocolHandler struct {
 type registration struct {
 	registry   *protocolRegistry
 	generation uint64
-	protocols  []transports.ProtocolID
+	protocols  []transport.ProtocolID
 
 	mu       sync.Mutex
 	stopped  bool
@@ -191,14 +191,14 @@ func newProtocolRegistry(host libp2phost.Host, nextGen *atomic.Uint64, fence *Ro
 		host:    host,
 		nextGen: nextGen,
 		fence:   fence,
-		entries: make(map[transports.ProtocolID]*protocolEntry),
+		entries: make(map[transport.ProtocolID]*protocolEntry),
 	}
 }
 
 func (r *protocolRegistry) register(
 	ctx context.Context,
 	handlers []registeredProtocolHandler,
-) (result transports.Registration, err error) {
+) (result transport.Registration, err error) {
 	if ctx == nil {
 		return nil, invalidArgumentError("register protocols", "", "", fmt.Errorf("context is nil"))
 	}
@@ -209,7 +209,7 @@ func (r *protocolRegistry) register(
 		return nil, invalidArgumentError("register protocols", "", "", fmt.Errorf("bundle is empty"))
 	}
 
-	seen := make(map[transports.ProtocolID]struct{}, len(handlers))
+	seen := make(map[transport.ProtocolID]struct{}, len(handlers))
 	for _, handler := range handlers {
 		if handler.id == "" {
 			return nil, invalidArgumentError("register protocols", "", handler.id, fmt.Errorf("protocol is empty"))
@@ -249,7 +249,7 @@ func (r *protocolRegistry) register(
 	scope := &registration{
 		registry:   r,
 		generation: generation,
-		protocols:  make([]transports.ProtocolID, 0, len(handlers)),
+		protocols:  make([]transport.ProtocolID, 0, len(handlers)),
 		ctx:        handlerCtx,
 		cancel:     cancel,
 		streams:    make(map[libp2pnetwork.Stream]struct{}),
@@ -265,7 +265,7 @@ func (r *protocolRegistry) register(
 		}
 	}
 
-	installed := make([]transports.ProtocolID, 0, len(handlers))
+	installed := make([]transport.ProtocolID, 0, len(handlers))
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			for _, id := range installed {
@@ -279,8 +279,8 @@ func (r *protocolRegistry) register(
 			}
 			scope.cancel()
 			result = nil
-			err = transports.NewError(
-				transports.ErrorCodeTemporarilyUnavailable,
+			err = transport.NewError(
+				transport.ErrorCodeTemporarilyUnavailable,
 				"register protocol bundle",
 				fmt.Errorf("host mux panicked: %v", recovered),
 			)
@@ -302,7 +302,7 @@ func (r *protocolRegistry) register(
 }
 
 func (r *protocolRegistry) dispatch(
-	id transports.ProtocolID,
+	id transport.ProtocolID,
 	generation uint64,
 	raw libp2pnetwork.Stream,
 ) {
@@ -469,21 +469,21 @@ func (r *registration) Close(ctx context.Context) error {
 	case <-r.drained:
 		return nil
 	case <-ctx.Done():
-		return transports.NewError(
-			transports.ErrorCodeTemporarilyUnavailable,
+		return transport.NewError(
+			transport.ErrorCodeTemporarilyUnavailable,
 			"close protocol registration",
 			ctx.Err(),
 		)
 	}
 }
 
-func protocolInUseError(id transports.ProtocolID, cause error) error {
+func protocolInUseError(id transport.ProtocolID, cause error) error {
 	if cause == nil {
-		cause = transports.ErrProtocolInUse
+		cause = transport.ErrProtocolInUse
 	}
-	linkErr := transports.NewError(transports.ErrorCodeProtocolInUse, "register protocols", cause)
+	linkErr := transport.NewError(transport.ErrorCodeProtocolInUse, "register protocols", cause)
 	linkErr.Protocol = id
 	return linkErr
 }
 
-var _ transports.Registration = (*registration)(nil)
+var _ transport.Registration = (*registration)(nil)

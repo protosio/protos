@@ -11,7 +11,6 @@ import (
 	"time"
 
 	libp2pcrypto "github.com/libp2p/go-libp2p/core/crypto"
-	swarmion "github.com/nustiueudinastea/swarmion/runtime"
 	pbApic "github.com/protosio/protos/apic/proto"
 	"github.com/protosio/protos/internal/config"
 	"github.com/protosio/protos/internal/db"
@@ -81,10 +80,10 @@ func TestPublishedWriteConfirmationToProtoPreservesMachineReadableBoundary(t *te
 			PublishedRootHash: "root-1",
 		},
 		Stage: db.PublishedWriteConfirmationOtherPeerAvailable,
-		Availability: swarmion.OtherPeerRetentionStatus{
+		Availability: db.WriteAvailability{
 			RequiredOtherPeers:  1,
 			ConfirmedOtherPeers: 1,
-			CandidateScope:      swarmion.OtherPeerRetentionCandidateScopeCurrentLogicalPeers,
+			CandidateScope:      "current_logical_peers",
 			EligiblePeerIDs:     eligiblePeerIDs,
 		},
 		AvailabilityPending: true,
@@ -374,44 +373,6 @@ func TestRuntimePeerMapFromP2PStateUsesCanonicalRuntimeState(t *testing.T) {
 		if peers[peerID] != label {
 			t.Fatalf("peer %s label = %q, want %q (all=%#v)", peerID, peers[peerID], label, peers)
 		}
-	}
-}
-
-func TestRuntimePeerStatusFromSwarmionPreservesExplicitPlanes(t *testing.T) {
-	t.Parallel()
-
-	lastRoutedAt := time.Unix(123, 456)
-	status := runtimePeerStatusFromSwarmion(swarmion.PeerStatus{
-		PeerID:        "peer-a",
-		Routed:        true,
-		Participating: true,
-		Logical:       true,
-		StateProvider: true,
-		Compatible:    true,
-		Addresses:     []string{"/ip4/192.0.2.10/tcp/1111"},
-		LastRoutedAt:  lastRoutedAt,
-	})
-	if !status.GetStateProvider() || !status.GetCompatible() {
-		t.Fatalf("database status flags were not preserved: %#v", status)
-	}
-	if !status.GetRouted() || !status.GetParticipating() || !status.GetLogical() {
-		t.Fatalf("explicit Swarmion status planes were not preserved: %#v", status)
-	}
-	if got := status.GetLastRoutedAtUnixNano(); got != lastRoutedAt.UnixNano() {
-		t.Fatalf("last routed timestamp = %d, want %d", got, lastRoutedAt.UnixNano())
-	}
-}
-
-func TestRuntimePeerStatusFromSwarmionDoesNotPresentOverlayMembershipAsReachability(t *testing.T) {
-	t.Parallel()
-
-	status := runtimePeerStatusFromSwarmion(swarmion.PeerStatus{
-		PeerID:        "peer-a",
-		Participating: true,
-		Logical:       true,
-	})
-	if !status.GetParticipating() || !status.GetLogical() || status.GetRouted() || status.GetPhysicalConnected() {
-		t.Fatalf("explicit overlay planes were not kept separate: %#v", status)
 	}
 }
 

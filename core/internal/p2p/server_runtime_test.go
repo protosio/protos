@@ -2,9 +2,7 @@ package p2p
 
 import (
 	"testing"
-	"time"
 
-	swarmionapp "github.com/nustiueudinastea/swarmion/runtime"
 	"github.com/protosio/protos/internal/p2p/proto"
 )
 
@@ -107,30 +105,6 @@ func TestFilterRuntimePeerSurfaceRemovesUnknownCachedPeers(t *testing.T) {
 	}
 	if got := state.GetCompatibility(); len(got) != 1 || got[0].GetPeerId() != "provider-peer" {
 		t.Fatalf("compatibility = %#v, want only provider peer", got)
-	}
-}
-
-func TestRuntimePeerStatusToP2PProtoPreservesExplicitPlanes(t *testing.T) {
-	t.Parallel()
-	lastRoutedAt := time.Unix(123, 456)
-	status := runtimePeerStatusToP2PProto(swarmionapp.PeerStatus{
-		PeerID:        "peer-a",
-		Routed:        true,
-		Participating: true,
-		Logical:       true,
-		StateProvider: true,
-		Compatible:    true,
-		Addresses:     []string{"/ip4/192.0.2.10/tcp/1111"},
-		LastRoutedAt:  lastRoutedAt,
-	})
-	if !status.GetRouted() || !status.GetParticipating() || !status.GetLogical() {
-		t.Fatalf("Swarmion transport planes were not preserved: %#v", status)
-	}
-	if status.GetPhysicalConnected() {
-		t.Fatalf("Swarmion status inferred physical connectivity: %#v", status)
-	}
-	if got := status.GetLastRoutedAtUnixNano(); got != lastRoutedAt.UnixNano() {
-		t.Fatalf("last routed timestamp = %d, want %d", got, lastRoutedAt.UnixNano())
 	}
 }
 

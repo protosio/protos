@@ -68,7 +68,7 @@ func createOrganisationInsertMapper(organisation Organisation) InsertMapper {
 	return func() sq.InsertQuery {
 		u := sq.New[ORGANISATION]("")
 		mapper := func(col *sq.Column) {
-			col.SetBytes(u.ID, MustUUIDBytes(organisation.ID))
+			col.SetString(u.ID, MustCanonicalUUID(organisation.ID))
 			col.SetString(u.NAME, organisation.Name)
 			col.SetString(u.CREATED_AT, organisation.CreatedAt)
 		}
@@ -86,7 +86,7 @@ func createOrganisationQueryMapper(predicates []sq.Predicate) QueryMapper[Organi
 	return func() (sq.SelectQuery, func(row *sq.Row) Organisation) {
 		mapper := func(row *sq.Row) Organisation {
 			return Organisation{
-				ID:        UUIDString(row.BytesField(u.ID)),
+				ID:        row.StringField(u.ID),
 				Name:      row.StringField(u.NAME),
 				CreatedAt: row.StringField(u.CREATED_AT),
 			}

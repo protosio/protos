@@ -9,7 +9,7 @@ import (
 	libp2ppeer "github.com/libp2p/go-libp2p/core/peer"
 	ma "github.com/multiformats/go-multiaddr"
 
-	"github.com/nustiueudinastea/swarmion/transports"
+	"github.com/nustiueudinastea/swarmion/transport"
 )
 
 const observationQueueSize = 64
@@ -23,10 +23,10 @@ type routeTracker struct {
 
 	mu            sync.Mutex
 	revision      uint64
-	connections   map[transports.PeerID]map[string]transports.RouteKind
-	generations   map[transports.PeerID]uint64
-	fenceRevision map[transports.PeerID]uint64
-	routes        map[transports.PeerID]transports.RouteState
+	connections   map[transport.PeerID]map[string]transport.RouteKind
+	generations   map[transport.PeerID]uint64
+	fenceRevision map[transport.PeerID]uint64
+	routes        map[transport.PeerID]transport.RouteState
 	subscriptions map[*routeSubscription]struct{}
 }
 
@@ -36,7 +36,7 @@ type routeSubscription struct {
 	mu       sync.Mutex
 	closed   bool
 	terminal error
-	events   chan transports.RouteEvent
+	events   chan transport.RouteEvent
 	done     chan struct{}
 }
 
@@ -44,10 +44,10 @@ func newRouteTracker(host libp2phost.Host, fence *RouteFence) *routeTracker {
 	tracker := &routeTracker{
 		host:          host,
 		fence:         fence,
-		connections:   make(map[transports.PeerID]map[string]transports.RouteKind),
-		generations:   make(map[transports.PeerID]uint64),
-		fenceRevision: make(map[transports.PeerID]uint64),
-		routes:        make(map[transports.PeerID]transports.RouteState),
+		connections:   make(map[transport.PeerID]map[string]transport.RouteKind),
+		generations:   make(map[transport.PeerID]uint64),
+		fenceRevision: make(map[transport.PeerID]uint64),
+		routes:        make(map[transport.PeerID]transport.RouteState),
 		subscriptions: make(map[*routeSubscription]struct{}),
 	}
 
@@ -62,17 +62,17 @@ func newRouteTracker(host libp2phost.Host, fence *RouteFence) *routeTracker {
 	return tracker
 }
 
-func (t *routeTracker) subscribe() (transports.RouteSnapshot, transports.RouteSubscription, error) {
+func (t *routeTracker) subscribe() (transport.RouteSnapshot, transport.RouteSubscription, error) {
 	if t == nil || t.host == nil {
-		return transports.RouteSnapshot{}, nil, transports.NewError(
-			transports.ErrorCodeClosedLink,
+		return transport.RouteSnapshot{}, nil, transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"subscribe routes",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		)
 	}
 	sub := &routeSubscription{
 		tracker: t,
-		events:  make(chan transports.RouteEvent, observationQueueSize),
+		events:  make(chan transport.RouteEvent, observationQueueSize),
 		done:    make(chan struct{}),
 	}
 	t.mu.Lock()
@@ -105,11 +105,11 @@ func (t *routeTracker) addConnectionLocked(connection libp2pnetwork.Conn) {
 	if t.fence != nil && t.fence.IsPeerFenced(connection.RemotePeer()) {
 		return
 	}
-	kind := transports.RouteKindDirect
+	kind := transport.RouteKindDirect
 	if connection.Stat().Limited {
-		kind = transports.RouteKindRelayed
+		kind = transport.RouteKindRelayed
 	}
-	t.addRouteLocked(transports.PeerID(connection.RemotePeer().String()), connection.ID(), kind)
+	t.addRouteLocked(transport.PeerID(connection.RemotePeer().String()), connection.ID(), kind)
 }
 
 // setPeerFenced changes only the borrowed Link projection. The application
@@ -121,7 +121,7 @@ func (t *routeTracker) setPeerFencedRevision(peerID libp2ppeer.ID, revision uint
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	transportPeer := transports.PeerID(peerID.String())
+	transportPeer := transport.PeerID(peerID.String())
 	if revision < t.fenceRevision[transportPeer] {
 		return
 	}
@@ -135,7 +135,7 @@ func (t *routeTracker) setPeerFencedRevision(peerID libp2ppeer.ID, revision uint
 		delete(t.connections, transportPeer)
 		delete(t.routes, transportPeer)
 		t.revision++
-		t.emitLocked(transports.RouteEvent{Revision: t.revision, Peer: transportPeer, Reachable: false, Route: route})
+		t.emitLocked(transport.RouteEvent{Revision: t.revision, Peer: transportPeer, Reachable: false, Route: route})
 		return
 	}
 	for _, connection := range t.host.Network().ConnsToPeer(peerID) {
@@ -149,7 +149,7 @@ func (t *routeTracker) hasPeerRoute(peerID libp2ppeer.ID) bool {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return len(t.connections[transports.PeerID(peerID.String())]) > 0
+	return len(t.connections[transport.PeerID(peerID.String())]) > 0
 }
 
 func (t *routeTracker) reconcileFences() {
@@ -172,14 +172,14 @@ func (t *routeTracker) reconcileFences() {
 }
 
 func (t *routeTracker) addRouteLocked(
-	peerID transports.PeerID,
+	peerID transport.PeerID,
 	connectionID string,
-	kind transports.RouteKind,
+	kind transport.RouteKind,
 ) {
 	connections := t.connections[peerID]
 	wasReachable := len(connections) > 0
 	if connections == nil {
-		connections = make(map[string]transports.RouteKind)
+		connections = make(map[string]transport.RouteKind)
 		t.connections[peerID] = connections
 	}
 	if _, exists := connections[connectionID]; exists {
@@ -195,19 +195,19 @@ func (t *routeTracker) addRouteLocked(
 		current.Kind = preferred
 		t.routes[peerID] = current
 		t.revision++
-		t.emitLocked(transports.RouteEvent{
+		t.emitLocked(transport.RouteEvent{
 			Revision: t.revision, Peer: peerID, Reachable: true, Route: current,
 		})
 		return
 	}
 
 	t.generations[peerID]++
-	route := transports.RouteState{
+	route := transport.RouteState{
 		Peer: peerID, Generation: t.generations[peerID], Kind: preferred,
 	}
 	t.routes[peerID] = route
 	t.revision++
-	t.emitLocked(transports.RouteEvent{
+	t.emitLocked(transport.RouteEvent{
 		Revision:  t.revision,
 		Peer:      peerID,
 		Reachable: true,
@@ -219,10 +219,10 @@ func (t *routeTracker) removeConnectionLocked(connection libp2pnetwork.Conn) {
 	if connection == nil {
 		return
 	}
-	t.removeRouteLocked(transports.PeerID(connection.RemotePeer().String()), connection.ID())
+	t.removeRouteLocked(transport.PeerID(connection.RemotePeer().String()), connection.ID())
 }
 
-func (t *routeTracker) removeRouteLocked(peerID transports.PeerID, connectionID string) {
+func (t *routeTracker) removeRouteLocked(peerID transport.PeerID, connectionID string) {
 	connections := t.connections[peerID]
 	if _, exists := connections[connectionID]; !exists {
 		return
@@ -235,7 +235,7 @@ func (t *routeTracker) removeRouteLocked(peerID transports.PeerID, connectionID 
 			current.Kind = preferred
 			t.routes[peerID] = current
 			t.revision++
-			t.emitLocked(transports.RouteEvent{
+			t.emitLocked(transport.RouteEvent{
 				Revision: t.revision, Peer: peerID, Reachable: true, Route: current,
 			})
 		}
@@ -245,7 +245,7 @@ func (t *routeTracker) removeRouteLocked(peerID transports.PeerID, connectionID 
 	route := t.routes[peerID]
 	delete(t.routes, peerID)
 	t.revision++
-	t.emitLocked(transports.RouteEvent{
+	t.emitLocked(transport.RouteEvent{
 		Revision:  t.revision,
 		Peer:      peerID,
 		Reachable: false,
@@ -253,21 +253,21 @@ func (t *routeTracker) removeRouteLocked(peerID transports.PeerID, connectionID 
 	})
 }
 
-func preferredRouteKind(connections map[string]transports.RouteKind) transports.RouteKind {
+func preferredRouteKind(connections map[string]transport.RouteKind) transport.RouteKind {
 	for _, kind := range connections {
-		if kind == transports.RouteKindDirect {
-			return transports.RouteKindDirect
+		if kind == transport.RouteKindDirect {
+			return transport.RouteKindDirect
 		}
 	}
 	for _, kind := range connections {
-		if kind == transports.RouteKindRelayed {
-			return transports.RouteKindRelayed
+		if kind == transport.RouteKindRelayed {
+			return transport.RouteKindRelayed
 		}
 	}
-	return transports.RouteKindDirect
+	return transport.RouteKindDirect
 }
 
-func (t *routeTracker) emitLocked(event transports.RouteEvent) {
+func (t *routeTracker) emitLocked(event transport.RouteEvent) {
 	for sub := range t.subscriptions {
 		if sub.enqueue(event) {
 			continue
@@ -276,12 +276,12 @@ func (t *routeTracker) emitLocked(event transports.RouteEvent) {
 	}
 }
 
-func (t *routeTracker) snapshotLocked() transports.RouteSnapshot {
-	routes := make(map[transports.PeerID]transports.RouteState, len(t.routes))
+func (t *routeTracker) snapshotLocked() transport.RouteSnapshot {
+	routes := make(map[transport.PeerID]transport.RouteState, len(t.routes))
 	for peerID, route := range t.routes {
 		routes[peerID] = route
 	}
-	return transports.RouteSnapshot{Revision: t.revision, Routes: routes}
+	return transport.RouteSnapshot{Revision: t.revision, Routes: routes}
 }
 
 func (t *routeTracker) unsubscribe(sub *routeSubscription, err error) {
@@ -294,7 +294,7 @@ func (t *routeTracker) unsubscribe(sub *routeSubscription, err error) {
 	t.mu.Unlock()
 }
 
-func (s *routeSubscription) enqueue(event transports.RouteEvent) bool {
+func (s *routeSubscription) enqueue(event transport.RouteEvent) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -304,29 +304,29 @@ func (s *routeSubscription) enqueue(event transports.RouteEvent) bool {
 	case s.events <- event:
 		return true
 	default:
-		s.failLocked(transports.NewError(
-			transports.ErrorCodeObservationOverflow,
+		s.failLocked(transport.NewError(
+			transport.ErrorCodeObservationOverflow,
 			"observe routes",
-			transports.ErrObservationOverflow,
+			transport.ErrObservationOverflow,
 		))
 		return false
 	}
 }
 
-func (s *routeSubscription) Next(ctx context.Context) (transports.RouteEvent, error) {
+func (s *routeSubscription) Next(ctx context.Context) (transport.RouteEvent, error) {
 	if err := s.terminalError(); err != nil {
-		return transports.RouteEvent{}, err
+		return transport.RouteEvent{}, err
 	}
 	select {
 	case event := <-s.events:
 		if err := s.terminalError(); err != nil {
-			return transports.RouteEvent{}, err
+			return transport.RouteEvent{}, err
 		}
 		return event, nil
 	case <-s.done:
-		return transports.RouteEvent{}, s.terminalError()
+		return transport.RouteEvent{}, s.terminalError()
 	case <-ctx.Done():
-		return transports.RouteEvent{}, ctx.Err()
+		return transport.RouteEvent{}, ctx.Err()
 	}
 }
 
@@ -334,10 +334,10 @@ func (s *routeSubscription) Close(_ context.Context) error {
 	if s == nil {
 		return nil
 	}
-	closedErr := transports.NewError(
-		transports.ErrorCodeClosedLink,
+	closedErr := transport.NewError(
+		transport.ErrorCodeClosedLink,
 		"observe routes",
-		transports.ErrClosedLink,
+		transport.ErrClosedLink,
 	)
 	if s.tracker != nil {
 		s.tracker.unsubscribe(s, closedErr)
@@ -370,5 +370,5 @@ func (s *routeSubscription) failLocked(err error) {
 
 var (
 	_ libp2pnetwork.Notifiee       = (*routeTracker)(nil)
-	_ transports.RouteSubscription = (*routeSubscription)(nil)
+	_ transport.RouteSubscription = (*routeSubscription)(nil)
 )

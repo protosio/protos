@@ -179,7 +179,7 @@ func TestDeployInstanceCreatesPendingRecordAndTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.UUIDBytes(instance.ID); err != nil {
+	if _, err := db.CanonicalUUID(instance.ID); err != nil {
 		t.Fatalf("instance id = %q, want UUID: %v", instance.ID, err)
 	}
 	if instance.PublicKey != "" {
@@ -336,207 +336,6 @@ func TestDeployTaskExactUnresolvedReturnsInstanceAndTaskWithoutPlaceholderCleanu
 	}
 }
 
-func TestDeleteLocalInstanceWithoutIdentityPreservesMissingManifestResource(t *testing.T) {
-	store := openProvisionerTestDB(t)
-	provider := &fakeMissingLocalMetadataProvider{}
-	cm := newLifecycleTestManager(t, store, newProvisionerRegistry(fakeMissingLocalMetadataFactory{provider: provider}))
-	if err := cm.AddProvisioner("local-test", fakeMissingLocalMetadataType.String(), nil); err != nil {
-		t.Fatal(err)
-	}
-
-	instance := InstanceInfo{
-		ID:                 db.MustNewUUIDv7(),
-		Name:               "test1",
-		Kind:               KindLocalVM,
-		KindID:             "local-test",
-		ProviderResourceID: "vm-missing",
-		DesiredStatus:      ServerStateRunning,
-		Location:           "local",
-	}
-	im, cmm := createAuthorizedInstanceInsertMapper(t, store, &instance)
-	if _, err := db.InsertWithReceiptContext(context.Background(), store, im, cmm); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := cm.QueueDeleteInstance(context.Background(), "test1"); err != nil {
-		t.Fatal(err)
-	}
-	if err := runLifecycleTasks(t, cm); err == nil || !strings.Contains(err.Error(), db.ErrReplicationPeerDrainPending.Error()) {
-		t.Fatalf("delete error = %v, want peer drain pending", err)
-	}
-	if len(provider.deleted) != 0 {
-		t.Fatalf("deleted refs = %#v, want no provisioner mutation without identity", provider.deleted)
-	}
-	if stored, err := db.SelectOne(store, createInstanceQueryMapper(instance.ID)); err != nil || stored.DesiredStatus != ServerStateRunning {
-		t.Fatalf("expected unchanged recovery row, stored=%#v err=%v", stored, err)
-	}
-}
-
-func TestDeleteInstanceWithoutIdentityDoesNotReachProviderStopFailure(t *testing.T) {
-	store := openProvisionerTestDB(t)
-	provider := &fakeStopFailDeleteProvider{
-		instances: map[string]InstanceInfo{
-			"provider-vm-id": {
-				ID:                 "provider-vm-id",
-				Name:               "vm",
-				ProviderResourceID: "provider-vm-id",
-				Status:             ServerStateRunning,
-			},
-		},
-		stopErr: fmt.Errorf("provider state transition failed"),
-	}
-	cm := newLifecycleTestManager(t, store, newProvisionerRegistry(fakeStopFailDeleteFactory{provider: provider}))
-	if err := cm.AddProvisioner("cloud-test", fakeStopFailDeleteType.String(), nil); err != nil {
-		t.Fatal(err)
-	}
-
-	instance := InstanceInfo{
-		ID:                 db.MustNewUUIDv7(),
-		Name:               "vm",
-		Kind:               KindCloudVM,
-		KindID:             "cloud-test",
-		ProviderResourceID: "provider-vm-id",
-		DesiredStatus:      ServerStateRunning,
-		Location:           "test-location",
-	}
-	im, cmm := createAuthorizedInstanceInsertMapper(t, store, &instance)
-	if _, err := db.InsertWithReceiptContext(context.Background(), store, im, cmm); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := cm.QueueDeleteInstance(context.Background(), "vm"); err != nil {
-		t.Fatal(err)
-	}
-	if err := runLifecycleTasks(t, cm); err == nil || !strings.Contains(err.Error(), db.ErrReplicationPeerDrainPending.Error()) {
-		t.Fatalf("delete error = %v, want peer drain pending", err)
-	}
-	if provider.stopCalls != 0 {
-		t.Fatalf("stop calls = %d, want 0", provider.stopCalls)
-	}
-	if provider.deleteCalls != 0 {
-		t.Fatalf("delete calls = %d, want 0", provider.deleteCalls)
-	}
-	if stored, err := db.SelectOne(store, createInstanceQueryMapper(instance.ID)); err != nil || stored.DesiredStatus != ServerStateRunning {
-		t.Fatalf("expected unchanged recovery row, stored=%#v err=%v", stored, err)
-	}
-}
-
-func TestDeleteInstanceWithoutIdentityDoesNotAttemptVolumeDeletion(t *testing.T) {
-	store := openProvisionerTestDB(t)
-	provider := &fakeStopFailDeleteProvider{
-		instances: map[string]InstanceInfo{
-			"provider-vm-id": {
-				ID:                 "provider-vm-id",
-				Name:               "vm",
-				ProviderResourceID: "provider-vm-id",
-				Status:             ServerStateStopped,
-				Volumes: []VolumeInfo{
-					{VolumeID: "volume-id", Name: "vm"},
-				},
-			},
-		},
-		volumeErr: fmt.Errorf("provider volume is locked"),
-	}
-	cm := newLifecycleTestManager(t, store, newProvisionerRegistry(fakeStopFailDeleteFactory{provider: provider}))
-	if err := cm.AddProvisioner("cloud-test", fakeStopFailDeleteType.String(), nil); err != nil {
-		t.Fatal(err)
-	}
-
-	instance := InstanceInfo{
-		ID:                 db.MustNewUUIDv7(),
-		Name:               "vm",
-		Kind:               KindCloudVM,
-		KindID:             "cloud-test",
-		ProviderResourceID: "provider-vm-id",
-		DesiredStatus:      ServerStateRunning,
-		Location:           "test-location",
-	}
-	im, cmm := createAuthorizedInstanceInsertMapper(t, store, &instance)
-	if _, err := db.InsertWithReceiptContext(context.Background(), store, im, cmm); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := cm.QueueDeleteInstance(context.Background(), "vm"); err != nil {
-		t.Fatal(err)
-	}
-	err := runLifecycleTasks(t, cm)
-	if err == nil {
-		t.Fatal("expected blank-identity peer drain error")
-	}
-	if !strings.Contains(err.Error(), db.ErrReplicationPeerDrainPending.Error()) {
-		t.Fatalf("error = %v, want peer drain pending", err)
-	}
-	if provider.deleteCalls != 0 {
-		t.Fatalf("delete calls = %d, want 0", provider.deleteCalls)
-	}
-	if provider.volumeDeleteCalls != 0 {
-		t.Fatalf("volume delete calls = %d, want 0", provider.volumeDeleteCalls)
-	}
-	if _, err := db.SelectOne(store, createInstanceQueryMapper(instance.ID)); err != nil {
-		t.Fatalf("expected instance row to remain for retry: %v", err)
-	}
-}
-
-func TestDeleteInstanceWithoutIdentityDoesNotAttemptAttachedVolumeCleanup(t *testing.T) {
-	store := openProvisionerTestDB(t)
-	provider := &fakeStopFailDeleteProvider{
-		instances: map[string]InstanceInfo{
-			"provider-vm-id": {
-				ID:                 "provider-vm-id",
-				Name:               "vm",
-				ProviderResourceID: "provider-vm-id",
-				Status:             ServerStateStopped,
-				Volumes: []VolumeInfo{
-					{VolumeID: "attached-volume-id", Name: "vm"},
-				},
-			},
-		},
-		volumeErr: fmt.Errorf("volume is attached to a server"),
-	}
-	cm := newLifecycleTestManager(t, store, newProvisionerRegistry(fakeStopFailDeleteFactory{provider: provider}))
-	if err := cm.AddProvisioner("cloud-test", fakeStopFailDeleteType.String(), nil); err != nil {
-		t.Fatal(err)
-	}
-
-	instance := InstanceInfo{
-		ID:                 db.MustNewUUIDv7(),
-		Name:               "vm",
-		Kind:               KindCloudVM,
-		KindID:             "cloud-test",
-		ProviderResourceID: "provider-vm-id",
-		DesiredStatus:      ServerStateRunning,
-		Location:           "test-location",
-	}
-	im, cmm := createAuthorizedInstanceInsertMapper(t, store, &instance)
-	if _, err := db.InsertWithReceiptContext(context.Background(), store, im, cmm); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := cm.QueueDeleteInstance(context.Background(), "vm"); err != nil {
-		t.Fatal(err)
-	}
-	err := runLifecycleTasks(t, cm)
-	if err == nil {
-		t.Fatal("expected blank-identity peer drain error")
-	}
-	if !strings.Contains(err.Error(), db.ErrReplicationPeerDrainPending.Error()) {
-		t.Fatalf("error = %v, want peer drain pending", err)
-	}
-	if provider.deleteCalls != 0 {
-		t.Fatalf("delete calls = %d, want 0", provider.deleteCalls)
-	}
-	if provider.volumeDeleteCalls != 0 {
-		t.Fatalf("volume delete calls = %d, want 0", provider.volumeDeleteCalls)
-	}
-	stored, err := db.SelectOne(store, createInstanceQueryMapper(instance.ID))
-	if err != nil {
-		t.Fatalf("expected instance row to remain for retry: %v", err)
-	}
-	if stored.DesiredStatus != ServerStateRunning {
-		t.Fatalf("desired status = %q, want unchanged %q", stored.DesiredStatus, ServerStateRunning)
-	}
-}
-
 func TestDeleteInstanceHonorsCanceledContextBeforeMutatingState(t *testing.T) {
 	store := openProvisionerTestDB(t)
 	cm := &Manager{db: store}
@@ -602,57 +401,6 @@ func TestGetDeclaredInstanceDoesNotRequireLiveProviderStatus(t *testing.T) {
 	}
 	if stored.ID != instance.ID || stored.Name != instance.Name || stored.Status != "" {
 		t.Fatalf("declared instance by name = %#v, want local record without live status", stored)
-	}
-}
-
-func TestReplicationCandidatesExcludingSkipsDeletingInstances(t *testing.T) {
-	store := openProvisionerTestDB(t)
-	keyManager := pcrypto.CreateManager(store)
-	activeKey, err := keyManager.GenerateKey()
-	if err != nil {
-		t.Fatal(err)
-	}
-	deletingKey, err := keyManager.GenerateKey()
-	if err != nil {
-		t.Fatal(err)
-	}
-	active := InstanceInfo{
-		ID:                  db.MustNewUUIDv7(),
-		Name:                "active",
-		Kind:                KindCloudVM,
-		KindID:              "cloud-test",
-		PublicIP:            "192.0.2.10",
-		PublicKey:           activeKey.PublicString(),
-		DesiredStatus:       ServerStateRunning,
-		ReplicationPriority: 10,
-		Location:            "test-location",
-		Architecture:        "amd64",
-	}
-	deleting := InstanceInfo{
-		ID:                  db.MustNewUUIDv7(),
-		Name:                "deleting",
-		Kind:                KindCloudVM,
-		KindID:              "cloud-test",
-		PublicIP:            "192.0.2.11",
-		PublicKey:           deletingKey.PublicString(),
-		DesiredStatus:       ServerStateDeleting,
-		ReplicationPriority: 20,
-		Location:            "test-location",
-		Architecture:        "amd64",
-	}
-	activeMachine, activeMetadata := createInstanceInsertMapper(active)
-	deletingMachine, deletingMetadata := createInstanceInsertMapper(deleting)
-	if _, err := db.InsertWithReceiptContext(context.Background(), store, activeMachine, activeMetadata, deletingMachine, deletingMetadata); err != nil {
-		t.Fatal(err)
-	}
-
-	cm := &Manager{db: store}
-	candidates, err := cm.replicationCandidatesExcluding("removed-peer")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(candidates) != 1 || candidates[0].PeerID != activeKey.GetID() {
-		t.Fatalf("candidates = %#v, want only %s", candidates, activeKey.GetID())
 	}
 }
 
@@ -1108,6 +856,7 @@ type fakeStopFailDeleteProvider struct {
 	stopEntered       chan<- struct{}
 	releaseStop       <-chan struct{}
 	volumeErr         error
+	deleteErr         error
 	stopCalls         int
 	startCalls        int
 	deleteCalls       int
@@ -1134,7 +883,7 @@ func (p *fakeStopFailDeleteProvider) NewInstance(string, string, string, string,
 func (p *fakeStopFailDeleteProvider) DeleteInstance(string, string) error {
 	p.deleteCalls++
 	p.callOrder = append(p.callOrder, "delete")
-	return nil
+	return p.deleteErr
 }
 
 func (p *fakeStopFailDeleteProvider) StartInstance(string, string) error {
@@ -1213,7 +962,7 @@ func openProvisionerTestDB(t *testing.T) *db.DB {
 
 func newLifecycleTestManager(t *testing.T, store *db.DB, registry *provisionerRegistry) *Manager {
 	t.Helper()
-	status, ok := store.SwarmionStatus()
+	status, ok := store.SwarmionStatus(context.Background())
 	if !ok || strings.TrimSpace(status.PeerID) == "" {
 		t.Fatal("test database Swarmion identity is unavailable")
 	}

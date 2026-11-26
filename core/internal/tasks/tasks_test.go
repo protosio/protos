@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	swarmionapp "github.com/nustiueudinastea/swarmion/runtime"
 	"github.com/protosio/protos/internal/config"
 	"github.com/protosio/protos/internal/db"
 	"github.com/protosio/protos/internal/pcrypto"
@@ -213,6 +212,7 @@ func taskWriteConfirmationForTest(stage db.PublishedWriteConfirmationStage, pend
 	return db.PublishedWriteConfirmation{
 		Receipt: db.PublishedWriteReceipt{
 			Committed:         true,
+			Token:             "io.protos.sql.write/v1/task-test-token",
 			EventID:           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			PublishedRootHash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 		},
@@ -222,11 +222,11 @@ func taskWriteConfirmationForTest(stage db.PublishedWriteConfirmationStage, pend
 	}
 }
 
-func swarmionOtherPeerRetentionStatusForTaskTest(available bool, confirmed int) swarmionapp.OtherPeerRetentionStatus {
-	status := swarmionapp.OtherPeerRetentionStatus{
+func swarmionOtherPeerRetentionStatusForTaskTest(available bool, confirmed int) db.WriteAvailability {
+	status := db.WriteAvailability{
 		RequiredOtherPeers:  1,
 		ConfirmedOtherPeers: confirmed,
-		CandidateScope:      swarmionapp.OtherPeerRetentionCandidateScopeCurrentLogicalPeers,
+		CandidateScope:      "current_logical_peers",
 		Available:           available,
 	}
 	if available {
@@ -234,7 +234,7 @@ func swarmionOtherPeerRetentionStatusForTaskTest(available bool, confirmed int) 
 		return status
 	}
 	status.NoCurrentEligiblePeers = true
-	status.ReasonCode = swarmionapp.OtherPeerRetentionReasonNoCurrentEligiblePeers
+	status.ReasonCode = "no_current_eligible_peers"
 	return status
 }
 
@@ -425,18 +425,15 @@ func TestExactUnresolvedTaskUpdateDefersRunnerUntilPassiveReceiptResolution(t *t
 	observations := 0
 	known := false
 	observeErr := errors.New("injected passive receipt observation failure")
-	manager.observeWriteReceipt = func(_ context.Context, receipt db.PublishedWriteReceipt) (db.EventReceiptObservation, error) {
+	manager.observeWriteReceipt = func(_ context.Context, receipt db.PublishedWriteReceipt) (bool, error) {
 		observations++
-		if receipt.EventID != confirmation.Receipt.EventID || receipt.PublishedRootHash != confirmation.Receipt.PublishedRootHash {
+		if receipt.Token != confirmation.Receipt.Token || receipt.EventID != confirmation.Receipt.EventID {
 			t.Fatalf("observed receipt=%+v, want exact unresolved receipt", receipt)
 		}
 		if observeErr != nil {
-			return db.EventReceiptObservation{}, observeErr
+			return false, observeErr
 		}
-		return db.EventReceiptObservation{
-			Receipt: receipt,
-			Status:  swarmionapp.ReceiptStatus{Known: known},
-		}, nil
+		return known, nil
 	}
 
 	if err := manager.RunPending(context.Background()); err == nil || !errors.Is(err, db.ErrPublishedWriteConfirmationUnresolved) {
@@ -606,7 +603,7 @@ func TestTaskManagerRunsRegisteredStream(t *testing.T) {
 	}
 
 	var eventCount int
-	if err := store.ReadRows(context.Background(), "SELECT COUNT(*) FROM task_events WHERE task_id = ?", []any{db.MustUUIDBytes(queued.ID)}, func(rows *sql.Rows) error {
+	if err := store.ReadRows(context.Background(), "SELECT COUNT(*) FROM task_events WHERE task_id = ?", []any{db.MustCanonicalUUID(queued.ID)}, func(rows *sql.Rows) error {
 		if !rows.Next() {
 			return errors.New("event count query returned no rows")
 		}
@@ -1840,7 +1837,7 @@ func TestRegisterIfAbsentKeepsExistingStream(t *testing.T) {
 func taskEventCount(t *testing.T, store *db.DB, taskID string) int {
 	t.Helper()
 	var count int
-	if err := store.ReadRows(context.Background(), "SELECT COUNT(*) FROM task_events WHERE task_id = ?", []any{db.MustUUIDBytes(taskID)}, func(rows *sql.Rows) error {
+	if err := store.ReadRows(context.Background(), "SELECT COUNT(*) FROM task_events WHERE task_id = ?", []any{db.MustCanonicalUUID(taskID)}, func(rows *sql.Rows) error {
 		if !rows.Next() {
 			return errors.New("event count query returned no rows")
 		}

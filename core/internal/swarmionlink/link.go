@@ -20,7 +20,7 @@ import (
 	ma "github.com/multiformats/go-multiaddr"
 	"github.com/multiformats/go-multistream"
 
-	"github.com/nustiueudinastea/swarmion/transports"
+	"github.com/nustiueudinastea/swarmion/transport"
 )
 
 // Link is a borrowed view of a caller-owned libp2p host. It deliberately has
@@ -45,11 +45,11 @@ func New(host libp2phost.Host) (*Link, error) {
 }
 
 // LocalPeer returns the identity authenticated by the caller-owned libp2p host.
-func (l *Link) LocalPeer() transports.PeerID {
+func (l *Link) LocalPeer() transport.PeerID {
 	if l == nil || l.host == nil {
 		return ""
 	}
-	return transports.PeerID(l.host.ID().String())
+	return transport.PeerID(l.host.ID().String())
 }
 
 // RegisterProtocols atomically reserves and activates a protocol bundle.
@@ -57,13 +57,13 @@ func (l *Link) LocalPeer() transports.PeerID {
 // collisions and are never replaced.
 func (l *Link) RegisterProtocols(
 	ctx context.Context,
-	bundle transports.ProtocolBundle,
-) (transports.Registration, error) {
+	bundle transport.ProtocolBundle,
+) (transport.Registration, error) {
 	if l == nil || l.registry == nil {
-		return nil, transports.NewError(
-			transports.ErrorCodeClosedLink,
+		return nil, transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"register protocols",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		)
 	}
 	handlers := make([]registeredProtocolHandler, 0, len(bundle.Handlers))
@@ -85,14 +85,14 @@ func (l *Link) RegisterProtocols(
 // establish physical reachability.
 func (l *Link) OpenStream(
 	ctx context.Context,
-	remote transports.PeerID,
-	protocolID transports.ProtocolID,
-) (transports.Stream, error) {
+	remote transport.PeerID,
+	protocolID transport.ProtocolID,
+) (transport.Stream, error) {
 	if l == nil || l.host == nil {
-		return nil, transports.NewError(
-			transports.ErrorCodeClosedLink,
+		return nil, transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"open stream",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		)
 	}
 	if ctx == nil {
@@ -154,8 +154,8 @@ func (l *Link) OpenStream(
 	wrapper := wrapStream(raw)
 	if wrapper.RemotePeer() != remote {
 		_ = raw.Reset()
-		linkErr := transports.NewError(
-			transports.ErrorCodePolicyDenied,
+		linkErr := transport.NewError(
+			transport.ErrorCodePolicyDenied,
 			"authenticate stream peer",
 			fmt.Errorf("authenticated peer %s does not match requested peer %s", wrapper.RemotePeer(), remote),
 		)
@@ -167,17 +167,17 @@ func (l *Link) OpenStream(
 }
 
 func classifyOpenError(
-	remote transports.PeerID,
-	protocolID transports.ProtocolID,
+	remote transport.PeerID,
+	protocolID transport.ProtocolID,
 	cause error,
 ) error {
-	code := transports.ErrorCodeTemporarilyUnavailable
+	code := transport.ErrorCodeTemporarilyUnavailable
 	if errors.Is(cause, multistream.ErrNotSupported[protocol.ID]{}) {
-		code = transports.ErrorCodeUnsupportedProtocol
+		code = transport.ErrorCodeUnsupportedProtocol
 	} else if errors.Is(cause, libp2pnetwork.ErrResourceLimitExceeded) {
-		code = transports.ErrorCodeResourceExhausted
+		code = transport.ErrorCodeResourceExhausted
 	}
-	linkErr := transports.NewError(code, "open stream", cause)
+	linkErr := transport.NewError(code, "open stream", cause)
 	linkErr.Peer = remote
 	linkErr.Protocol = protocolID
 	return linkErr
@@ -187,25 +187,25 @@ func classifyOpenError(
 // stream. Physical connections are collapsed per authenticated PeerID.
 func (l *Link) SubscribeRoutes(
 	ctx context.Context,
-) (transports.RouteSnapshot, transports.RouteSubscription, error) {
+) (transport.RouteSnapshot, transport.RouteSubscription, error) {
 	if l == nil || l.host == nil {
-		return transports.RouteSnapshot{}, nil, transports.NewError(
-			transports.ErrorCodeClosedLink,
+		return transport.RouteSnapshot{}, nil, transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"subscribe routes",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		)
 	}
 	if ctx == nil {
-		return transports.RouteSnapshot{}, nil, invalidArgumentError("subscribe routes", "", "", fmt.Errorf("context is nil"))
+		return transport.RouteSnapshot{}, nil, invalidArgumentError("subscribe routes", "", "", fmt.Errorf("context is nil"))
 	}
 	if err := ctx.Err(); err != nil {
-		return transports.RouteSnapshot{}, nil, err
+		return transport.RouteSnapshot{}, nil, err
 	}
 	if l.routes == nil {
-		return transports.RouteSnapshot{}, nil, transports.NewError(
-			transports.ErrorCodeClosedLink,
+		return transport.RouteSnapshot{}, nil, transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"subscribe routes",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		)
 	}
 	return l.routes.subscribe()
@@ -216,19 +216,19 @@ func (l *Link) SubscribeRoutes(
 // and relay address changes without changing the listener or address policy.
 func (l *Link) SubscribeLocalEndpoints(
 	ctx context.Context,
-) (transports.EndpointSnapshot, transports.EndpointSubscription, error) {
+) (transport.EndpointSnapshot, transport.EndpointSubscription, error) {
 	if l == nil || l.host == nil {
-		return transports.EndpointSnapshot{}, nil, transports.NewError(
-			transports.ErrorCodeClosedLink,
+		return transport.EndpointSnapshot{}, nil, transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"subscribe local endpoints",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		)
 	}
 	if ctx == nil {
-		return transports.EndpointSnapshot{}, nil, invalidArgumentError("subscribe local endpoints", "", "", fmt.Errorf("context is nil"))
+		return transport.EndpointSnapshot{}, nil, invalidArgumentError("subscribe local endpoints", "", "", fmt.Errorf("context is nil"))
 	}
 	if err := ctx.Err(); err != nil {
-		return transports.EndpointSnapshot{}, nil, err
+		return transport.EndpointSnapshot{}, nil, err
 	}
 	return newEndpointSubscription(l.host)
 }
@@ -237,12 +237,12 @@ func (l *Link) SubscribeLocalEndpoints(
 // libp2p's Host.Connect arbitrates policy and coalesces concurrent dials. The
 // adapter does not clear the peerstore, remove addresses, or reset dial
 // backoff; endpoint hints are used only for this explicit request.
-func (l *Link) EnsureRoute(ctx context.Context, request transports.RouteRequest) error {
+func (l *Link) EnsureRoute(ctx context.Context, request transport.RouteRequest) error {
 	if l == nil || l.host == nil {
-		return transports.NewError(
-			transports.ErrorCodeClosedLink,
+		return transport.NewError(
+			transport.ErrorCodeClosedLink,
 			"ensure route",
-			transports.ErrClosedLink,
+			transport.ErrClosedLink,
 		)
 	}
 	if ctx == nil {
@@ -309,33 +309,33 @@ func (l *Link) EnsureRoute(ctx context.Context, request transports.RouteRequest)
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
-	code := transports.ErrorCodeTemporarilyUnavailable
+	code := transport.ErrorCodeTemporarilyUnavailable
 	if errors.Is(err, libp2pnetwork.ErrNoRemoteAddrs) {
-		code = transports.ErrorCodeUnknownEndpoint
+		code = transport.ErrorCodeUnknownEndpoint
 	} else if errors.Is(err, libp2pnetwork.ErrResourceLimitExceeded) {
-		code = transports.ErrorCodeResourceExhausted
+		code = transport.ErrorCodeResourceExhausted
 	}
-	linkErr := transports.NewError(code, "ensure route", err)
+	linkErr := transport.NewError(code, "ensure route", err)
 	linkErr.Peer = request.Peer
 	return linkErr
 }
 
-func endpointError(peerID transports.PeerID, cause error) error {
-	linkErr := transports.NewError(transports.ErrorCodeUnknownEndpoint, "ensure route", cause)
+func endpointError(peerID transport.PeerID, cause error) error {
+	linkErr := transport.NewError(transport.ErrorCodeUnknownEndpoint, "ensure route", cause)
 	linkErr.Peer = peerID
 	return linkErr
 }
 
 func invalidArgumentError(
 	operation string,
-	peerID transports.PeerID,
-	protocolID transports.ProtocolID,
+	peerID transport.PeerID,
+	protocolID transport.ProtocolID,
 	cause error,
 ) error {
-	linkErr := transports.NewError(transports.ErrorCodeInvalidArgument, operation, cause)
+	linkErr := transport.NewError(transport.ErrorCodeInvalidArgument, operation, cause)
 	linkErr.Peer = peerID
 	linkErr.Protocol = protocolID
 	return linkErr
 }
 
-var _ transports.Link = (*Link)(nil)
+var _ transport.Link = (*Link)(nil)

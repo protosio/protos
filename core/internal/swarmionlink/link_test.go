@@ -17,8 +17,8 @@ import (
 	libp2ppeer "github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/protocol"
 
-	"github.com/nustiueudinastea/swarmion/transports"
-	"github.com/nustiueudinastea/swarmion/transports/transporttest"
+	"github.com/nustiueudinastea/swarmion/transport"
+	"github.com/nustiueudinastea/swarmion/transport/transporttest"
 )
 
 func TestNewRejectsNilHost(t *testing.T) {
@@ -26,7 +26,7 @@ func TestNewRejectsNilHost(t *testing.T) {
 	if link != nil {
 		t.Fatal("nil host returned a Link")
 	}
-	if !errors.Is(err, transports.ErrInvalidArgument) {
+	if !errors.Is(err, transport.ErrInvalidArgument) {
 		t.Fatalf("nil host error = %v, want ErrInvalidArgument", err)
 	}
 }
@@ -76,10 +76,10 @@ func TestRouteFenceWithdrawsLinkRejectsStreamsAndAdvancesGeneration(t *testing.T
 	if event.Reachable || event.Peer != a.LocalPeer() {
 		t.Fatalf("fence route event = %+v, want unreachable %s", event, a.LocalPeer())
 	}
-	if _, err := b.OpenStream(ctx, a.LocalPeer(), "/swarmion/test/1"); !errors.Is(err, transports.ErrPolicyDenied) {
+	if _, err := b.OpenStream(ctx, a.LocalPeer(), "/swarmion/test/1"); !errors.Is(err, transport.ErrPolicyDenied) {
 		t.Fatalf("fenced OpenStream error = %v, want ErrPolicyDenied", err)
 	}
-	if err := b.EnsureRoute(ctx, transports.RouteRequest{Peer: a.LocalPeer()}); !errors.Is(err, transports.ErrPolicyDenied) {
+	if err := b.EnsureRoute(ctx, transport.RouteRequest{Peer: a.LocalPeer()}); !errors.Is(err, transport.ErrPolicyDenied) {
 		t.Fatalf("fenced EnsureRoute error = %v, want ErrPolicyDenied", err)
 	}
 	if err := bHost.Network().ClosePeer(aHost.ID()); err != nil {
@@ -344,11 +344,11 @@ func TestRouteFenceRejectsPostFenceInboundProtocolStream(t *testing.T) {
 	a := newTestLink(t, aHost)
 	ensureTestRoute(t, ctx, a, b)
 
-	const protocolID = transports.ProtocolID("/swarmion/fence-inbound/1")
+	const protocolID = transport.ProtocolID("/swarmion/fence-inbound/1")
 	called := make(chan struct{}, 1)
-	registration, err := b.RegisterProtocols(ctx, transports.ProtocolBundle{Handlers: []transports.ProtocolHandler{{
+	registration, err := b.RegisterProtocols(ctx, transport.ProtocolBundle{Handlers: []transport.ProtocolHandler{{
 		ID: protocolID,
-		Handler: func(context.Context, transports.Stream) {
+		Handler: func(context.Context, transport.Stream) {
 			called <- struct{}{}
 		},
 	}}})
@@ -421,7 +421,7 @@ func TestApplicationFirstCollisionIsAtomicAndDoesNotOverwrite(t *testing.T) {
 
 	const (
 		colliding protocol.ID = "/protos/application-first/1"
-		fresh                 = transports.ProtocolID("/swarmion/must-not-install/1")
+		fresh                 = transport.ProtocolID("/swarmion/must-not-install/1")
 	)
 	application, err := registry.RegisterApplicationProtocols(ctx, ApplicationProtocolBundle{
 		Handlers: []ApplicationProtocolHandler{applicationResponseHandler(colliding, "application")},
@@ -431,14 +431,14 @@ func TestApplicationFirstCollisionIsAtomicAndDoesNotOverwrite(t *testing.T) {
 	}
 	defer application.Close(ctx)
 
-	failed, err := b.RegisterProtocols(ctx, transports.ProtocolBundle{Handlers: []transports.ProtocolHandler{
+	failed, err := b.RegisterProtocols(ctx, transport.ProtocolBundle{Handlers: []transport.ProtocolHandler{
 		{ID: fresh, Handler: discardTransportHandler},
-		{ID: transports.ProtocolID(colliding), Handler: discardTransportHandler},
+		{ID: transport.ProtocolID(colliding), Handler: discardTransportHandler},
 	}})
-	if failed != nil || !errors.Is(err, transports.ErrProtocolInUse) {
+	if failed != nil || !errors.Is(err, transport.ErrProtocolInUse) {
 		t.Fatalf("Swarmion collision = (%v, %v), want nil, ErrProtocolInUse", failed, err)
 	}
-	if _, err := a.OpenStream(ctx, b.LocalPeer(), fresh); !errors.Is(err, transports.ErrUnsupportedProtocol) {
+	if _, err := a.OpenStream(ctx, b.LocalPeer(), fresh); !errors.Is(err, transport.ErrUnsupportedProtocol) {
 		t.Fatalf("fresh bundle prefix survived collision: %v", err)
 	}
 	if got := readApplicationProtocol(t, ctx, aHost, bHost.ID(), colliding); got != "application" {
@@ -457,12 +457,12 @@ func TestSwarmionFirstCollisionIsAtomicAndDoesNotOverwrite(t *testing.T) {
 	ensureTestRoute(t, ctx, a, b)
 
 	const (
-		colliding = transports.ProtocolID("/swarmion/swarmion-first/1")
+		colliding = transport.ProtocolID("/swarmion/swarmion-first/1")
 		fresh     = protocol.ID("/protos/must-not-install/1")
 	)
-	swarmion, err := b.RegisterProtocols(ctx, transports.ProtocolBundle{Handlers: []transports.ProtocolHandler{{
+	swarmion, err := b.RegisterProtocols(ctx, transport.ProtocolBundle{Handlers: []transport.ProtocolHandler{{
 		ID: colliding,
-		Handler: func(_ context.Context, stream transports.Stream) {
+		Handler: func(_ context.Context, stream transport.Stream) {
 			_, _ = stream.Write([]byte("swarmion"))
 			_ = stream.CloseWrite()
 		},
@@ -478,7 +478,7 @@ func TestSwarmionFirstCollisionIsAtomicAndDoesNotOverwrite(t *testing.T) {
 			applicationResponseHandler(protocol.ID(colliding), "overwrite"),
 		},
 	})
-	if failed != nil || !errors.Is(err, transports.ErrProtocolInUse) {
+	if failed != nil || !errors.Is(err, transport.ErrProtocolInUse) {
 		t.Fatalf("application collision = (%v, %v), want nil, ErrProtocolInUse", failed, err)
 	}
 	if _, err := aHost.NewStream(ctx, bHost.ID(), fresh); err == nil {
@@ -773,9 +773,9 @@ func TestSwarmionSessionAndApplicationRegistrationCoexist(t *testing.T) {
 	}
 	defer application.Close(ctx)
 
-	openSession := func(link transports.Link, host libp2phost.Host) *transports.Session {
+	openSession := func(link transport.Link, host libp2phost.Host) *transport.Session {
 		identity := &conformanceIdentity{private: host.Peerstore().PrivKey(host.ID())}
-		session, err := transports.OpenSession(ctx, transports.SessionConfig{
+		session, err := transport.OpenSession(ctx, transport.SessionConfig{
 			Link: link, Identity: identity,
 			DerivePeerID: conformancePeerID, VerifySignature: verifyConformanceSignature,
 		})
@@ -854,8 +854,8 @@ func TestBorrowedLinkSessionConformance(t *testing.T) {
 		}
 		identityA := &conformanceIdentity{private: privateA}
 		identityB := &conformanceIdentity{private: privateB}
-		config := func(link transports.Link, identity *conformanceIdentity) transports.SessionConfig {
-			return transports.SessionConfig{
+		config := func(link transport.Link, identity *conformanceIdentity) transport.SessionConfig {
+			return transport.SessionConfig{
 				Link: link, Identity: identity,
 				DerivePeerID: conformancePeerID, VerifySignature: verifyConformanceSignature,
 				CallTimeout: 2 * time.Second, HandlerTimeout: 2 * time.Second,
@@ -891,13 +891,13 @@ func (i *conformanceIdentity) SignBytes(ctx context.Context, payload []byte) ([]
 	return i.private.Sign(payload)
 }
 
-func conformancePeerID(public []byte) (transports.PeerID, error) {
+func conformancePeerID(public []byte) (transport.PeerID, error) {
 	key, err := libp2pcrypto.UnmarshalPublicKey(public)
 	if err != nil {
 		return "", err
 	}
 	peerID, err := libp2ppeer.IDFromPublicKey(key)
-	return transports.PeerID(peerID.String()), err
+	return transport.PeerID(peerID.String()), err
 }
 
 func verifyConformanceSignature(public, payload, signature []byte) error {
@@ -915,7 +915,7 @@ func verifyConformanceSignature(public, payload, signature []byte) error {
 	return nil
 }
 
-func overflowConformanceRoutes(t *testing.T, link *Link, peer transports.PeerID) {
+func overflowConformanceRoutes(t *testing.T, link *Link, peer transport.PeerID) {
 	t.Helper()
 	tracker := link.routes
 	tracker.mu.Lock()
@@ -925,14 +925,14 @@ func overflowConformanceRoutes(t *testing.T, link *Link, peer transports.PeerID)
 		t.Fatalf("route %s missing before overflow", peer)
 	}
 	for index := 0; index < observationQueueSize+2; index++ {
-		if route.Kind == transports.RouteKindDirect {
-			route.Kind = transports.RouteKindRelayed
+		if route.Kind == transport.RouteKindDirect {
+			route.Kind = transport.RouteKindRelayed
 		} else {
-			route.Kind = transports.RouteKindDirect
+			route.Kind = transport.RouteKindDirect
 		}
 		tracker.routes[peer] = route
 		tracker.revision++
-		tracker.emitLocked(transports.RouteEvent{
+		tracker.emitLocked(transport.RouteEvent{
 			Revision: tracker.revision, Peer: peer, Reachable: true, Route: route,
 		})
 	}
@@ -940,17 +940,17 @@ func overflowConformanceRoutes(t *testing.T, link *Link, peer transports.PeerID)
 	delete(tracker.connections, peer)
 	delete(tracker.routes, peer)
 	tracker.revision++
-	tracker.emitLocked(transports.RouteEvent{
+	tracker.emitLocked(transport.RouteEvent{
 		Revision: tracker.revision, Peer: peer, Reachable: false, Route: route,
 	})
 	tracker.generations[peer]++
-	restored := transports.RouteState{
-		Peer: peer, Generation: tracker.generations[peer], Kind: transports.RouteKindDirect,
+	restored := transport.RouteState{
+		Peer: peer, Generation: tracker.generations[peer], Kind: transport.RouteKindDirect,
 	}
 	tracker.connections[peer] = connections
 	tracker.routes[peer] = restored
 	tracker.revision++
-	tracker.emitLocked(transports.RouteEvent{
+	tracker.emitLocked(transport.RouteEvent{
 		Revision: tracker.revision, Peer: peer, Reachable: true, Route: restored,
 	})
 }
@@ -994,7 +994,7 @@ func ensureTestRoute(t *testing.T, ctx context.Context, local, remote *Link) {
 		t.Fatalf("snapshot remote endpoints: %v", err)
 	}
 	defer subscription.Close(ctx)
-	if err := local.EnsureRoute(ctx, transports.RouteRequest{
+	if err := local.EnsureRoute(ctx, transport.RouteRequest{
 		Peer:      remote.LocalPeer(),
 		Endpoints: snapshot.Endpoints,
 		Purpose:   "test",
@@ -1026,7 +1026,7 @@ func applicationResponseHandler(id protocol.ID, response string) ApplicationProt
 	}
 }
 
-func discardTransportHandler(_ context.Context, stream transports.Stream) {
+func discardTransportHandler(_ context.Context, stream transport.Stream) {
 	_, _ = io.Copy(io.Discard, stream)
 }
 
@@ -1054,8 +1054,8 @@ func readTransportProtocol(
 	t *testing.T,
 	ctx context.Context,
 	link *Link,
-	remote transports.PeerID,
-	id transports.ProtocolID,
+	remote transport.PeerID,
+	id transport.ProtocolID,
 ) string {
 	t.Helper()
 	stream, err := link.OpenStream(ctx, remote, id)
