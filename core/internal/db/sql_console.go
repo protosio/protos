@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -46,7 +48,30 @@ func (db *DB) ExecuteSQL(ctx context.Context, statement string, maxRows int) (SQ
 	if maxRows > hardSQLConsoleMaxRows {
 		maxRows = hardSQLConsoleMaxRows
 	}
+	if isShowTables(statement) {
+		// Swarmion SQL refuses SHOW and information_schema; the schema is
+		// fixed at genesis, so answer from it.
+		return showGenesisTables(), nil
+	}
 	return db.executeSQLQuery(ctx, statement, maxRows)
+}
+
+var createTablePattern = regexp.MustCompile(`(?im)^\s*CREATE\s+TABLE\s+` + "`?" + `([A-Za-z0-9_]+)`)
+
+func isShowTables(statement string) bool {
+	fields := strings.Fields(strings.ToUpper(statement))
+	return len(fields) == 2 && fields[0] == "SHOW" && fields[1] == "TABLES"
+}
+
+// showGenesisTables lists the genesis schema's tables as SHOW TABLES does.
+func showGenesisTables() SQLResult {
+	result := SQLResult{Columns: []string{"Tables_in_protos"}}
+	for _, match := range createTablePattern.FindAllStringSubmatch(genesisSchema, -1) {
+		result.Rows = append(result.Rows, SQLRow{Cells: []SQLCell{{Value: match[1]}}})
+	}
+	sort.Slice(result.Rows, func(i, j int) bool { return result.Rows[i].Cells[0].Value < result.Rows[j].Cells[0].Value })
+	result.Message = fmt.Sprintf("%d rows", len(result.Rows))
+	return result
 }
 
 func (db *DB) executeSQLQuery(ctx context.Context, statement string, maxRows int) (SQLResult, error) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	stdsql "database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -257,5 +258,34 @@ func TestJoinedPeerSyncsAndBothPeersWrite(t *testing.T) {
 	}
 	if peers := origin.store.ParticipatingPeerIDs(); len(peers) != 1 || peers[0] != joiner.store.LocalPeerID() {
 		t.Fatalf("origin participating peers = %v, want the joiner", peers)
+	}
+}
+
+func TestSQLConsoleReadsThroughSwarmion(t *testing.T) {
+	peer := newTestPeer(t)
+	if err := peer.store.Init(); err != nil {
+		t.Fatal(err)
+	}
+	insertOrganisation(t, peer.store, "acme")
+	ctx := context.Background()
+
+	tables, err := peer.store.ExecuteSQL(ctx, "SHOW TABLES;", 50)
+	if err != nil {
+		t.Fatalf("SHOW TABLES: %v", err)
+	}
+	var names []string
+	for _, row := range tables.Rows {
+		names = append(names, row.Cells[0].Value)
+	}
+	if !slices.Contains(names, "organisations") || !slices.Contains(names, "machines") {
+		t.Fatalf("SHOW TABLES = %v, want the genesis tables", names)
+	}
+
+	selected, err := peer.store.ExecuteSQL(ctx, "SELECT name FROM organisations", 50)
+	if err != nil || len(selected.Rows) != 1 || selected.Rows[0].Cells[0].Value != "acme" {
+		t.Fatalf("SELECT = %+v (%v), want acme", selected, err)
+	}
+	if _, err := peer.store.ExecuteSQL(ctx, "DELETE FROM organisations", 50); err == nil {
+		t.Fatal("the SQL console accepted a write")
 	}
 }
