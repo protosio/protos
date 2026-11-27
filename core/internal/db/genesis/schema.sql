@@ -50,7 +50,8 @@ CREATE TABLE apps (
     instance_id VARCHAR(255) NOT NULL,
     desired_status VARCHAR(255) NOT NULL,
     persistence TINYINT(1) NOT NULL,
-    public_key VARCHAR(255) NOT NULL
+    public_key VARCHAR(255) NOT NULL,
+    web_port INT NOT NULL
 );
 
 CREATE INDEX apps_name_idx ON apps (name);

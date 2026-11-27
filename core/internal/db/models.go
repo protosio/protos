@@ -47,6 +47,7 @@ type APP struct {
 	DESIRED_STATUS sq.StringField  `ddl:"notnull"`
 	PERSISTENCE    sq.BooleanField `ddl:"notnull"`
 	PUBLIC_KEY     sq.StringField  `ddl:"notnull index"`
+	WEB_PORT       sq.NumberField  `ddl:"notnull"`
 }
 
 type ORGANISATION struct {

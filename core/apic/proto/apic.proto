@@ -8,9 +8,11 @@ option go_package = "github.com/protosio/protos/internal/apic;proto";
 service ProtosClientApi {
   rpc Init(InitRequest) returns (InitResponse) {}
   rpc GetUserDevices(GetUserDevicesRequest) returns (GetUserDevicesResponse) {}
+  rpc ListPeople(ListPeopleRequest) returns (ListPeopleResponse) {}
   rpc GetUserInfo(GetUserInfoRequest) returns (GetUserInfoResponse) {}
   rpc ListOrganisations(ListOrganisationsRequest) returns (ListOrganisationsResponse) {}
   rpc StartDeviceInvite(StartDeviceInviteRequest) returns (StartDeviceInviteResponse) {}
+  rpc StopDeviceInvite(StopDeviceInviteRequest) returns (StopDeviceInviteResponse) {}
   rpc ListNearbyOrganisations(ListNearbyOrganisationsRequest) returns (ListNearbyOrganisationsResponse) {}
   rpc JoinOrganisation(JoinOrganisationRequest) returns (JoinOrganisationResponse) {}
   rpc GetLocalSSHKey(GetLocalSSHKeyRequest) returns (GetLocalSSHKeyResponse) {}
@@ -54,6 +56,7 @@ service ProtosClientApi {
   rpc GetInstanceImage(GetInstanceImageRequest) returns (GetInstanceImageResponse) {}
   rpc UploadInstanceImageArchive(UploadInstanceImageArchiveRequest) returns (UploadInstanceImageArchiveResponse) {}
   rpc GetSystemStatus(GetSystemStatusRequest) returns (GetSystemStatusResponse) {}
+  rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse) {}
   rpc StartHostAgent(StartHostAgentRequest) returns (StartHostAgentResponse) {}
   rpc StopHostAgent(StopHostAgentRequest) returns (StopHostAgentResponse) {}
   rpc GetLocalCommits(GetLocalCommitsRequest) returns (GetLocalCommitsResponse) {}
@@ -126,6 +129,15 @@ message StartDeviceInviteResponse {
   string join_mode = 7;
 }
 
+message StopDeviceInviteRequest {
+  string invite_id = 1;
+  string channel = 2;
+}
+
+message StopDeviceInviteResponse {
+  bool stopped = 1;
+}
+
 message NearbyOrganisation {
   string organisation_id = 1;
   string organisation_name = 2;
@@ -138,6 +150,32 @@ message NearbyOrganisation {
 
 message ListNearbyOrganisationsRequest {
   string channel = 1;
+  string join_mode = 2;
+}
+
+message PersonDevice {
+  string id = 1;
+  string name = 2;
+  string peer_id = 3;
+  bool online = 4;
+  bool this_device = 5;
+}
+
+message Person {
+  string id = 1;
+  string username = 2;
+  string name = 3;
+  bool you = 4;
+  bool disabled = 5;
+  repeated PersonDevice devices = 6;
+  int32 devices_online = 7;
+}
+
+message ListPeopleRequest {
+}
+
+message ListPeopleResponse {
+  repeated Person people = 1;
 }
 
 message ListNearbyOrganisationsResponse {
@@ -175,6 +213,13 @@ message App {
   string ip = 6;
   string installer = 7;
   bool persistence = 8;
+  string runtime_status = 9;
+  string desired_status = 10;
+  string url = 11;
+  bool reachable = 12;
+  string reachability = 13;
+  int32 web_port = 14;
+  string phase = 15;
 }
 
 message GetAppsRequest {
@@ -189,6 +234,7 @@ message CreateAppRequest {
   string installer_id = 2;
   string instance_id = 3;
   bool persistence = 4;
+  int32 web_port = 5;
 }
 
 message CreateAppResponse {
@@ -364,6 +410,7 @@ message DeployInstanceRequest {
 message DeployInstanceResponse {
   CloudInstance instance = 1;
   WriteConfirmation confirmation = 2;
+  string task_id = 3;
 }
 
 message RemoveInstanceRequest {
@@ -899,6 +946,50 @@ message GetSystemStatusRequest {
 
 message GetSystemStatusResponse {
   SystemStatus status = 1;
+}
+
+message OverviewMachine {
+  string name = 1;
+  string provider = 2;
+  string cloud_type = 3;
+  string location = 4;
+  string state = 5;
+  string admin_api = 6;
+  bool sync_routed = 7;
+  string public_ip = 8;
+  bool exit_capable = 9;
+  bool is_exit_route = 10;
+  bool local = 11;
+  repeated string apps = 12;
+}
+
+message Overview {
+  string organisation_name = 1;
+  repeated OverviewMachine machines = 2;
+  repeated App apps = 3;
+  int32 devices_total = 4;
+  int32 tasks_running = 5;
+  string exit_route_machine = 6;
+  bool network_up = 7;
+  string network_message = 8;
+  int32 peers_routed = 9;
+  int32 peers_total = 10;
+  string head_commit = 11;
+  int32 people_total = 12;
+  int32 devices_online = 13;
+}
+
+message ErrorDetail {
+  string code = 1;
+  string title = 2;
+  string hint = 3;
+}
+
+message GetOverviewRequest {
+}
+
+message GetOverviewResponse {
+  Overview overview = 1;
 }
 
 message StartHostAgentRequest {

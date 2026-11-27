@@ -115,6 +115,20 @@ func (c *Channel) StartInvite(_ context.Context, invite invitations.Invite) (inv
 	return invite, nil
 }
 
+func (c *Channel) StopInvite(inviteID string) bool {
+	if c == nil || inviteID == "" {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.current.InviteID != inviteID {
+		return false
+	}
+	log.Infof("withdrawing mDNS invite %q", inviteID)
+	c.stopLocked()
+	return true
+}
+
 func (c *Channel) Stop() {
 	if c == nil {
 		return

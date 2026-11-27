@@ -34,6 +34,7 @@ package protos
 	desired_status: string
 	persistence:    bool
 	public_key:     string
+	web_port:       int
 }
 
 #Organisation: {
@@ -190,6 +191,7 @@ contract: {
 					{name: "desired_status", type: "VARCHAR(255)", not_null: true, go: {name: "DESIRED_STATUS", sq_type: "StringField", ddl: "notnull"}},
 					{name: "persistence", type: "TINYINT(1)", not_null: true, go: {name: "PERSISTENCE", sq_type: "BooleanField", ddl: "notnull"}},
 					{name: "public_key", type: "VARCHAR(255)", not_null: true, go: {name: "PUBLIC_KEY", sq_type: "StringField", ddl: "notnull index"}},
+					{name: "web_port", type: "INT", not_null: true, go: {name: "WEB_PORT", sq_type: "NumberField", ddl: "notnull"}},
 				]
 				indexes: [
 					{name: "apps_name_idx", columns: ["name"]},

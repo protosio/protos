@@ -60,6 +60,9 @@ type NearbyInvite struct {
 type Channel interface {
 	Name() string
 	StartInvite(context.Context, Invite) (Invite, error)
+	// StopInvite withdraws the invite with this id if the channel still
+	// advertises it, and reports whether it did.
+	StopInvite(inviteID string) bool
 	Browse(context.Context, time.Duration) ([]NearbyInvite, error)
 	Stop()
 }
@@ -139,6 +142,13 @@ func NormalizeInviteJoinMode(mode string) string {
 	default:
 		return mode
 	}
+}
+
+// JoinModeAccepts reports whether an invite of inviteMode accepts a join of
+// requested mode. "any" (or empty) on either side accepts everything.
+func JoinModeAccepts(inviteMode string, requested string) bool {
+	invite, want := NormalizeInviteJoinMode(inviteMode), NormalizeInviteJoinMode(requested)
+	return invite == InviteJoinModeAny || want == InviteJoinModeAny || invite == want
 }
 
 func ValidInviteJoinMode(mode string) bool {
@@ -232,6 +242,15 @@ func (m *Manager) Find(ctx context.Context, channelName string, organisationID s
 		return item, nil
 	}
 	return NearbyInvite{}, fmt.Errorf("nearby organisation %s from peer %s was not found", organisationID, peerID)
+}
+
+// StopInvite withdraws an active invite on one channel (mDNS when empty).
+func (m *Manager) StopInvite(channelName string, inviteID string) (bool, error) {
+	channel, err := m.channel(channelName)
+	if err != nil {
+		return false, err
+	}
+	return channel.StopInvite(strings.TrimSpace(inviteID)), nil
 }
 
 func (m *Manager) Stop() {

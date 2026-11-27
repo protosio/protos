@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -53,6 +54,8 @@ type App struct {
 	IP            net.IP `json:"ip"`
 	PublicKey     string `json:"public-key"`
 	Persistence   bool   `json:"persistence"`
+	// WebPort is the port the app serves its interface on.
+	WebPort int `json:"web-port"`
 }
 
 //
@@ -246,4 +249,38 @@ func appIPFromPublicKey(publicKey string) net.IP {
 		return nil
 	}
 	return net.ParseIP(key.IPv6Address().String())
+}
+
+// DefaultWebPort is where an app serves its interface unless its installer
+// says otherwise.
+const DefaultWebPort = 80
+
+// Phase is the app's lifecycle in one word, from what the organisation asked
+// for (desired) and what its machine reports (runtime). An empty or "n/a"
+// runtime means the machine could not be asked.
+func Phase(desired string, runtime string) string {
+	runtime = strings.ToLower(strings.TrimSpace(runtime))
+	switch runtime {
+	case statusCreating:
+		return "installing"
+	case statusFailed:
+		return "failed"
+	}
+	switch desired {
+	case statusRunning:
+		switch runtime {
+		case statusRunning:
+			return "running"
+		case statusStopped, statusUnknown:
+			return "starting"
+		}
+	case statusStopped:
+		switch runtime {
+		case statusRunning:
+			return "stopping"
+		case statusStopped, statusUnknown:
+			return "stopped"
+		}
+	}
+	return "unknown"
 }

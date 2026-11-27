@@ -2,6 +2,7 @@ package apibridge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -96,5 +97,21 @@ func TestBridgeUserErrorUsesStatusMessage(t *testing.T) {
 	err := bridgeUserError(grpcstatus.Error(codes.Unknown, "failed to deploy instance: failed to connect"))
 	if got, want := err.Error(), "failed to deploy instance: failed to connect"; got != want {
 		t.Fatalf("bridgeUserError() = %q, want %q", got, want)
+	}
+}
+
+func TestDescribeReadsErrorDetail(t *testing.T) {
+	st, err := grpcstatus.New(codes.Unknown, "failed to select one: sql: no rows in result set").
+		WithDetails(&pbApic.ErrorDetail{Code: "not_found", Title: "It no longer exists", Hint: "Refresh and try again."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := Describe(st.Err())
+	if got.Code != "not_found" || got.Title != "It no longer exists" || got.Hint != "Refresh and try again." || got.Message != "failed to select one: sql: no rows in result set" {
+		t.Fatalf("Describe = %+v", got)
+	}
+	plain := Describe(errors.New("the Protos core is not running"))
+	if plain.Title != "" || plain.Hint != "the Protos core is not running" {
+		t.Fatalf("Describe(plain) = %+v", plain)
 	}
 }

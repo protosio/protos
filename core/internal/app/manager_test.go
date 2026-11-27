@@ -109,7 +109,7 @@ func TestCreateAssignsAppPublicKeyAndOverlayIP(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	created, confirmation, err := manager.CreateWithConfirmation(ctx, "docker.io/library/busybox:latest", "app", "vm-id", false, nil)
+	created, confirmation, err := manager.CreateWithConfirmation(ctx, "docker.io/library/busybox:latest", "app", "vm-id", false, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestStartPullsMissingImage(t *testing.T) {
 	runtime := &fakeRuntimePlatform{imageExists: false}
 	manager := CreateManager(localPeerID, runtime, store, tasks.NewManager(store))
 
-	created, _, err := manager.CreateWithConfirmation(context.Background(), "docker.io/library/busybox:latest", "app", localInstanceID, false, nil)
+	created, _, err := manager.CreateWithConfirmation(context.Background(), "docker.io/library/busybox:latest", "app", localInstanceID, false, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestReconcileDoesNotConsumeDesiredStateWrittenDuringTask(t *testing.T) {
 	runtime := &fakeRuntimePlatform{imageExists: true}
 	manager := CreateManager(localPeerID, runtime, store, tasks.NewManager(store))
 
-	created, _, err := manager.CreateWithConfirmation(context.Background(), "docker.io/library/busybox:latest", "app", localInstanceID, false, nil)
+	created, _, err := manager.CreateWithConfirmation(context.Background(), "docker.io/library/busybox:latest", "app", localInstanceID, false, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestReconcileNotifyDuringRunningTaskStillQueuesFollowup(t *testing.T) {
 	runtime := &fakeRuntimePlatform{imageExists: true}
 	manager := CreateManager(localPeerID, runtime, store, tasks.NewManager(store))
 
-	created, _, err := manager.CreateWithConfirmation(context.Background(), "docker.io/library/busybox:latest", "app", localInstanceID, false, nil)
+	created, _, err := manager.CreateWithConfirmation(context.Background(), "docker.io/library/busybox:latest", "app", localInstanceID, false, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestStartResolvesMissingImageFromPeersBeforePull(t *testing.T) {
 		},
 	})
 
-	created, _, err := manager.CreateWithConfirmation(context.Background(), "docker.io/library/busybox:latest", "app", localInstanceID, false, nil)
+	created, _, err := manager.CreateWithConfirmation(context.Background(), "docker.io/library/busybox:latest", "app", localInstanceID, false, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

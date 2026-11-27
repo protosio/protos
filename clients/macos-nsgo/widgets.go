@@ -1,75 +1,23 @@
 package main
 
 import (
-	"context"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 	pbApic "github.com/protosio/protos/apic/proto"
 )
 
-// Building blocks matching the Flutter client's widgets (RowsPanel,
-// KeyValueWrap, MonoPane, OutputPane, CommandBar, FormWrap, ...).
+// Form and table building blocks shared by the views.
 
 func monoStyle() core.Style {
 	return core.Style{FontFamily: core.FontMonospace, FontSize: 12, LineHeight: 17}
 }
 
-// page is a section's scrolling body.
-func page(children ...core.Node) core.Node {
-	return ui.ScrollView{Style: core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(0), MinHeight: core.Pt(0)}, Children: []core.Node{
-		core.View{Style: core.Style{Padding: core.All(24), Gap: 0}, Children: children},
-	}}
-}
-
-func heading(text string) core.Node {
-	return core.Text{Content: text, Style: ui.TypeTitle.Merge(core.Style{Margin: core.Edges{Bottom: 10}})}
-}
-
-func headingFunc(text func() string) core.Node {
-	return core.Text{ContentFunc: text, Style: ui.TypeTitle.Merge(core.Style{Margin: core.Edges{Bottom: 10}})}
-}
-
-// sectionGap separates the blocks of a section.
-func sectionGap() core.Node { return core.View{Style: core.Style{Height: core.Pt(28)}} }
-
-func space(h core.Points) core.Node { return core.View{Style: core.Style{Height: core.Pt(h)}} }
-
-func row(gap core.Points, children ...core.Node) core.Node {
-	return core.View{Style: core.Style{Direction: core.Row, Gap: gap, AlignItems: core.AlignCenter}, Children: children}
-}
-
-// wrap lays children out in a wrapping row, as Flutter's Wrap / FormWrap.
-func wrap(children ...core.Node) core.Node {
-	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 12, AlignItems: core.AlignEnd}, Children: children}
-}
-
-// headingRow is a heading with trailing actions.
-func headingRow(title string, actions ...core.Node) core.Node {
-	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Margin: core.Edges{Bottom: 10}}, Children: append(
-		[]core.Node{core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{core.Text{Content: title, Style: ui.TypeTitle}}}},
-		actions...,
-	)}
-}
-
 type kv struct {
 	Label string
 	Value string
-}
-
-// kvWrap shows labelled values, "n/a" for blank ones.
-func kvWrap(cx *core.Scope, items ...kv) core.Node {
-	colors := ui.ColorsOf(cx)
-	nodes := make([]core.Node, 0, len(items))
-	for _, item := range items {
-		nodes = append(nodes, core.View{Style: core.Style{MinWidth: core.Pt(150), MaxWidth: core.Pt(420), Gap: 3, Padding: core.Symmetric(8, 12),
-			CornerRadius: 8, BorderWidth: 1, BorderColor: colors.Border()}, Children: []core.Node{
-			core.Text{Content: item.Label, Style: ui.TypeCaption.Merge(core.Style{Color: colors.Muted()})},
-			core.Text{Content: fallbackText(item.Value), Selectable: core.SelectableOn, Style: core.Style{FontWeight: core.FontWeightSemibold}},
-		}})
-	}
-	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 10}, Children: nodes}
 }
 
 // monoPane is a bordered, selectable monospace text block.
@@ -78,14 +26,6 @@ func monoPane(cx *core.Scope, text func() string, minHeight core.Points) core.No
 	return core.View{Style: core.Style{MinHeight: core.Pt(minHeight), Padding: core.All(12), CornerRadius: 8, BorderWidth: 1,
 		BorderColor: colors.Border(), Background: colors.Inset()}, Children: []core.Node{
 		core.Text{ContentFunc: text, Selectable: core.SelectableOn, Style: monoStyle()},
-	}}
-}
-
-// outputPane is the editable command output pane.
-func outputPane(m *Model, minHeight core.Points) core.Node {
-	return core.View{Style: core.Style{MinHeight: core.Pt(minHeight)}, Children: []core.Node{
-		ui.Input{Value: m.OutputText.Get, OnChange: m.OutputText.Set, Multiline: true, Placeholder: "Output",
-			Style: monoStyle().Merge(core.Style{MinHeight: core.Pt(minHeight)}), TestID: "output"},
 	}}
 }
 
@@ -106,55 +46,69 @@ func field(cx *core.Scope, label string, value *core.Signal[string], width core.
 	}}
 }
 
-func multiline(lines core.Points) func(*ui.Input) {
-	return func(in *ui.Input) {
-		in.Multiline = true
-		in.Style = in.Style.Merge(core.Style{MinHeight: core.Pt(lines * 20)})
-	}
-}
-
-func monospace(in *ui.Input) { in.Style = in.Style.Merge(monoStyle()) }
-
 func onSubmit(fn func()) func(*ui.Input) {
 	return func(in *ui.Input) { in.OnSubmit = func(string) { fn() } }
 }
 
-// toggleBox is a labelled switch.
-func toggleBox(label string, value *core.Signal[bool]) core.Node {
-	return core.View{Style: core.Style{Direction: core.Row, Gap: 8, AlignItems: core.AlignCenter, Height: core.Pt(32)}, Children: []core.Node{
-		ui.Switch{Checked: value.Get, OnChange: value.Set, Label: label},
-		core.Text{Content: label},
-	}}
+// button is a control that runs onPress as its own action: an operation it
+// starts with Model.Run shows as busy on this button alone (and keeps it
+// from being pressed twice) while the rest of the window stays usable.
+func button(m *Model, text string, variant ui.ButtonVariant, disabled func() bool, onPress func()) core.Node {
+	key := "btn-" + strings.ToLower(strings.ReplaceAll(text, " ", "-"))
+	pending := func() bool { return m.Pending(key) }
+	return ui.Button{Text: text, Variant: variant, Icon: buttonIcon(text), TestID: key,
+		Busy: pending, BusyLabel: text,
+		Disabled: func() bool { return pending() || (disabled != nil && disabled()) },
+		OnPress:  func() { m.Press(action{Key: key, Label: text}, onPress) }}
 }
 
-func button(text string, variant ui.ButtonVariant, disabled func() bool, onPress func()) core.Node {
-	return ui.Button{Text: text, Variant: variant, Disabled: disabled, OnPress: onPress, TestID: "btn-" + strings.ToLower(strings.ReplaceAll(text, " ", "-"))}
-}
-
-// command runs action with the busy/message handling of the Flutter
-// CommandButton; it is disabled while enabled is false or the model is busy.
-func command(m *Model, text string, destructive bool, enabled func() bool, action func(context.Context, pbApic.ProtosClientApiClient) error) core.Node {
-	variant := ui.ButtonOutline
-	if destructive {
-		variant = ui.ButtonDanger
+// buttonIcon gives the common commands their Lucide icon.
+func buttonIcon(text string) func() *core.SVG {
+	switch text {
+	case "Create", "Create organisation", "Add", "Add machine", "Deploy":
+		return lucide.Plus
+	case "Start", "Start Host Agent":
+		return lucide.Play
+	case "Stop", "Stop Host Agent":
+		return lucide.Square
+	case "Remove", "Remove Old":
+		return lucide.Trash
+	case "Refresh", "Load", "Load Images", "Check again":
+		return lucide.RefreshCw
+	case "Logs":
+		return lucide.FileText
+	case "Copy":
+		return lucide.Copy
+	case "Invite user", "Invite device":
+		return lucide.UserPlus
+	case "Scan":
+		return lucide.Radar
+	case "Upload":
+		return lucide.Upload
+	case "Join", "Join organisation":
+		return lucide.LogIn
+	case "Open SQL shell":
+		return lucide.Database
 	}
-	return button(text, variant, func() bool { return (enabled != nil && !enabled()) || m.IsBusy() }, func() { m.Run(action) })
+	return nil
 }
 
-// segmented is a single-choice segmented control.
+// segmented is a single-choice segmented control. Each option is written
+// {value, text}: its Label field holds the value and its Value field the
+// text shown.
 func segmented(options []kv, value *core.Signal[string], disabled func() bool, onChange func(string)) core.Node {
 	children := make([]core.Node, 0, len(options))
 	for _, option := range options {
-		option := option
-		children = append(children, ui.ToggleButton{Text: option.Label, TestID: "seg-" + option.Value,
-			On: func() bool { return value.Get() == option.Value },
+		val, text := option.Label, option.Value
+		children = append(children, ui.ToggleButton{Text: text, TestID: "seg-" + val,
+			On: func() bool { return value.Get() == val },
 			OnChange: func(bool) {
-				if value.Get() == option.Value {
+				if value.Get() == val {
 					return
 				}
-				value.Set(option.Value)
+				value.Set(val)
 				if onChange != nil {
-					onChange(option.Value)
+					onChange(val)
 				}
 			},
 			Disabled: disabled,
@@ -289,21 +243,5 @@ func (p rows[T]) Render(cx *core.Scope) core.Node {
 				return core.View{Children: nodes}
 			}),
 		}},
-	}}
-}
-
-// messageBar shows the model's last error with copy and dismiss actions.
-func messageBar(m *Model) core.Node {
-	return core.Show{When: func() bool { return m.Message.Get() != "" }, Then: func(cx *core.Scope) core.Node {
-		palette := cx.Palette()
-		return core.View{TestID: "message-bar", Style: core.Style{Direction: core.Row, Gap: 10, AlignItems: core.AlignCenter, Padding: core.Symmetric(10, 14),
-			Background: palette.Danger.Faded(0.14)}, Children: []core.Node{
-			core.Text{Content: "⚠", Style: core.Style{Color: palette.Danger}},
-			core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{
-				core.Text{ContentFunc: m.Message.Get, MaxLines: 4, Selectable: core.SelectableOn, TestID: "message"},
-			}},
-			button("Copy", ui.ButtonGhost, nil, func() { cx.SetClipboard(m.Message.Get()) }),
-			button("Dismiss", ui.ButtonGhost, nil, func() { m.Message.Set("") }),
-		}}
 	}}
 }

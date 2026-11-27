@@ -58,6 +58,9 @@ func (s *session) stop() error {
 // bridge shows it.
 func apiError(err error) error { return apibridge.UserError(err) }
 
+// describe is a failed call as the core explains it: title, hint, code.
+func describe(err error) apibridge.Failure { return apibridge.Describe(err) }
+
 func env(key, fallback string) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		return v

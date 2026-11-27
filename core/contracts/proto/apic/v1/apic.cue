@@ -13,6 +13,27 @@ package apicv1
 	public_key?:           string
 	public_key_wireguard?: string
 }
+// PersonDevice is one device of a person, and whether it is online now: its
+// peer exchanges writes with this device, or it is this device.
+#PersonDevice: {
+	id?:          string
+	name?:        string
+	peer_id?:     string
+	online?:      bool
+	this_device?: bool
+}
+#Person: {
+	id?:       string
+	username?: string
+	name?:     string
+	// you is the person this device belongs to.
+	you?:      bool
+	disabled?: bool
+	devices?: [...#PersonDevice]
+	devices_online?: int32
+}
+#ListPeopleRequest: {}
+#ListPeopleResponse: people?: [...#Person]
 #GetUserDevicesRequest: {}
 #GetUserDevicesResponse: devices?: [...#UserDevice]
 #GetUserInfoRequest: {}
@@ -45,6 +66,13 @@ package apicv1
 	verification_code?: string
 	join_mode?:         string
 }
+// StopDeviceInvite withdraws an active invite before it expires, so nearby
+// devices stop seeing it.
+#StopDeviceInviteRequest: {
+	invite_id?: string
+	channel?:   string
+}
+#StopDeviceInviteResponse: stopped?: bool
 #NearbyOrganisation: {
 	organisation_id?:   string
 	organisation_name?: string
@@ -54,7 +82,12 @@ package apicv1
 	channel?:           string
 	join_mode?:         string
 }
-#ListNearbyOrganisationsRequest: channel?: string
+#ListNearbyOrganisationsRequest: {
+	channel?: string
+	// join_mode keeps only invites that accept this kind of join (new_user or
+	// new_device). Empty or "any" keeps every invite.
+	join_mode?: string
+}
 #ListNearbyOrganisationsResponse: organisations?: [...#NearbyOrganisation]
 #JoinOrganisationRequest: {
 	organisation_id?:   string
@@ -104,6 +137,22 @@ package apicv1
 	ip?:            string
 	installer?:     string
 	persistence?:   bool
+	// runtime_status is what the app's machine reports; desired_status what
+	// the organisation asked for.
+	runtime_status?: string
+	desired_status?: string
+	// url is where this device opens the app over the mesh.
+	url?: string
+	// reachable says whether this device can reach the app now, and
+	// reachability says why in words.
+	reachable?:    bool
+	reachability?: string
+	// web_port is the port the app serves its interface on.
+	web_port?: int32
+	// phase is the app's lifecycle in one word: installing, starting,
+	// running, stopping, stopped, failed or unknown. It compares what the
+	// organisation asked for with what the machine reports.
+	phase?: "installing" | "starting" | "running" | "stopping" | "stopped" | "failed" | "unknown"
 }
 #GetAppsRequest: {}
 #GetAppsResponse: apps?: [...#App]
@@ -112,6 +161,8 @@ package apicv1
 	installer_id?: string
 	instance_id?:  string
 	persistence?:  bool
+	// web_port defaults to 80.
+	web_port?: int32
 }
 #CreateAppResponse: {
 	id?:            string
@@ -216,6 +267,7 @@ package apicv1
 #DeployInstanceResponse: {
 	instance?:     #CloudInstance
 	confirmation?: #WriteConfirmation
+	task_id?:      string
 }
 #RemoveInstanceRequest: {
 	name?:       string
@@ -742,6 +794,48 @@ package apicv1
 }
 #GetSystemStatusRequest: {}
 #GetSystemStatusResponse: status?: #SystemStatus
+
+// The overview is the home summary: every machine with its health and apps,
+// every app with how this device reaches it, and the mesh around them.
+#OverviewMachine: {
+	name?:          string
+	provider?:      string
+	cloud_type?:    string
+	location?:      string
+	state?:         string
+	admin_api?:     string
+	sync_routed?:   bool
+	public_ip?:     string
+	exit_capable?:  bool
+	is_exit_route?: bool
+	local?:         bool
+	apps?: [...string]
+}
+#Overview: {
+	organisation_name?: string
+	machines?: [...#OverviewMachine]
+	apps?: [...#App]
+	devices_total?:      int
+	tasks_running?:      int
+	exit_route_machine?: string
+	network_up?:         bool
+	network_message?:    string
+	peers_routed?:       int
+	peers_total?:        int
+	head_commit?:        string
+	people_total?:       int
+	devices_online?:     int
+}
+// ErrorDetail rides on every failed call as a gRPC status detail: a stable
+// code, a short title and a hint people can act on. The status message keeps
+// the full diagnostic text.
+#ErrorDetail: {
+	code?:  string
+	title?: string
+	hint?:  string
+}
+#GetOverviewRequest: {}
+#GetOverviewResponse: overview?: #Overview
 #StartHostAgentRequest: {}
 #StartHostAgentResponse: status?: #HostAgentConnectionStatus
 #StopHostAgentRequest: {}
@@ -767,9 +861,11 @@ contract: {
 			rpcs: [
 				{name: "Init", request: "InitRequest", response: "InitResponse"},
 				{name: "GetUserDevices", request: "GetUserDevicesRequest", response: "GetUserDevicesResponse"},
+				{name: "ListPeople", request: "ListPeopleRequest", response: "ListPeopleResponse"},
 				{name: "GetUserInfo", request: "GetUserInfoRequest", response: "GetUserInfoResponse"},
 				{name: "ListOrganisations", request: "ListOrganisationsRequest", response: "ListOrganisationsResponse"},
 				{name: "StartDeviceInvite", request: "StartDeviceInviteRequest", response: "StartDeviceInviteResponse"},
+				{name: "StopDeviceInvite", request: "StopDeviceInviteRequest", response: "StopDeviceInviteResponse"},
 				{name: "ListNearbyOrganisations", request: "ListNearbyOrganisationsRequest", response: "ListNearbyOrganisationsResponse"},
 				{name: "JoinOrganisation", request: "JoinOrganisationRequest", response: "JoinOrganisationResponse"},
 				{name: "GetLocalSSHKey", request: "GetLocalSSHKeyRequest", response: "GetLocalSSHKeyResponse"},
@@ -813,6 +909,7 @@ contract: {
 				{name: "GetInstanceImage", request: "GetInstanceImageRequest", response: "GetInstanceImageResponse"},
 				{name: "UploadInstanceImageArchive", request: "UploadInstanceImageArchiveRequest", response: "UploadInstanceImageArchiveResponse"},
 				{name: "GetSystemStatus", request: "GetSystemStatusRequest", response: "GetSystemStatusResponse"},
+				{name: "GetOverview", request: "GetOverviewRequest", response: "GetOverviewResponse"},
 				{name: "StartHostAgent", request: "StartHostAgentRequest", response: "StartHostAgentResponse"},
 				{name: "StopHostAgent", request: "StopHostAgentRequest", response: "StopHostAgentResponse"},
 				{name: "GetLocalCommits", request: "GetLocalCommitsRequest", response: "GetLocalCommitsResponse"},
@@ -870,6 +967,13 @@ contract: {
 				{type: "string", name: "verification_code", number: 6},
 				{type: "string", name: "join_mode", number: 7},
 			]},
+			{kind: "message", name: "StopDeviceInviteRequest", fields: [
+				{type: "string", name: "invite_id", number: 1},
+				{type: "string", name: "channel", number: 2},
+			]},
+			{kind: "message", name: "StopDeviceInviteResponse", fields: [
+				{type: "bool", name: "stopped", number: 1},
+			]},
 			{kind: "message", name: "NearbyOrganisation", fields: [
 				{type: "string", name: "organisation_id", number: 1},
 				{type: "string", name: "organisation_name", number: 2},
@@ -881,6 +985,27 @@ contract: {
 			]},
 			{kind: "message", name: "ListNearbyOrganisationsRequest", fields: [
 				{type: "string", name: "channel", number: 1},
+				{type: "string", name: "join_mode", number: 2},
+			]},
+			{kind: "message", name: "PersonDevice", fields: [
+				{type: "string", name: "id", number: 1},
+				{type: "string", name: "name", number: 2},
+				{type: "string", name: "peer_id", number: 3},
+				{type: "bool", name: "online", number: 4},
+				{type: "bool", name: "this_device", number: 5},
+			]},
+			{kind: "message", name: "Person", fields: [
+				{type: "string", name: "id", number: 1},
+				{type: "string", name: "username", number: 2},
+				{type: "string", name: "name", number: 3},
+				{type: "bool", name: "you", number: 4},
+				{type: "bool", name: "disabled", number: 5},
+				{rule: "repeated", type: "PersonDevice", name: "devices", number: 6},
+				{type: "int32", name: "devices_online", number: 7},
+			]},
+			{kind: "message", name: "ListPeopleRequest", fields: []},
+			{kind: "message", name: "ListPeopleResponse", fields: [
+				{rule: "repeated", type: "Person", name: "people", number: 1},
 			]},
 			{kind: "message", name: "ListNearbyOrganisationsResponse", fields: [
 				{rule: "repeated", type: "NearbyOrganisation", name: "organisations", number: 1},
@@ -910,6 +1035,13 @@ contract: {
 				{type: "string", name: "ip", number: 6},
 				{type: "string", name: "installer", number: 7},
 				{type: "bool", name: "persistence", number: 8},
+				{type: "string", name: "runtime_status", number: 9},
+				{type: "string", name: "desired_status", number: 10},
+				{type: "string", name: "url", number: 11},
+				{type: "bool", name: "reachable", number: 12},
+				{type: "string", name: "reachability", number: 13},
+				{type: "int32", name: "web_port", number: 14},
+				{type: "string", name: "phase", number: 15},
 			]},
 			{kind: "message", name: "GetAppsRequest", fields: []},
 			{kind: "message", name: "GetAppsResponse", fields: [
@@ -920,6 +1052,7 @@ contract: {
 				{type: "string", name: "installer_id", number: 2},
 				{type: "string", name: "instance_id", number: 3},
 				{type: "bool", name: "persistence", number: 4},
+				{type: "int32", name: "web_port", number: 5},
 			]},
 			{kind: "message", name: "CreateAppResponse", fields: [
 				{type: "string", name: "id", number: 1},
@@ -1024,6 +1157,7 @@ contract: {
 			{kind: "message", name: "DeployInstanceResponse", fields: [
 				{type: "CloudInstance", name: "instance", number: 1},
 				{type: "WriteConfirmation", name: "confirmation", number: 2},
+				{type: "string", name: "task_id", number: 3},
 			]},
 			{kind: "message", name: "RemoveInstanceRequest", fields: [
 				{type: "string", name: "name", number: 1},
@@ -1445,6 +1579,44 @@ contract: {
 			{kind: "message", name: "GetSystemStatusRequest", fields: []},
 			{kind: "message", name: "GetSystemStatusResponse", fields: [
 				{type: "SystemStatus", name: "status", number: 1},
+			]},
+			{kind: "message", name: "OverviewMachine", fields: [
+				{type: "string", name: "name", number: 1},
+				{type: "string", name: "provider", number: 2},
+				{type: "string", name: "cloud_type", number: 3},
+				{type: "string", name: "location", number: 4},
+				{type: "string", name: "state", number: 5},
+				{type: "string", name: "admin_api", number: 6},
+				{type: "bool", name: "sync_routed", number: 7},
+				{type: "string", name: "public_ip", number: 8},
+				{type: "bool", name: "exit_capable", number: 9},
+				{type: "bool", name: "is_exit_route", number: 10},
+				{type: "bool", name: "local", number: 11},
+				{rule: "repeated", type: "string", name: "apps", number: 12},
+			]},
+			{kind: "message", name: "Overview", fields: [
+				{type: "string", name: "organisation_name", number: 1},
+				{rule: "repeated", type: "OverviewMachine", name: "machines", number: 2},
+				{rule: "repeated", type: "App", name: "apps", number: 3},
+				{type: "int32", name: "devices_total", number: 4},
+				{type: "int32", name: "tasks_running", number: 5},
+				{type: "string", name: "exit_route_machine", number: 6},
+				{type: "bool", name: "network_up", number: 7},
+				{type: "string", name: "network_message", number: 8},
+				{type: "int32", name: "peers_routed", number: 9},
+				{type: "int32", name: "peers_total", number: 10},
+				{type: "string", name: "head_commit", number: 11},
+				{type: "int32", name: "people_total", number: 12},
+				{type: "int32", name: "devices_online", number: 13},
+			]},
+			{kind: "message", name: "ErrorDetail", fields: [
+				{type: "string", name: "code", number: 1},
+				{type: "string", name: "title", number: 2},
+				{type: "string", name: "hint", number: 3},
+			]},
+			{kind: "message", name: "GetOverviewRequest", fields: []},
+			{kind: "message", name: "GetOverviewResponse", fields: [
+				{type: "Overview", name: "overview", number: 1},
 			]},
 			{kind: "message", name: "StartHostAgentRequest", fields: []},
 			{kind: "message", name: "StartHostAgentResponse", fields: [

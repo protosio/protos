@@ -50,12 +50,20 @@ func TestClientParityAgainstEmbeddedCore(t *testing.T) {
 
 	// Setup: a fresh core needs an organisation.
 	wait("the setup screen", func() bool { return app.Exists("id:init-username") })
+	// The Create/Join switch changes the form.
+	app.Press("id:seg-join")
+	wait("the join form", func() bool { return app.Exists("id:nearby") && !app.Exists("id:field-organisation") })
+	app.Press("id:seg-create")
+	wait("the create form", func() bool { return app.Exists("id:field-organisation") })
 	app.Type("id:init-username", "alice")
 	app.Type("id:field-name", "Alice Example")
-	app.Press("id:btn-create")
+	app.Press("id:btn-create-organisation")
 	wait("the main shell", func() bool { return app.Exists("id:sidebar") })
+	// The window opens on Home, which walks a new organisation through its first steps.
+	wait("the home landing", func() bool { return app.Exists("id:section-home") && app.Exists("id:getting-started") })
 
-	// Overview: the user and this device.
+	// People: the user and this device.
+	app.Press("id:nav-people")
 	wait("the user overview", screenHas("alice"))
 	wait("the organisation", screenHas("home"))
 	wait("this device", func() bool { return !screenHas("No devices")() })
@@ -64,14 +72,15 @@ func TestClientParityAgainstEmbeddedCore(t *testing.T) {
 		section Section
 		probe   string
 	}{
+		{SectionHome, "id:launcher"},
 		{SectionApps, "id:apps"},
-		{SectionProvisioners, "id:provisioners"},
-		{SectionInstances, "id:instances"},
-		{SectionTasks, "id:tasks"},
+		{SectionMachines, "id:instances"},
+		{SectionActivity, "id:tasks"},
+		{SectionSync, "id:runtime-peers"},
+		{SectionProviders, "id:provisioners"},
 		{SectionReleases, "id:releases"},
-		{SectionDvc, "id:runtime-peers"},
-		{SectionStatus, "id:endpoints"},
-		{SectionOverview, "id:devices"},
+		{SectionDiagnostics, "id:endpoints"},
+		{SectionPeople, "id:people"},
 	}
 	for _, s := range sections {
 		app.Press("id:nav-" + string(s.section))
@@ -79,47 +88,54 @@ func TestClientParityAgainstEmbeddedCore(t *testing.T) {
 	}
 
 	// Supported provisioner types come from the core.
-	app.Press("id:nav-provisioners")
+	app.Press("id:nav-providers")
 	wait("provisioner types", func() bool { return !screenHas("No types")() })
 
 	// Status: the embedded core reports itself and its endpoints.
-	app.Press("id:nav-status")
+	app.Press("id:nav-diagnostics")
 	wait("core endpoints", func() bool { return !screenHas("No endpoints")() })
 
-	// DVC: the head commit and the SQL shell.
-	app.Press("id:nav-dvc")
+	// Sync: the head commit and the SQL shell.
+	app.Press("id:nav-sync")
 	wait("the head commit", func() bool { return !screenHas("No commits")() })
-	app.Press("id:btn-open-sql-shell")
-	wait("the SQL shell", func() bool { return app.Exists("id:btn-run-sql") })
+	app.Press("id:seg-sql")
+	wait("the SQL console", func() bool { return app.Exists("id:btn-run-sql") })
 	app.Press("id:btn-run-sql")
 	wait("the SQL result", func() bool { return app.Exists("id:sql-result") && screenHas("organisations")() })
-	// A refused statement reports its error in the message bar.
+	// A refused statement reports its error in the error toast.
 	app.Clear("id:field-sql")
 	app.Type("id:field-sql", "SHOW DATABASES")
 	app.Press("id:btn-run-sql")
-	wait("the SQL error", func() bool {
-		return app.Exists("id:message") && strings.Contains(app.Find("id:message").Text, "unsupported SQL")
-	})
-	app.Press("id:btn-dismiss")
-	wait("the dismissed message", func() bool { return !app.Exists("id:message") })
+	wait("the SQL error toast", func() bool { return app.Exists("id:message") && screenHas("unsupported SQL")() })
+	app.Press("id:message-close")
+	wait("the dismissed toast", func() bool { return !app.Exists("id:message") })
 
-	// Instances: the deploy flow opens and lists the core's provisioners.
-	app.Press("id:nav-instances")
-	app.Press("id:btn-new-vm")
-	wait("the deploy flow", screenHas("Choose Provisioner"))
-	app.Press("id:btn-←-instances")
-	wait("the instances list", func() bool { return app.Exists("id:instances") })
+	// Machines: the add-machine sheet opens on the provider step.
+	app.Press("id:nav-machines")
+	app.Press("id:btn-add-machine >> nth=0")
+	wait("the deploy sheet", screenHas("Choose a provider"))
+	app.Press("id:btn-cancel")
+	wait("the machines section", func() bool { return !app.Exists("id:deploy-sheet") && app.Exists("id:instances") })
 
-	// An action error from a regular section reaches the message bar.
+	// Apps: the install sheet needs a machine before it can install.
 	app.Press("id:nav-apps")
 	wait("the apps section", func() bool { return app.Exists("id:apps") })
+	app.Press("id:btn-install-app >> nth=0")
+	wait("the install sheet", func() bool { return app.Exists("id:install-sheet") })
 	app.Type("id:field-name", "web")
 	app.Type("id:field-installer", "docker.io/library/nginx:latest")
-	app.Type("id:field-instance", "no-such-instance")
-	app.Press("id:btn-create")
-	wait("the create error", func() bool { return app.Exists("id:message") && app.Find("id:message").Text != "" })
-	t.Logf("create app error: %q", app.Find("id:message").Text)
-	app.Press("id:btn-dismiss")
+	if app.Enabled("id:btn-install") {
+		t.Fatal("Install is enabled without a machine")
+	}
+	app.Press("id:btn-cancel")
+	wait("the closed install sheet", func() bool { return !app.Exists("id:install-sheet") })
+
+	// The command palette opens from the search field and jumps to a place.
+	app.Press("id:search")
+	wait("the palette", func() bool { return app.Exists("id:palette") })
+	app.Type("id:palette", "Activity")
+	app.Key("enter")
+	wait("the activity section", func() bool { return app.Exists("id:section-activity") })
 
 	// Network appears only when the core supports it.
 	if app.Exists("id:nav-network") {
@@ -130,6 +146,6 @@ func TestClientParityAgainstEmbeddedCore(t *testing.T) {
 	}
 
 	if app.Exists("id:message") {
-		t.Logf("message bar: %q", app.Find("id:message").Text)
+		t.Logf("error toast: %q", app.Texts())
 	}
 }

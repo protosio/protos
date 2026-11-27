@@ -40,7 +40,6 @@ func shortHash(value string, length int) string {
 }
 
 func shortPeerID(id string) string { return orText(shortHash(id, 10), "n/a") }
-func shortTaskID(id string) string { return shortHash(id, 8) }
 
 func capitalize(value string) string {
 	value = strings.TrimSpace(value)
@@ -51,21 +50,6 @@ func capitalize(value string) string {
 }
 
 var listSeparator = regexp.MustCompile(`[\n,]`)
-
-// credentialPairs parses "KEY=value" pairs separated by commas or newlines.
-func credentialPairs(text string) map[string]string {
-	pairs := map[string]string{}
-	for _, raw := range listSeparator.Split(text, -1) {
-		key, value, ok := strings.Cut(raw, "=")
-		if !ok {
-			continue
-		}
-		if key = strings.TrimSpace(key); key != "" {
-			pairs[key] = strings.TrimSpace(value)
-		}
-	}
-	return pairs
-}
 
 // routeCIDRs splits a comma- or newline-separated CIDR list.
 func routeCIDRs(text string) []string {
@@ -84,27 +68,8 @@ const (
 	joinModeNewDevice = "new_device"
 )
 
-func normalizeJoinMode(value string) string {
-	value = strings.ToLower(strings.TrimSpace(value))
-	value = strings.NewReplacer("-", "_", " ", "_").Replace(value)
-	switch value {
-	case "", joinModeAny:
-		return value
-	case "user", "newuser", joinModeNewUser:
-		return joinModeNewUser
-	case "device", "newdevice", joinModeNewDevice:
-		return joinModeNewDevice
-	}
-	return value
-}
-
-func joinModeMatches(inviteMode, requestedMode string) bool {
-	invite, requested := normalizeJoinMode(inviteMode), normalizeJoinMode(requestedMode)
-	return invite == "" || invite == joinModeAny || requested == "" || requested == joinModeAny || invite == requested
-}
-
 func joinModeLabel(value string) string {
-	switch normalizeJoinMode(value) {
+	switch value {
 	case joinModeNewUser:
 		return "New user"
 	case joinModeNewDevice:
@@ -116,15 +81,7 @@ func joinModeLabel(value string) string {
 }
 
 func inviteMode(invite *pbApic.StartDeviceInviteResponse) string {
-	return orText(normalizeJoinMode(invite.GetJoinMode()), joinModeNewDevice)
-}
-
-func inviteActiveText(invite *pbApic.StartDeviceInviteResponse) string {
-	mode := joinModeLabel(inviteMode(invite))
-	if code := nonEmpty(invite.GetVerificationCode()); code != "" {
-		return mode + " invite code " + code
-	}
-	return mode + " invite active"
+	return orText(invite.GetJoinMode(), joinModeNewDevice)
 }
 
 func nearbyRowID(org *pbApic.NearbyOrganisation) string {
@@ -450,42 +407,12 @@ func commitStateLabel(commit *pbApic.Commit) string {
 	return strings.Join(states, ", ")
 }
 
-func commitParentLabel(commit *pbApic.Commit) string {
-	var parents []string
-	for _, hash := range commit.GetParentHashes() {
-		if nonEmpty(hash) != "" {
-			parents = append(parents, shortHash(hash, 12))
-		}
-	}
-	return strings.Join(parents, ", ")
-}
-
 func commitDiffRowCount(diff *pbApic.CommitDiff) int {
 	count := 0
 	for _, table := range diff.GetTables() {
 		count += len(table.GetRows())
 	}
 	return count
-}
-
-func commitDiffOperationSummary(table *pbApic.CommitDiffTable) string {
-	counts := map[string]int{}
-	var order []string
-	for _, row := range table.GetRows() {
-		op := orText(row.GetChangeType(), "changed")
-		if counts[op] == 0 {
-			order = append(order, op)
-		}
-		counts[op]++
-	}
-	if len(order) == 0 {
-		return "none"
-	}
-	parts := make([]string, 0, len(order))
-	for _, op := range order {
-		parts = append(parts, fmt.Sprintf("%s %d", op, counts[op]))
-	}
-	return strings.Join(parts, ", ")
 }
 
 func sqlCellLabel(row *pbApic.SqlRow, column int) string {

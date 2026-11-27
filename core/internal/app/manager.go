@@ -101,7 +101,7 @@ func (am *Manager) bindAll(apps []App) []App {
 // remains successful when another-peer availability is not presently
 // provable; callers must use the returned receipt to continue observation
 // instead of replaying the create.
-func (am *Manager) CreateWithConfirmation(ctx context.Context, installer string, name string, instanceName string, persistence bool, installerParams map[string]string) (*App, db.PublishedWriteConfirmation, error) {
+func (am *Manager) CreateWithConfirmation(ctx context.Context, installer string, name string, instanceName string, persistence bool, webPort int, installerParams map[string]string) (*App, db.PublishedWriteConfirmation, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -109,6 +109,12 @@ func (am *Manager) CreateWithConfirmation(ctx context.Context, installer string,
 	var app *App
 	if name == "" || installer == "" || instanceName == "" {
 		return app, db.PublishedWriteConfirmation{}, fmt.Errorf("application name, installer ID, installer version or instance ID cannot be empty")
+	}
+	if webPort == 0 {
+		webPort = DefaultWebPort
+	}
+	if webPort < 1 || webPort > 65535 {
+		return app, db.PublishedWriteConfirmation{}, fmt.Errorf("invalid web port %d: must be between 1 and 65535", webPort)
 	}
 
 	key, err := pcrypto.CreateManager(am.db).GenerateKey()
@@ -133,6 +139,7 @@ func (am *Manager) CreateWithConfirmation(ctx context.Context, installer string,
 		IP:            appIPFromPublicKey(key.PublicString()),
 		PublicKey:     key.PublicString(),
 		Persistence:   persistence,
+		WebPort:       webPort,
 	}
 
 	confirmation, err := db.InsertWithAvailabilityContext(ctx, am.db, createAppInsertMapper(*app))

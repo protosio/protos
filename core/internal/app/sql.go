@@ -16,6 +16,7 @@ func createAppInsertMapper(app App) db.InsertMapper {
 			col.SetString(a.DESIRED_STATUS, app.DesiredStatus)
 			col.SetBool(a.PERSISTENCE, app.Persistence)
 			col.SetString(a.PUBLIC_KEY, app.PublicKey)
+			col.SetInt(a.WEB_PORT, app.WebPort)
 		}
 		return sq.InsertInto(a).ColumnValues(mapper)
 	}
@@ -30,6 +31,7 @@ func createAppUpdateMapper(app App) db.UpdateMapper {
 			col.SetString(a.INSTANCE_ID, app.InstanceID)
 			col.SetString(a.DESIRED_STATUS, app.DesiredStatus)
 			col.SetBool(a.PERSISTENCE, app.Persistence)
+			col.SetInt(a.WEB_PORT, app.WebPort)
 		}
 		return sq.Update(a).SetFunc(mapper).Where(db.UUIDEq(a.ID, app.ID))
 	}
@@ -57,6 +59,7 @@ func createAppQueryMapper(predicates []sq.Predicate) db.QueryMapper[App] {
 				DesiredStatus: row.StringField(a.DESIRED_STATUS),
 				Persistence:   row.BoolField(a.PERSISTENCE),
 				PublicKey:     row.StringField(a.PUBLIC_KEY),
+				WebPort:       row.IntField(a.WEB_PORT),
 				IP:            appIPFromPublicKey(row.StringField(a.PUBLIC_KEY)),
 			}
 		}

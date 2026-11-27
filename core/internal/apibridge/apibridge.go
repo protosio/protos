@@ -300,6 +300,38 @@ func UserError(err error) error {
 	return bridgeUserError(err)
 }
 
+// Failure is a failed call as people should read it: a short title, a hint
+// they can act on, a stable code and the full diagnostic text.
+type Failure struct {
+	Code    string
+	Title   string
+	Hint    string
+	Message string
+}
+
+// Describe reads the core's ErrorDetail from a failed call. Errors that never
+// reached the core (or predate details) fall back to their message.
+func Describe(err error) Failure {
+	if err == nil {
+		return Failure{}
+	}
+	st, ok := grpcstatus.FromError(err)
+	if !ok {
+		return Failure{Code: "internal", Hint: err.Error(), Message: err.Error()}
+	}
+	failure := Failure{Code: "internal", Message: strings.TrimSpace(st.Message())}
+	for _, d := range st.Details() {
+		if detail, ok := d.(*pbApic.ErrorDetail); ok {
+			failure.Code, failure.Title, failure.Hint = detail.GetCode(), detail.GetTitle(), detail.GetHint()
+			break
+		}
+	}
+	if failure.Hint == "" {
+		failure.Hint = failure.Message
+	}
+	return failure
+}
+
 func bridgeUserError(err error) error {
 	if err == nil {
 		return nil

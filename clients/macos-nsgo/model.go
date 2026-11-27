@@ -12,49 +12,56 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
 	pbApic "github.com/protosio/protos/apic/proto"
 )
 
-// Section is a sidebar destination, in the Flutter client's order.
+// Section is a sidebar destination. The main places come first, then the
+// operator plumbing under System.
 type Section string
 
 const (
-	SectionOverview     Section = "overview"
-	SectionApps         Section = "apps"
-	SectionProvisioners Section = "provisioners"
-	SectionInstances    Section = "instances"
-	SectionTasks        Section = "tasks"
-	SectionNetwork      Section = "network"
-	SectionReleases     Section = "releases"
-	SectionDvc          Section = "dvc"
-	SectionStatus       Section = "status"
+	SectionHome        Section = "home"
+	SectionApps        Section = "apps"
+	SectionMachines    Section = "machines"
+	SectionPeople      Section = "people"
+	SectionNetwork     Section = "network"
+	SectionActivity    Section = "activity"
+	SectionSync        Section = "sync"
+	SectionProviders   Section = "providers"
+	SectionReleases    Section = "releases"
+	SectionDiagnostics Section = "diagnostics"
 )
 
-var allSections = []Section{
-	SectionOverview, SectionApps, SectionProvisioners, SectionInstances, SectionTasks,
-	SectionNetwork, SectionReleases, SectionDvc, SectionStatus,
-}
+// mainSections are the everyday places; systemSections the plumbing.
+var (
+	mainSections   = []Section{SectionHome, SectionApps, SectionMachines, SectionPeople, SectionNetwork}
+	systemSections = []Section{SectionActivity, SectionSync, SectionProviders, SectionReleases, SectionDiagnostics}
+	allSections    = append(slices.Clone(mainSections), systemSections...)
+)
 
 func (s Section) Label() string {
 	switch s {
-	case SectionOverview:
-		return "Overview"
+	case SectionHome:
+		return "Home"
 	case SectionApps:
 		return "Apps"
-	case SectionProvisioners:
-		return "Provisioners"
-	case SectionInstances:
-		return "Instances"
-	case SectionTasks:
-		return "Tasks"
+	case SectionMachines:
+		return "Machines"
+	case SectionPeople:
+		return "People"
 	case SectionNetwork:
 		return "Network"
+	case SectionActivity:
+		return "Activity"
+	case SectionSync:
+		return "Sync"
+	case SectionProviders:
+		return "Providers"
 	case SectionReleases:
 		return "Releases"
-	case SectionDvc:
-		return "P2P DVC"
-	case SectionStatus:
-		return "Status"
+	case SectionDiagnostics:
+		return "Diagnostics"
 	}
 	return string(s)
 }
@@ -81,34 +88,57 @@ type Model struct {
 	Daemon      *core.Signal[DaemonStatus]
 	DaemonError *core.Signal[string]
 	Section     *core.Signal[Section]
-	Message     *core.Signal[string]
 	Busy        *core.Signal[int]
-	NeedsInit   *core.Signal[bool]
+	// Toasts reports results and errors; pending counts running operations
+	// by the action (button) that started them.
+	Toasts  *ui.Toaster
+	pending *core.Signal[map[string]int]
+	// pressing is the action whose press handler is running, so Run can
+	// attribute the operation it starts to that button.
+	pressing  action
+	NeedsInit *core.Signal[bool]
 
-	UserInfo         *core.Signal[*pbApic.GetUserInfoResponse]
-	DeviceInvite     *core.Signal[*pbApic.StartDeviceInviteResponse]
-	Organisations    *core.Signal[[]*pbApic.Organisation]
-	Nearby           *core.Signal[[]*pbApic.NearbyOrganisation]
-	Devices          *core.Signal[[]*pbApic.UserDevice]
-	SSHKey           *core.Signal[*pbApic.GetLocalSSHKeyResponse]
-	Apps             *core.Signal[[]*pbApic.App]
-	SupportedProvs   *core.Signal[[]*pbApic.ProvisionerType]
-	Provisioners     *core.Signal[[]*pbApic.Provisioner]
-	Instances        *core.Signal[[]*pbApic.CloudInstance]
-	Tasks            *core.Signal[[]*pbApic.Task]
-	SelectedTaskID   *core.Signal[string]
-	TaskEvents       *core.Signal[[]*pbApic.TaskEvent]
-	TaskLiveUpdate   *core.Signal[*pbApic.TaskProgressUpdate]
-	NetworkState     *core.Signal[*pbApic.NetworkState]
-	ExitRoutes       *core.Signal[[]*pbApic.ExitRoute]
-	Releases         *core.Signal[[]*pbApic.Release]
-	ProvImages       *core.Signal[[]imageEntry]
-	RuntimeState     *core.Signal[*pbApic.RuntimeState]
-	RuntimePeers     *core.Signal[[]*pbApic.RuntimePeerStatus]
-	LocalCommits     *core.Signal[[]*pbApic.Commit]
-	SystemStatus     *core.Signal[*pbApic.SystemStatus]
-	DeployOptions    *core.Signal[*pbApic.GetInstanceDeployOptionsResponse]
-	OutputText       *core.Signal[string]
+	UserInfo       *core.Signal[*pbApic.GetUserInfoResponse]
+	DeviceInvite   *core.Signal[*pbApic.StartDeviceInviteResponse]
+	Organisations  *core.Signal[[]*pbApic.Organisation]
+	Nearby         *core.Signal[[]*pbApic.NearbyOrganisation]
+	Devices        *core.Signal[[]*pbApic.UserDevice]
+	People         *core.Signal[[]*pbApic.Person]
+	SSHKey         *core.Signal[*pbApic.GetLocalSSHKeyResponse]
+	Apps           *core.Signal[[]*pbApic.App]
+	SupportedProvs *core.Signal[[]*pbApic.ProvisionerType]
+	Provisioners   *core.Signal[[]*pbApic.Provisioner]
+	Instances      *core.Signal[[]*pbApic.CloudInstance]
+	Tasks          *core.Signal[[]*pbApic.Task]
+	SelectedTaskID *core.Signal[string]
+	TaskEvents     *core.Signal[[]*pbApic.TaskEvent]
+	TaskLiveUpdate *core.Signal[*pbApic.TaskProgressUpdate]
+	NetworkState   *core.Signal[*pbApic.NetworkState]
+	ExitRoutes     *core.Signal[[]*pbApic.ExitRoute]
+	Releases       *core.Signal[[]*pbApic.Release]
+	ProvImages     *core.Signal[[]imageEntry]
+	RuntimeState   *core.Signal[*pbApic.RuntimeState]
+	RuntimePeers   *core.Signal[[]*pbApic.RuntimePeerStatus]
+	LocalCommits   *core.Signal[[]*pbApic.Commit]
+	SystemStatus   *core.Signal[*pbApic.SystemStatus]
+	DeployOptions  *core.Signal[*pbApic.GetInstanceDeployOptionsResponse]
+	OutputText     *core.Signal[string]
+
+	// Selection and open sheets live here so the command palette can reach
+	// them from anywhere.
+	Overview *core.Signal[*pbApic.Overview]
+	// syncTab opens Sync on a tab (from the palette).
+	syncTab string
+	// showMain brings the main window forward (from the menu bar).
+	showMain func()
+	// prefs are this Mac's app settings; the tray sets them up.
+	prefs            *appPrefs
+	SelectedApp      *core.Signal[string]
+	SelectedMachine  *core.Signal[string]
+	InstallOpen      *core.Signal[bool]
+	DeployOpen       *core.Signal[bool]
+	PaletteOpen      *core.Signal[bool]
+	ProviderOpen     *core.Signal[bool]
 	watchCancel      context.CancelFunc
 	taskWatchCancel  context.CancelFunc
 	liveTimer        *time.Timer
@@ -126,39 +156,48 @@ type imageEntry struct {
 
 func NewModel(cx *core.Scope, ctx context.Context) *Model {
 	return &Model{
-		cx:             cx,
-		ctx:            ctx,
-		Daemon:         sig(cx, DaemonStarting),
-		DaemonError:    sig(cx, ""),
-		Section:        sig(cx, SectionOverview),
-		Message:        sig(cx, ""),
-		Busy:           sig(cx, 0),
-		NeedsInit:      sig(cx, false),
-		UserInfo:       sig[*pbApic.GetUserInfoResponse](cx, nil),
-		DeviceInvite:   sig[*pbApic.StartDeviceInviteResponse](cx, nil),
-		Organisations:  sig[[]*pbApic.Organisation](cx, nil),
-		Nearby:         sig[[]*pbApic.NearbyOrganisation](cx, nil),
-		Devices:        sig[[]*pbApic.UserDevice](cx, nil),
-		SSHKey:         sig[*pbApic.GetLocalSSHKeyResponse](cx, nil),
-		Apps:           sig[[]*pbApic.App](cx, nil),
-		SupportedProvs: sig[[]*pbApic.ProvisionerType](cx, nil),
-		Provisioners:   sig[[]*pbApic.Provisioner](cx, nil),
-		Instances:      sig[[]*pbApic.CloudInstance](cx, nil),
-		Tasks:          sig[[]*pbApic.Task](cx, nil),
-		SelectedTaskID: sig(cx, ""),
-		TaskEvents:     sig[[]*pbApic.TaskEvent](cx, nil),
-		TaskLiveUpdate: sig[*pbApic.TaskProgressUpdate](cx, nil),
-		NetworkState:   sig[*pbApic.NetworkState](cx, nil),
-		ExitRoutes:     sig[[]*pbApic.ExitRoute](cx, nil),
-		Releases:       sig[[]*pbApic.Release](cx, nil),
-		ProvImages:     sig[[]imageEntry](cx, nil),
-		RuntimeState:   sig[*pbApic.RuntimeState](cx, nil),
-		RuntimePeers:   sig[[]*pbApic.RuntimePeerStatus](cx, nil),
-		LocalCommits:   sig[[]*pbApic.Commit](cx, nil),
-		SystemStatus:   sig[*pbApic.SystemStatus](cx, nil),
-		DeployOptions:  sig[*pbApic.GetInstanceDeployOptionsResponse](cx, nil),
-		OutputText:     sig(cx, ""),
-		pendingTables:  map[string]struct{}{},
+		cx:              cx,
+		ctx:             ctx,
+		Daemon:          sig(cx, DaemonStarting),
+		DaemonError:     sig(cx, ""),
+		Section:         sig(cx, SectionHome),
+		Busy:            sig(cx, 0),
+		Toasts:          ui.NewToaster(cx),
+		pending:         sig(cx, map[string]int{}),
+		Overview:        sig[*pbApic.Overview](cx, nil),
+		SelectedApp:     sig(cx, ""),
+		SelectedMachine: sig(cx, ""),
+		InstallOpen:     sig(cx, false),
+		DeployOpen:      sig(cx, false),
+		PaletteOpen:     sig(cx, false),
+		ProviderOpen:    sig(cx, false),
+		NeedsInit:       sig(cx, false),
+		UserInfo:        sig[*pbApic.GetUserInfoResponse](cx, nil),
+		DeviceInvite:    sig[*pbApic.StartDeviceInviteResponse](cx, nil),
+		Organisations:   sig[[]*pbApic.Organisation](cx, nil),
+		Nearby:          sig[[]*pbApic.NearbyOrganisation](cx, nil),
+		Devices:         sig[[]*pbApic.UserDevice](cx, nil),
+		People:          sig[[]*pbApic.Person](cx, nil),
+		SSHKey:          sig[*pbApic.GetLocalSSHKeyResponse](cx, nil),
+		Apps:            sig[[]*pbApic.App](cx, nil),
+		SupportedProvs:  sig[[]*pbApic.ProvisionerType](cx, nil),
+		Provisioners:    sig[[]*pbApic.Provisioner](cx, nil),
+		Instances:       sig[[]*pbApic.CloudInstance](cx, nil),
+		Tasks:           sig[[]*pbApic.Task](cx, nil),
+		SelectedTaskID:  sig(cx, ""),
+		TaskEvents:      sig[[]*pbApic.TaskEvent](cx, nil),
+		TaskLiveUpdate:  sig[*pbApic.TaskProgressUpdate](cx, nil),
+		NetworkState:    sig[*pbApic.NetworkState](cx, nil),
+		ExitRoutes:      sig[[]*pbApic.ExitRoute](cx, nil),
+		Releases:        sig[[]*pbApic.Release](cx, nil),
+		ProvImages:      sig[[]imageEntry](cx, nil),
+		RuntimeState:    sig[*pbApic.RuntimeState](cx, nil),
+		RuntimePeers:    sig[[]*pbApic.RuntimePeerStatus](cx, nil),
+		LocalCommits:    sig[[]*pbApic.Commit](cx, nil),
+		SystemStatus:    sig[*pbApic.SystemStatus](cx, nil),
+		DeployOptions:   sig[*pbApic.GetInstanceDeployOptionsResponse](cx, nil),
+		OutputText:      sig(cx, ""),
+		pendingTables:   map[string]struct{}{},
 	}
 }
 
@@ -179,11 +218,44 @@ func (m *Model) IsBusy() bool { return m.Busy.Get() > 0 }
 
 func (m *Model) Running() bool { return m.Daemon.Get() == DaemonRunning }
 
-// Run executes op off the graph, tracking busy state and showing its error
-// in the message bar, as the Flutter model's run does. Call it on the graph.
+// action names the control that started an operation.
+type action struct{ Key, Label string }
+
+// Press runs onPress as the action a, so the operations it starts with Run
+// show as busy on that control and report their result under its label.
+func (m *Model) Press(a action, onPress func()) {
+	prev := m.pressing
+	m.pressing = a
+	defer func() { m.pressing = prev }()
+	onPress()
+}
+
+// Pending reports whether an operation started by the action key runs.
+func (m *Model) Pending(key string) bool { return m.pending.Get()[key] > 0 }
+
+func (m *Model) addPending(key string, delta int) {
+	if key == "" {
+		return
+	}
+	m.pending.Update(func(p map[string]int) map[string]int {
+		next := make(map[string]int, len(p)+1)
+		for k, v := range p {
+			next[k] = v
+		}
+		if next[key] += delta; next[key] <= 0 {
+			delete(next, key)
+		}
+		return next
+	})
+}
+
+// Run executes op off the graph. It is busy on the control that started it
+// (only that control waits), reports an error in a toast and, for actions
+// that change something, confirms success in a toast. Call it on the graph.
 func (m *Model) Run(op func(ctx context.Context, api pbApic.ProtosClientApiClient) error) {
+	started := m.pressing
 	m.Busy.Update(func(n int) int { return n + 1 })
-	m.Message.Set("")
+	m.addPending(started.Key, 1)
 	api := m.API()
 	go func() {
 		var err error
@@ -194,12 +266,64 @@ func (m *Model) Run(op func(ctx context.Context, api pbApic.ProtosClientApiClien
 		}
 		m.post(func() {
 			m.Busy.Update(func(n int) int { return max(0, n-1) })
-			if err != nil && m.ctx.Err() == nil {
+			m.addPending(started.Key, -1)
+			if m.ctx.Err() != nil {
+				return
+			}
+			if err != nil {
 				log.Printf("Protos operation failed: %v", err)
-				m.Message.Set(apiError(err).Error())
+				m.ShowFailure(failureTitle(started.Label), err)
+				return
+			}
+			if done := successTitle(started.Label); done != "" {
+				m.Toasts.Show(ui.ToastContent{Type: ui.ToastSuccess, Title: done})
 			}
 		})
 	}()
+}
+
+// ShowError reports a failure in the error toast, which stays until it is
+// dismissed and offers to copy its text. A newer error replaces it.
+func (m *Model) ShowError(title, detail string) {
+	m.Toasts.Show(ui.ToastContent{ID: "message", Type: ui.ToastError, Title: title, Description: detail,
+		Duration: -1, Action: "Copy", OnAction: func() { m.cx.SetClipboard(strings.TrimSpace(title + "\n" + detail)) }})
+}
+
+// ShowFailure reports a failed call with the core's explanation: what went
+// wrong in a few words, then what to do. Copy takes the full diagnostic text.
+func (m *Model) ShowFailure(title string, err error) {
+	f := describe(err)
+	if title == "" {
+		title = orText(f.Title, "Something went wrong")
+	}
+	detail := f.Hint
+	if f.Title != "" && !strings.EqualFold(f.Title, title) {
+		detail = f.Title + ". " + f.Hint
+	}
+	m.Toasts.Show(ui.ToastContent{ID: "message", Type: ui.ToastError, Title: title, Description: detail,
+		Duration: -1, Action: "Copy", OnAction: func() {
+			m.cx.SetClipboard(strings.TrimSpace(title + "\n" + detail + "\n\n" + f.Message))
+		}})
+}
+
+func failureTitle(label string) string {
+	if label == "" {
+		return "Something went wrong"
+	}
+	return "Couldn't " + strings.ToLower(label)
+}
+
+// successTitle is the confirmation for actions that change something;
+// reads and navigation confirm nothing.
+func successTitle(label string) string {
+	return map[string]string{
+		"Create": "Created", "Add": "Added", "Start": "Started", "Stop": "Stopped", "Remove": "Removed",
+		"Set": "Exit route set", "Clear": "Exit route cleared",
+		"Upload": "Upload started", "Remove Old": "Old images removed",
+		"Invite user": "Invite started", "Invite device": "Invite started",
+		"Start Host Agent": "Host Agent started", "Stop Host Agent": "Host Agent stopped",
+		"Join organisation": "Joined the organisation", "Create organisation": "Organisation created",
+	}[label]
 }
 
 // network capability, from the last system status.
@@ -224,7 +348,7 @@ func (m *Model) SupportsHostAgent() bool { return m.SystemStatus.Get().GetHostAg
 
 // Select changes the visible section, with the Flutter rules.
 func (m *Model) Select(section Section) {
-	if m.NeedsInit.Get() && section != SectionOverview {
+	if m.NeedsInit.Get() && section != SectionPeople {
 		return
 	}
 	if section == SectionNetwork && !m.SupportsNetwork() {
@@ -238,11 +362,13 @@ func (m *Model) Select(section Section) {
 		return
 	}
 	switch section {
-	case SectionDvc:
+	case SectionHome:
+		m.Run(m.refreshHome)
+	case SectionSync:
 		m.Run(m.refreshDvc)
-	case SectionStatus:
+	case SectionDiagnostics:
 		m.Run(m.refreshStatus)
-	case SectionTasks:
+	case SectionActivity:
 		m.Run(m.refreshTasks)
 	}
 }
@@ -257,7 +383,7 @@ func (m *Model) Start() {
 				m.Busy.Update(func(n int) int { return max(0, n-1) })
 				m.Daemon.Set(DaemonFailed)
 				m.DaemonError.Set(err.Error())
-				m.Message.Set(err.Error())
+				m.ShowError("The Protos core didn't start", err.Error())
 			})
 			return
 		}
@@ -305,6 +431,7 @@ func (m *Model) refreshAll(ctx context.Context, api pbApic.ProtosClientApiClient
 	user := optional(api.GetUserInfo(ctx, &pbApic.GetUserInfoRequest{}))
 	orgs := optional(api.ListOrganisations(ctx, &pbApic.ListOrganisationsRequest{}))
 	devices := optional(api.GetUserDevices(ctx, &pbApic.GetUserDevicesRequest{}))
+	people := optional(api.ListPeople(ctx, &pbApic.ListPeopleRequest{}))
 	key := optional(api.GetLocalSSHKey(ctx, &pbApic.GetLocalSSHKeyRequest{}))
 	apps := optional(api.GetApps(ctx, &pbApic.GetAppsRequest{}))
 	types := optional(api.GetSupportedProvisioners(ctx, &pbApic.GetSupportedProvisionersRequest{}))
@@ -324,11 +451,14 @@ func (m *Model) refreshAll(ctx context.Context, api pbApic.ProtosClientApiClient
 	}
 	runtime := optional(api.GetRuntimeState(ctx, &pbApic.GetRuntimeStateRequest{}))
 	commits := optional(api.GetLocalCommits(ctx, &pbApic.GetLocalCommitsRequest{}))
+	overview := optional(api.GetOverview(ctx, &pbApic.GetOverviewRequest{}))
 	m.post(func() {
+		m.Overview.Set(overview.GetOverview())
 		m.SystemStatus.Set(sys)
 		m.UserInfo.Set(user)
 		m.Organisations.Set(orgs.GetOrganisations())
 		m.Devices.Set(devices.GetDevices())
+		m.People.Set(people.GetPeople())
 		m.SSHKey.Set(key)
 		m.Apps.Set(apps.GetApps())
 		m.SupportedProvs.Set(types.GetProvisionerTypes())
@@ -347,12 +477,32 @@ func (m *Model) refreshOverview(ctx context.Context, api pbApic.ProtosClientApiC
 	user := optional(api.GetUserInfo(ctx, &pbApic.GetUserInfoRequest{}))
 	orgs := optional(api.ListOrganisations(ctx, &pbApic.ListOrganisationsRequest{}))
 	devices := optional(api.GetUserDevices(ctx, &pbApic.GetUserDevicesRequest{}))
+	people := optional(api.ListPeople(ctx, &pbApic.ListPeopleRequest{}))
 	key := optional(api.GetLocalSSHKey(ctx, &pbApic.GetLocalSSHKeyRequest{}))
 	m.post(func() {
+		m.People.Set(people.GetPeople())
 		m.UserInfo.Set(user)
 		m.Organisations.Set(orgs.GetOrganisations())
 		m.Devices.Set(devices.GetDevices())
 		m.SSHKey.Set(key)
+	})
+	return nil
+}
+
+// refreshHome reads the core's overview and the lists Home links into.
+func (m *Model) refreshHome(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+	resp, err := api.GetOverview(ctx, &pbApic.GetOverviewRequest{})
+	if err != nil {
+		return err
+	}
+	tasks := optional(api.GetTasks(ctx, &pbApic.GetTasksRequest{MaxResults: 200}))
+	m.post(func() {
+		o := resp.GetOverview()
+		m.Overview.Set(o)
+		m.Apps.Set(o.GetApps())
+		if tasks != nil {
+			m.setTasks(tasks.GetTasks())
+		}
 	})
 	return nil
 }
@@ -446,6 +596,19 @@ func (m *Model) loadTaskDetail(ctx context.Context, api pbApic.ProtosClientApiCl
 		m.TaskEvents.Set(resp.GetEvents())
 	})
 	return nil
+}
+
+// followTask offers to watch a task the core started for an action, in a
+// toast that opens it under Activity.
+func (m *Model) followTask(id, title string) {
+	if strings.TrimSpace(id) == "" {
+		return
+	}
+	m.Toasts.Show(ui.ToastContent{ID: "task-" + id, Type: ui.ToastInfo, Title: title, Description: "This runs in the background.",
+		Action: "View progress", OnAction: func() {
+			m.Select(SectionActivity)
+			m.SelectTask(id)
+		}})
 }
 
 // SelectTask shows a task's detail and follows its live progress.
@@ -577,8 +740,8 @@ func (m *Model) SetProvisionerImages(images map[string]*pbApic.ProvisionerImage)
 
 func (m *Model) enterInitialization() {
 	m.NeedsInit.Set(true)
-	m.Section.Set(SectionOverview)
-	m.Message.Set("")
+	m.Section.Set(SectionPeople)
+	m.Toasts.DismissAll()
 	m.clearLoadedData()
 	m.stopChangeWatcher()
 	m.startInitializationProbe()
@@ -587,7 +750,7 @@ func (m *Model) enterInitialization() {
 // LeaveInitialization loads everything once the core has a user.
 func (m *Model) LeaveInitialization() {
 	m.NeedsInit.Set(false)
-	m.Section.Set(SectionOverview)
+	m.Section.Set(SectionHome)
 	m.stopInitializationProbe()
 	m.Run(m.refreshAll)
 	m.startChangeWatcher()
@@ -672,6 +835,7 @@ func (m *Model) clearLoadedData() {
 	m.SystemStatus.Set(nil)
 	m.DeployOptions.Set(nil)
 	m.OutputText.Set("")
+	m.Overview.Set(nil)
 }
 
 // Live refresh: WatchChanges with a 3 s heartbeat, debounced by 500 ms, and
@@ -702,7 +866,7 @@ func (m *Model) startChangeWatcher() {
 		m.post(func() {
 			m.watchCancel = nil
 			if ctx.Err() == nil && !errors.Is(err, io.EOF) {
-				m.Message.Set("Live refresh stopped: " + apiError(err).Error())
+				m.ShowFailure("Live refresh stopped", err)
 			}
 		})
 	}()
@@ -727,7 +891,7 @@ func (m *Model) scheduleLiveRefresh(change *pbApic.WatchChangesResponse) {
 	}
 	heartbeat := change.GetReason() == "heartbeat"
 	section := m.Section.Get()
-	if heartbeat && section != SectionDvc && section != SectionStatus && section != SectionTasks {
+	if heartbeat && section != SectionSync && section != SectionDiagnostics && section != SectionActivity {
 		return
 	}
 	for _, table := range change.GetTableNames() {
@@ -754,7 +918,11 @@ func (m *Model) performLiveRefresh() {
 	_, eventsChanged := tables["task_events"]
 	var refresh func(context.Context, pbApic.ProtosClientApiClient) error
 	switch m.Section.Get() {
-	case SectionOverview:
+	case SectionHome:
+		if !heartbeat {
+			refresh = m.refreshHome
+		}
+	case SectionPeople:
 		if !dataOnly {
 			refresh = m.refreshOverview
 		}
@@ -762,15 +930,15 @@ func (m *Model) performLiveRefresh() {
 		if !dataOnly {
 			refresh = m.refreshApps
 		}
-	case SectionProvisioners:
+	case SectionProviders:
 		if !dataOnly {
 			refresh = m.refreshProvisioners
 		}
-	case SectionInstances:
+	case SectionMachines:
 		if !dataOnly {
 			refresh = m.refreshInstances
 		}
-	case SectionTasks:
+	case SectionActivity:
 		if heartbeat || runtimeChanged || tasksChanged || eventsChanged {
 			refresh = m.refreshTasks
 		}
@@ -778,14 +946,28 @@ func (m *Model) performLiveRefresh() {
 		if !heartbeat && m.SupportsNetwork() {
 			refresh = m.refreshNetworkFor("", true, m.NetworkEnabled())
 		}
-	case SectionDvc:
+	case SectionSync:
 		if heartbeat || runtimeChanged || len(tables) > 0 {
 			refresh = m.refreshDvc
 		}
-	case SectionStatus:
+	case SectionDiagnostics:
 		if heartbeat || runtimeChanged || len(tables) > 0 {
 			refresh = m.refreshStatus
 		}
+	}
+	// The overview feeds the menu bar and the sidebar on every page.
+	if !heartbeat && m.Section.Get() != SectionHome {
+		api := m.API()
+		go func() {
+			if resp, err := api.GetOverview(m.ctx, &pbApic.GetOverviewRequest{}); err == nil {
+				m.post(func() { m.Overview.Set(resp.GetOverview()) })
+			}
+		}()
+	}
+	// Running tasks feed the Activity count and the toolbar on every page.
+	if (tasksChanged || runtimeChanged) && m.Section.Get() != SectionHome && m.Section.Get() != SectionActivity {
+		api := m.API()
+		go func() { _ = m.refreshTasks(m.ctx, api) }()
 	}
 	if refresh == nil {
 		return
@@ -795,7 +977,7 @@ func (m *Model) performLiveRefresh() {
 	api := m.API()
 	go func() {
 		if err := refresh(m.ctx, api); err != nil && m.ctx.Err() == nil {
-			m.post(func() { m.Message.Set(apiError(err).Error()) })
+			m.post(func() { m.ShowFailure("Refresh failed", err) })
 		}
 	}()
 }
@@ -830,7 +1012,7 @@ func (m *Model) startTaskWatcher(id string) {
 			}
 			m.taskWatchCancel = nil
 			if !errors.Is(err, io.EOF) && m.SelectedTaskID.Get() == id {
-				m.Message.Set("Task progress stopped: " + apiError(err).Error())
+				m.ShowFailure("Task progress stopped", err)
 			}
 		})
 	}()

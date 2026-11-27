@@ -14,6 +14,7 @@ import (
 	"time"
 
 	pbApic "github.com/protosio/protos/apic/proto"
+	appmodule "github.com/protosio/protos/internal/app"
 	"github.com/protosio/protos/internal/db"
 	"github.com/protosio/protos/internal/invitations"
 	"github.com/protosio/protos/internal/network"
@@ -196,6 +197,25 @@ func (b *Backend) StartDeviceInvite(ctx context.Context, in *pbApic.StartDeviceI
 	}, nil
 }
 
+// StopDeviceInvite withdraws an invite this device advertises.
+func (b *Backend) StopDeviceInvite(ctx context.Context, in *pbApic.StopDeviceInviteRequest) (*pbApic.StopDeviceInviteResponse, error) {
+	if b.protosClient == nil || b.protosClient.Invites == nil {
+		return nil, grpcstatus.Error(codes.FailedPrecondition, "local invite channels are not available")
+	}
+	inviteID := strings.TrimSpace(in.GetInviteId())
+	if inviteID == "" {
+		return nil, grpcstatus.Error(codes.InvalidArgument, "invite id is required")
+	}
+	stopped, err := b.protosClient.Invites.StopInvite(in.GetChannel(), inviteID)
+	if err != nil {
+		return nil, err
+	}
+	if stopped {
+		log.Infof("device invite %q withdrawn", inviteID)
+	}
+	return &pbApic.StopDeviceInviteResponse{Stopped: stopped}, nil
+}
+
 func (b *Backend) ListNearbyOrganisations(ctx context.Context, in *pbApic.ListNearbyOrganisationsRequest) (*pbApic.ListNearbyOrganisationsResponse, error) {
 	if b.protosClient == nil || b.protosClient.Invites == nil {
 		return nil, grpcstatus.Error(codes.FailedPrecondition, "local invite channels are not available")
@@ -210,7 +230,7 @@ func (b *Backend) ListNearbyOrganisations(ctx context.Context, in *pbApic.ListNe
 	}
 	resp := pbApic.ListNearbyOrganisationsResponse{}
 	for _, item := range nearby {
-		if item.PeerID == localPeerID {
+		if item.PeerID == localPeerID || !invitations.JoinModeAccepts(item.JoinMode, in.GetJoinMode()) {
 			continue
 		}
 		resp.Organisations = append(resp.Organisations, &pbApic.NearbyOrganisation{
@@ -506,6 +526,7 @@ func (b *Backend) GetApps(ctx context.Context, in *pbApic.GetAppsRequest) (*pbAp
 	}
 
 	resp := pbApic.GetAppsResponse{}
+	netState, haveNetwork, netErr := b.localNetworkState(ctx)
 	for _, app := range apps {
 		status := "n/a"
 		instanceName := app.InstanceID
@@ -529,15 +550,21 @@ func (b *Backend) GetApps(ctx context.Context, in *pbApic.GetAppsRequest) (*pbAp
 		}
 
 		respApp := pbApic.App{
-			Id:           app.ID,
-			Name:         app.Name,
-			Version:      app.GetVersion(),
-			Status:       fmt.Sprintf("%s (%s)", status, app.DesiredStatus),
-			InstanceName: instanceName,
-			Ip:           app.IPString(),
-			Installer:    app.InstallerRef,
-			Persistence:  app.Persistence,
+			Id:            app.ID,
+			Name:          app.Name,
+			Version:       app.GetVersion(),
+			Status:        fmt.Sprintf("%s (%s)", status, app.DesiredStatus),
+			InstanceName:  instanceName,
+			Ip:            app.IPString(),
+			Installer:     app.InstallerRef,
+			Persistence:   app.Persistence,
+			RuntimeStatus: status,
+			DesiredStatus: app.DesiredStatus,
+			Url:           appURL(app.IPString(), app.WebPort),
+			WebPort:       int32(app.WebPort),
+			Phase:         appmodule.Phase(app.DesiredStatus, status),
 		}
+		respApp.Reachable, respApp.Reachability = appReachability(app.IPString(), netState, haveNetwork, netErr)
 		resp.Apps = append(resp.Apps, &respApp)
 	}
 
@@ -553,7 +580,7 @@ func (b *Backend) CreateApp(ctx context.Context, in *pbApic.CreateAppRequest) (*
 	}
 
 	// FIXME: read the installer params from the command line
-	app, confirmation, err := b.protosClient.AppManager.CreateWithConfirmation(ctx, in.InstallerId, in.Name, in.InstanceId, in.Persistence, map[string]string{})
+	app, confirmation, err := b.protosClient.AppManager.CreateWithConfirmation(ctx, in.InstallerId, in.Name, in.InstanceId, in.Persistence, int(in.WebPort), map[string]string{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to run app %s: %w", in.Name, err)
 	}
@@ -1032,6 +1059,7 @@ func (b *Backend) DeployInstance(ctx context.Context, in *pbApic.DeployInstanceR
 			Status:             instance.Status,
 		},
 		Confirmation: taskWriteConfirmationToProto(task.WriteConfirmation),
+		TaskId:       task.ID,
 	}
 
 	return &resp, nil

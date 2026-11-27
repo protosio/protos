@@ -81,3 +81,8 @@ tasks:
     desc: Launch the last nsgo build
     cmds:
       - open dist/Protos-0.1.0-macos_arm64/Protos.app
+
+  screenshots:
+    desc: Capture every section in light and dark on a real macOS window (writes .nsgo/test/screenshots/macos)
+    cmds:
+      - go tool nsgo test -target macos -run TestScreens -timeout 10m {{.CLI_ARGS}}

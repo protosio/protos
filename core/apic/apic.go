@@ -160,7 +160,7 @@ func recoveryStreamInterceptor(srv interface{}, stream grpc.ServerStream, info *
 func NewGRPCServer(protosClient *Services) *grpc.Server {
 	srv := grpc.NewServer(
 		grpc.ChainStreamInterceptor(recoveryStreamInterceptor),
-		grpc.ChainUnaryInterceptor(errorLoggingUnaryInterceptor, recoveryUnaryInterceptor),
+		grpc.ChainUnaryInterceptor(errorDetailUnaryInterceptor, errorLoggingUnaryInterceptor, recoveryUnaryInterceptor),
 	)
 	pbApic.RegisterProtosClientApiServer(srv, NewBackend(protosClient))
 	return srv

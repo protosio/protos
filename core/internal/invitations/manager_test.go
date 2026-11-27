@@ -33,6 +33,30 @@ func TestManagerStartInviteDefaultsToMDNSChannel(t *testing.T) {
 	}
 }
 
+func TestManagerStopInviteWithdrawsOnlyTheActiveInvite(t *testing.T) {
+	channel := &fakeChannel{name: ChannelMDNS}
+	manager, err := NewManager(channel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stopped, err := manager.StopInvite("", "invite-1"); err != nil || stopped {
+		t.Fatalf("StopInvite before start = (%v, %v), want (false, nil)", stopped, err)
+	}
+	invite, err := manager.StartInvite(context.Background(), "", Invite{OrganisationID: "org-1", OrganisationName: "home", PeerID: "peer-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stopped, err := manager.StopInvite("", "other"); err != nil || stopped {
+		t.Fatalf("StopInvite(other) = (%v, %v), want (false, nil)", stopped, err)
+	}
+	if stopped, err := manager.StopInvite("", invite.InviteID); err != nil || !stopped {
+		t.Fatalf("StopInvite(active) = (%v, %v), want (true, nil)", stopped, err)
+	}
+	if _, err := manager.StopInvite("carrier-pigeon", invite.InviteID); err == nil {
+		t.Fatal("StopInvite on an unknown channel succeeded")
+	}
+}
+
 func TestManagerBrowseAndFindUsesChannelCache(t *testing.T) {
 	expiresAt := time.Now().Add(time.Hour)
 	manager, err := NewManager(
@@ -105,7 +129,8 @@ type fakeChannel struct {
 	name    string
 	started []Invite
 	browse  []NearbyInvite
-	stopped bool
+	stopped   bool
+	withdrawn []string
 }
 
 func (c *fakeChannel) Name() string {
@@ -123,6 +148,34 @@ func (c *fakeChannel) Browse(context.Context, time.Duration) ([]NearbyInvite, er
 	return c.browse, nil
 }
 
+func (c *fakeChannel) StopInvite(inviteID string) bool {
+	if len(c.started) == 0 || inviteID != "invite-1" {
+		return false
+	}
+	c.withdrawn = append(c.withdrawn, inviteID)
+	return true
+}
+
 func (c *fakeChannel) Stop() {
 	c.stopped = true
+}
+
+func TestJoinModeAccepts(t *testing.T) {
+	cases := []struct {
+		invite, requested string
+		want              bool
+	}{
+		{"any", "new_user", true},
+		{"", "new_device", true},
+		{"new_user", "", true},
+		{"new_user", "new-user", true},
+		{"new_user", "new_device", false},
+		{"device", "new_device", true},
+		{"new_device", "new_user", false},
+	}
+	for _, c := range cases {
+		if got := JoinModeAccepts(c.invite, c.requested); got != c.want {
+			t.Errorf("JoinModeAccepts(%q, %q) = %v, want %v", c.invite, c.requested, got, c.want)
+		}
+	}
 }
