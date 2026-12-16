@@ -123,6 +123,8 @@ type instanceDeleteReceiptFactPayload struct {
 	Operation             string                     `json:"operation"`
 	ExpectedInvariant     instanceDeleteInvariant    `json:"expected_invariant"`
 	EventID               string                     `json:"event_id"`
+	Draft                 bool                       `json:"draft,omitempty"`
+	DraftID               uint64                     `json:"draft_id,omitempty"`
 	PublishedRootHash     string                     `json:"published_root_hash"`
 	OperationIntentDigest string                     `json:"operation_intent_digest"`
 	OperationAuthorPeerID string                     `json:"operation_author_peer_id"`
@@ -329,6 +331,8 @@ func newInstanceDeleteReceiptFact(
 			Operation:             instanceLifecycleOperationDelete,
 			ExpectedInvariant:     receipt.ExpectedInvariant,
 			EventID:               strings.TrimSpace(receipt.EventID),
+			Draft:                 receipt.Draft,
+			DraftID:               receipt.DraftID,
 			PublishedRootHash:     strings.TrimSpace(receipt.PublishedRootHash),
 			OperationIntentDigest: strings.TrimSpace(receipt.OperationIntentDigest),
 			OperationAuthorPeerID: strings.TrimSpace(receipt.OperationAuthorPeerID),
@@ -399,6 +403,8 @@ func instanceDeleteReceiptFactsMatch(left, right instanceDeleteOperationReceipt)
 		left.Operation == right.Operation &&
 		left.ExpectedInvariant == right.ExpectedInvariant &&
 		left.EventID == right.EventID &&
+		left.Draft == right.Draft &&
+		left.DraftID == right.DraftID &&
 		left.PublishedRootHash == right.PublishedRootHash &&
 		left.OperationIntentDigest == right.OperationIntentDigest &&
 		left.OperationAuthorPeerID == right.OperationAuthorPeerID
@@ -425,6 +431,8 @@ func instanceDeleteReceiptFromFact(
 		Operation:             strings.TrimSpace(payload.Operation),
 		ExpectedInvariant:     payload.ExpectedInvariant,
 		EventID:               strings.TrimSpace(payload.EventID),
+		Draft:                 payload.Draft,
+		DraftID:               payload.DraftID,
 		PublishedRootHash:     strings.TrimSpace(payload.PublishedRootHash),
 		OperationIntentDigest: strings.TrimSpace(payload.OperationIntentDigest),
 		OperationAuthorPeerID: strings.TrimSpace(payload.OperationAuthorPeerID),
@@ -543,7 +551,7 @@ func (cm *Manager) QueueDesiredInstanceReconciles(ctx context.Context) error {
 	}
 	var failures []string
 	for _, instance := range instances {
-		if IsDeletingInstance(instance) || strings.TrimSpace(instance.PublicKey) == "" {
+		if IsDeletingInstance(instance) || IsUnmanagedInstance(instance) || strings.TrimSpace(instance.PublicKey) == "" {
 			continue
 		}
 		ownerPeerID, ownerErr := instanceLifecycleOwner(instance)

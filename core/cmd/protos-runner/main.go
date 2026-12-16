@@ -198,6 +198,35 @@ func cleanupRunsc(spec appruntime.RunnerSpec) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, spec.RunscBin, "--root", spec.RunscRoot, "delete", "--force", spec.AppID)
 	_ = cmd.Run()
+
+	// Remove stale gVisor overlay filestore files left behind on persistent Btrfs
+	// mounts after a reboot or unclean poweroff so runsc run can mount cleanly.
+	var dirs []string
+	if strings.TrimSpace(spec.BundleDir) != "" {
+		dirs = append(dirs, filepath.Join(spec.BundleDir, "rootfs"))
+	}
+	if strings.TrimSpace(spec.VolumeDir) != "" {
+		dirs = append(dirs, spec.VolumeDir)
+	}
+	cleanStaleGVisorFilestores(dirs...)
+}
+
+func cleanStaleGVisorFilestores(dirs ...string) {
+	for _, dir := range dirs {
+		dir = strings.TrimSpace(dir)
+		if dir == "" {
+			continue
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			if strings.HasPrefix(entry.Name(), ".gvisor.filestore.") {
+				_ = os.Remove(filepath.Join(dir, entry.Name()))
+			}
+		}
+	}
 }
 
 func runWasm(spec appruntime.RunnerSpec, logWriter io.Writer, sigCh <-chan os.Signal, onStarted func(int)) (int, error) {

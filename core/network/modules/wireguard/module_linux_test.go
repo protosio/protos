@@ -5,10 +5,12 @@ package wireguard
 import (
 	"bytes"
 	"net"
+	"net/netip"
 	"testing"
 
 	"github.com/google/nftables"
 	"github.com/google/nftables/expr"
+	networkmodule "github.com/protosio/protos/internal/network/module"
 	"github.com/vishvananda/netlink"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
@@ -34,35 +36,6 @@ func TestDiffManagedRoutesDeletesStaleIPv6PeerRoutes(t *testing.T) {
 	}
 	if len(addRoutes) != 0 {
 		t.Fatalf("added routes = %v, want none", addRoutes)
-	}
-}
-
-func TestPeerEndpointsCopiesLearnedRoamingEndpoints(t *testing.T) {
-	keyWithEndpoint := mustWireGuardPublicKey(t)
-	keyWithoutEndpoint := mustWireGuardPublicKey(t)
-	endpointIP := net.ParseIP("192.0.2.44")
-	device := &wgtypes.Device{
-		Peers: []wgtypes.Peer{
-			{
-				PublicKey: keyWithEndpoint,
-				Endpoint:  &net.UDPAddr{IP: endpointIP, Port: 51820},
-			},
-			{PublicKey: keyWithoutEndpoint},
-		},
-	}
-
-	endpoints := peerEndpoints(device)
-	endpoint := endpoints[keyWithEndpoint]
-	if endpoint == nil || endpoint.String() != "192.0.2.44:51820" {
-		t.Fatalf("endpoint for peer = %v, want 192.0.2.44:51820", endpoint)
-	}
-	if _, found := endpoints[keyWithoutEndpoint]; found {
-		t.Fatal("peer without endpoint should not have a preserved endpoint")
-	}
-
-	endpointIP[15] = 99
-	if endpoint.String() != "192.0.2.44:51820" {
-		t.Fatalf("endpoint was not copied defensively: %s", endpoint.String())
 	}
 }
 
@@ -93,6 +66,72 @@ func TestAppendStalePeerRemovalsPreservesDesiredPeers(t *testing.T) {
 	}
 	if !got[1].Remove || got[1].PublicKey != staleKey {
 		t.Fatalf("stale removal = %+v, want remove for stale key", got[1])
+	}
+}
+
+func TestBuildLocalAppPeerConfigsUsesLoopbackAndHostRoute(t *testing.T) {
+	appKey := mustWireGuardPublicKey(t)
+	hostIP := netip.MustParseAddr("0200::1")
+	appIP := netip.MustParseAddr("0200::abcd")
+
+	peers, routes, err := buildLocalAppPeerConfigs([]networkmodule.LocalAppPeer{
+		{
+			AppID:       "app-1",
+			Name:        "probe",
+			WGPublicKey: appKey.String(),
+			IPv6:        appIP,
+			ListenPort:  24123,
+		},
+		{
+			AppID:       "app-dup",
+			Name:        "dup",
+			WGPublicKey: appKey.String(),
+			IPv6:        appIP,
+			ListenPort:  24123,
+		},
+		{
+			AppID:       "app-self-ip",
+			Name:        "self",
+			WGPublicKey: mustWireGuardPublicKey(t).String(),
+			IPv6:        hostIP,
+			ListenPort:  24124,
+		},
+	}, hostIP, 7)
+	if err != nil {
+		t.Fatalf("buildLocalAppPeerConfigs: %v", err)
+	}
+	if len(peers) != 1 || len(routes) != 1 {
+		t.Fatalf("got peers=%d routes=%d, want 1 each", len(peers), len(routes))
+	}
+	if peers[0].PublicKey != appKey {
+		t.Fatalf("peer public key = %s, want %s", peers[0].PublicKey, appKey)
+	}
+	if peers[0].Endpoint == nil || peers[0].Endpoint.String() != "127.0.0.1:24123" {
+		t.Fatalf("peer endpoint = %v, want 127.0.0.1:24123", peers[0].Endpoint)
+	}
+	if len(peers[0].AllowedIPs) != 1 || peers[0].AllowedIPs[0].String() != "200::abcd/128" {
+		t.Fatalf("peer AllowedIPs = %v, want [200::abcd/128]", peers[0].AllowedIPs)
+	}
+	if routes[0].LinkIndex != 7 || routes[0].Dst.String() != "200::abcd/128" {
+		t.Fatalf("route = %+v, want link=7 dst=200::abcd/128", routes[0])
+	}
+}
+
+func TestShouldSetInstancePeerEndpointPreservesRoamingForNATPeers(t *testing.T) {
+	_, lanNet, _ := net.ParseCIDR("192.168.64.2/24")
+	_, pubNet, _ := net.ParseCIDR("51.15.208.188/32")
+
+	if shouldSetInstancePeerEndpoint(net.ParseIP("127.0.0.1"), []*net.IPNet{lanNet}) {
+		t.Fatal("loopback peer IP must not set WireGuard endpoint")
+	}
+	if !shouldSetInstancePeerEndpoint(net.ParseIP("51.15.208.188"), []*net.IPNet{lanNet}) {
+		t.Fatal("public peer IP must set WireGuard endpoint")
+	}
+	if !shouldSetInstancePeerEndpoint(net.ParseIP("192.168.64.3"), []*net.IPNet{lanNet}) {
+		t.Fatal("same-subnet private peer IP must set WireGuard endpoint")
+	}
+	if shouldSetInstancePeerEndpoint(net.ParseIP("192.168.64.3"), []*net.IPNet{pubNet}) {
+		t.Fatal("unreachable foreign private peer IP must omit endpoint so roaming NAT peer is not clobbered")
 	}
 }
 

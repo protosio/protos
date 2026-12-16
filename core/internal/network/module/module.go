@@ -16,7 +16,20 @@ type Config struct {
 type Peers struct {
 	Instances  []InstancePeer
 	Devices    []DevicePeer
+	LocalApps  []LocalAppPeer
 	ExitRoutes []ExitRoute
+}
+
+// LocalAppPeer represents a running Option-A per-app WireGuard router hosted on
+// this machine. Host protosWG peers with it directly over loopback UDP
+// (127.0.0.1:<ListenPort>) so remote devices and apps reach app IPv6/128 without
+// any shared L2 bridge.
+type LocalAppPeer struct {
+	AppID       string
+	Name        string
+	WGPublicKey string
+	IPv6        netip.Addr
+	ListenPort  int
 }
 
 type InstancePeer struct {

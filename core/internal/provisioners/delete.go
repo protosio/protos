@@ -30,6 +30,8 @@ type instanceDeleteOperationReceipt struct {
 
 	Token                 string `json:"token,omitempty"`
 	EventID               string `json:"event_id"`
+	Draft                 bool   `json:"draft,omitempty"`
+	DraftID               uint64 `json:"draft_id,omitempty"`
 	PublishedRootHash     string `json:"published_root_hash"`
 	OperationIntentDigest string `json:"operation_intent_digest,omitempty"`
 	OperationAuthorPeerID string `json:"operation_author_peer_id,omitempty"`
@@ -50,6 +52,8 @@ func instanceDeleteReceiptFromPublished(
 		ExpectedInvariant:     identity.ExpectedInvariant,
 		Token:                 identity.Operation.Token(),
 		EventID:               published.EventID,
+		Draft:                 published.Draft,
+		DraftID:               published.DraftID,
 		PublishedRootHash:     published.PublishedRootHash,
 		OperationIntentDigest: identity.Operation.IntentDigest(),
 		OperationAuthorPeerID: identity.Operation.AuthorPeerID(),
@@ -77,7 +81,7 @@ func validateInstanceDeleteOperationReceipt(
 		return fmt.Errorf("instance delete receipt invariant does not match the operation identity")
 	case strings.TrimSpace(receipt.OperationIntentDigest) != strings.TrimSpace(identity.Operation.IntentDigest()):
 		return fmt.Errorf("instance delete receipt intent digest does not match the operation identity")
-	case strings.TrimSpace(receipt.EventID) == "":
+	case strings.TrimSpace(receipt.EventID) == "" && (!receipt.Draft || receipt.DraftID == 0):
 		return fmt.Errorf("instance delete receipt has no event ID")
 	}
 	return nil
@@ -167,7 +171,7 @@ func (cm *Manager) executeInstanceDelete(
 	if err := cm.assertInstanceLifecycleExecutor(instance, operationIdentity.Operation.AuthorPeerID()); err != nil {
 		return err
 	}
-	if !localOnly && (instance.Kind == KindCloudVM || instance.Kind == KindLocalVM) {
+	if !localOnly && !IsUnmanagedInstance(instance) && (instance.Kind == KindCloudVM || instance.Kind == KindLocalVM) {
 		if err := cm.deleteProviderInstance(ctx, progress, id, instance); err != nil {
 			return err
 		}

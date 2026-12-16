@@ -36,6 +36,28 @@ type AppRoute struct {
 	IP         net.IP
 }
 
+type LocalApp struct {
+	AppID       string
+	Name        string
+	WGPublicKey string
+	IPv6        netip.Addr
+	ListenPort  int
+}
+
+func (m *Manager) LocalIPv6() netip.Addr {
+	if m == nil {
+		return netip.Addr{}
+	}
+	return m.config.IPv6Address
+}
+
+func (m *Manager) Domain() string {
+	if m == nil {
+		return ""
+	}
+	return m.config.Domain
+}
+
 func (m *Manager) Init(key *pcrypto.Key, domain string) error {
 	m.config = networkmodule.Config{
 		IPv6Address:         key.IPv6Address(),
@@ -59,10 +81,11 @@ func (m *Manager) Down() error {
 	return m.module.Down()
 }
 
-func (m *Manager) ConfigurePeers(instances []provisioners.InstanceInfo, devices []user.UserDevice, appRoutes []AppRoute, exitRoutes []ExitRoute) error {
+func (m *Manager) ConfigurePeers(instances []provisioners.InstanceInfo, devices []user.UserDevice, appRoutes []AppRoute, localApps []LocalApp, exitRoutes []ExitRoute) error {
 	peers := networkmodule.Peers{
 		Instances:  make([]networkmodule.InstancePeer, 0, len(instances)),
 		Devices:    make([]networkmodule.DevicePeer, 0, len(devices)),
+		LocalApps:  make([]networkmodule.LocalAppPeer, 0, len(localApps)),
 		ExitRoutes: make([]networkmodule.ExitRoute, 0, len(exitRoutes)),
 	}
 
@@ -95,6 +118,19 @@ func (m *Manager) ConfigurePeers(instances []provisioners.InstanceInfo, devices 
 			Name:        device.Name,
 			PublicKey:   device.PublicKey,
 			IPv4Address: TunnelIPv4ForPublicKey(device.PublicKey),
+		})
+	}
+
+	for _, localApp := range localApps {
+		if !localApp.IPv6.IsValid() || !localApp.IPv6.Is6() || localApp.ListenPort <= 0 || localApp.WGPublicKey == "" {
+			continue
+		}
+		peers.LocalApps = append(peers.LocalApps, networkmodule.LocalAppPeer{
+			AppID:       localApp.AppID,
+			Name:        localApp.Name,
+			WGPublicKey: localApp.WGPublicKey,
+			IPv6:        localApp.IPv6,
+			ListenPort:  localApp.ListenPort,
 		})
 	}
 

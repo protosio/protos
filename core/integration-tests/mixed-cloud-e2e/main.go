@@ -48,7 +48,7 @@ func main() {
 	hetznerLocation := flag.String("hetzner-location", "ash", "Hetzner location")
 	hetznerEnv := flag.String("hetzner-env", ".env-hetzner", "Hetzner credential env file")
 	scalewayImage := flag.String("scaleway-image", "../os/out/amd64/protos-0.1.0-amd64.raw", "Scaleway UEFI GPT raw disk image to upload")
-	scalewayMachine := flag.String("scaleway-machine", "DEV1-S", "Scaleway machine type")
+	scalewayMachine := flag.String("scaleway-machine", "PLAY2-PICO", "Scaleway machine type")
 	scalewayLocation := flag.String("scaleway-location", "fr-par-1", "Scaleway zone")
 	scalewayEnv := flag.String("scaleway-env", ".env-scaleway", "Scaleway credential env file")
 	appImage := flag.String("app-image", defaultProbeAppImage, "container image used for app connectivity checks; must run protos-e2e-probe on port 8080")
@@ -1176,6 +1176,19 @@ func createCloudAppConnectivityPair(
 	summary.captureImageSource(deadline, client, "p2p-image-source-verified", scalewayVM.GetName(), appImage)
 	summary.captureRuntimeSnapshots(deadline, client, "p2p-image-source-verified", hetznerVM.GetName(), scalewayVM.GetName())
 	fmt.Printf("cloud P2P image resolution verified: seed=%s puller=%s image=%s\n", hetznerVM.GetName(), scalewayVM.GetName(), appImage)
+
+	// Explicitly authorize inter-app traffic under Option-A default-deny WireGuard policy.
+	grantCtx, grantCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	_, err = client.SetAppGrant(grantCtx, &pbApic.SetAppGrantRequest{
+		AppId:       hetznerApp.GetId(),
+		SubjectKind: "app",
+		SubjectId:   scalewayApp.GetId(),
+		Capability:  "read_api",
+	})
+	grantCancel()
+	if err != nil {
+		return nil, fmt.Errorf("grant inter-app WireGuard access (%s <-> %s): %w", hetznerAppName, scalewayAppName, err)
+	}
 	return &appConnectivityPair{hetznerApp: hetznerApp, scalewayApp: scalewayApp}, nil
 }
 

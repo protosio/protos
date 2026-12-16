@@ -6,7 +6,9 @@ CREATE TABLE machines (
     name VARCHAR(255) NOT NULL,
     kind VARCHAR(255) NOT NULL,
     desired_status VARCHAR(255),
-    replication_priority INT NOT NULL
+    replication_priority INT NOT NULL,
+    desired_os_version VARCHAR(128) NOT NULL DEFAULT '',
+    os_release_url VARCHAR(512) NOT NULL DEFAULT ''
 );
 
 CREATE TABLE cloud_machines_metadata (

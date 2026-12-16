@@ -88,6 +88,8 @@ service ProtosClientApi {
   rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse) {}
   rpc SendChatMessage(SendChatMessageRequest) returns (SendChatMessageResponse) {}
   rpc ResolveChatApproval(ResolveChatApprovalRequest) returns (ResolveChatApprovalResponse) {}
+  rpc SetInstanceOSVersion(SetInstanceOSVersionRequest) returns (SetInstanceOSVersionResponse) {}
+  rpc PublishOSRelease(PublishOSReleaseRequest) returns (PublishOSReleaseResponse) {}
 }
 
 message InitRequest {
@@ -388,6 +390,8 @@ message CloudInstance {
   string admin_last_error = 17;
   string admin_last_seen = 18;
   string peer_id = 19;
+  string desired_os_version = 20;
+  string os_release_url = 21;
 }
 
 message GetInstancesRequest {
@@ -819,6 +823,10 @@ message RuntimeState {
   int32 logical_peer_target = 31;
   // Peers with a live connection on the application-owned physical host.
   repeated string physical_connected_peers = 32;
+  string os_version = 33;
+  string os_active_slot = 34;
+  bool os_boot_committed = 35;
+  string os_verity_root_hash = 36;
 }
 
 message RuntimePeerStatus {
@@ -1577,6 +1585,32 @@ message ResolveChatApprovalRequest {
 
 message ResolveChatApprovalResponse {
   ChatMessage outcome_message = 1;
+}
+
+message SetInstanceOSVersionRequest {
+  string instance = 1;
+  string desired_os_version = 2;
+  string os_release_url = 3;
+}
+
+message SetInstanceOSVersionResponse {
+  repeated string updated_instance_ids = 1;
+  WriteConfirmation confirmation = 2;
+}
+
+message PublishOSReleaseRequest {
+  string meta_path = 1;
+  string priv_key_path = 2;
+  bool copy_chunks = 3;
+}
+
+message PublishOSReleaseResponse {
+  string version = 1;
+  string arch = 2;
+  string signer_public_key = 3;
+  string verity_root_hash = 4;
+  uint64 slot_total_bytes = 5;
+  uint64 uki_total_bytes = 6;
 }
 
 message WriteConfirmation {

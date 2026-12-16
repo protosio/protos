@@ -1,6 +1,8 @@
 package provisioners
 
 import (
+	"strings"
+
 	"github.com/bokwoon95/sq"
 	"github.com/protosio/protos/internal/db"
 	"github.com/protosio/protos/internal/tasks"
@@ -20,6 +22,8 @@ func createInstanceInsertMapper(instance InstanceInfo) (db.InsertMapper, db.Inse
 			col.SetString(m.KIND, instance.Kind)
 			col.SetString(m.DESIRED_STATUS, instance.DesiredStatus)
 			col.SetInt(m.REPLICATION_PRIORITY, instance.ReplicationPriority)
+			col.SetString(m.DESIRED_OS_VERSION, instance.DesiredOSVersion)
+			col.SetString(m.OS_RELEASE_URL, instance.OSReleaseURL)
 		}
 
 		return sq.InsertInto(m).ColumnValues(mapper)
@@ -266,6 +270,8 @@ func createInstanceQueryMapper(id string) db.QueryMapper[InstanceInfo] {
 				Kind:                 row.StringField(m.KIND),
 				DesiredStatus:        row.StringField(m.DESIRED_STATUS),
 				ReplicationPriority:  row.IntField(m.REPLICATION_PRIORITY),
+				DesiredOSVersion:     row.StringField(m.DESIRED_OS_VERSION),
+				OSReleaseURL:         row.StringField(m.OS_RELEASE_URL),
 				KindID:               row.StringField(cmm.CLOUD_ID),
 				ProviderResourceID:   row.StringField(cmm.PROVIDER_RESOURCE_ID),
 				PublicIP:             row.StringField(cmm.PUBLIC_IP),
@@ -296,6 +302,8 @@ func createInstanceQueryByNameMapper(name string) db.QueryMapper[InstanceInfo] {
 				Kind:                 row.StringField(m.KIND),
 				DesiredStatus:        row.StringField(m.DESIRED_STATUS),
 				ReplicationPriority:  row.IntField(m.REPLICATION_PRIORITY),
+				DesiredOSVersion:     row.StringField(m.DESIRED_OS_VERSION),
+				OSReleaseURL:         row.StringField(m.OS_RELEASE_URL),
 				KindID:               row.StringField(cmm.CLOUD_ID),
 				ProviderResourceID:   row.StringField(cmm.PROVIDER_RESOURCE_ID),
 				PublicIP:             row.StringField(cmm.PUBLIC_IP),
@@ -329,6 +337,8 @@ func createInstanceQueryAllMapper(excludePublicKey string) db.QueryMapper[Instan
 				Kind:                 row.StringField(m.KIND),
 				DesiredStatus:        row.StringField(m.DESIRED_STATUS),
 				ReplicationPriority:  row.IntField(m.REPLICATION_PRIORITY),
+				DesiredOSVersion:     row.StringField(m.DESIRED_OS_VERSION),
+				OSReleaseURL:         row.StringField(m.OS_RELEASE_URL),
 				KindID:               row.StringField(cmm.CLOUD_ID),
 				ProviderResourceID:   row.StringField(cmm.PROVIDER_RESOURCE_ID),
 				PublicIP:             row.StringField(cmm.PUBLIC_IP),
@@ -339,6 +349,16 @@ func createInstanceQueryAllMapper(excludePublicKey string) db.QueryMapper[Instan
 			}
 		}
 		return query, mapper
+	}
+}
+
+func createInstanceOSVersionUpdateMapper(instanceID string, desiredOSVersion string, osReleaseURL string) db.UpdateMapper {
+	return func() sq.UpdateQuery {
+		m := sq.New[db.MACHINE]("")
+		return sq.Update(m).SetFunc(func(col *sq.Column) {
+			col.SetString(m.DESIRED_OS_VERSION, strings.TrimSpace(desiredOSVersion))
+			col.SetString(m.OS_RELEASE_URL, strings.TrimSpace(osReleaseURL))
+		}).Where(db.UUIDEq(m.ID, instanceID))
 	}
 }
 

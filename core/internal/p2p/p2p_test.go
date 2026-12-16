@@ -1635,6 +1635,9 @@ func (f testExternalDB) ExecuteSQL(context.Context, string, int) (db.SQLResult, 
 }
 func (f testExternalDB) GetLastCommit(string) (db.Commit, error) { return db.Commit{}, nil }
 func (f testExternalDB) InitFromPeerContext(context.Context, string, []string) error { return nil }
+func (f testExternalDB) InitFromPeerWithGenesisJSON(context.Context, string, []string, []byte) error {
+	return nil
+}
 func (f testExternalDB) EnableGRPCServers(*grpc.Server) error {
 	return nil
 }

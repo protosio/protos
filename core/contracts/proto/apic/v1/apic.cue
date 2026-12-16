@@ -239,6 +239,8 @@ package apicv1
 	admin_last_error?:       string
 	admin_last_seen?:        string
 	peer_id?:                string
+	desired_os_version?:     string
+	os_release_url?:         string
 }
 #GetInstancesRequest: {}
 #GetInstancesResponse: instances?: [...#CloudInstance]
@@ -567,6 +569,10 @@ package apicv1
 	logical_peer_target?: int
 	// Peers with a live connection on the application-owned physical host.
 	physical_connected_peers?: [...string]
+	os_version?:          string
+	os_active_slot?:      string
+	os_boot_committed?:   bool
+	os_verity_root_hash?: string
 }
 #RuntimePeerStatus: {
 	peer_id?:        string
@@ -1142,6 +1148,28 @@ package apicv1
 #ResolveChatApprovalResponse: {
 	outcome_message?: #ChatMessage
 }
+#SetInstanceOSVersionRequest: {
+	instance?:           string
+	desired_os_version?: string
+	os_release_url?:     string
+}
+#SetInstanceOSVersionResponse: {
+	updated_instance_ids?: [...string]
+	confirmation?: #WriteConfirmation
+}
+#PublishOSReleaseRequest: {
+	meta_path?:     string
+	priv_key_path?: string
+	copy_chunks?:   bool
+}
+#PublishOSReleaseResponse: {
+	version?:           string
+	arch?:              string
+	signer_public_key?: string
+	verity_root_hash?:  string
+	slot_total_bytes?:  uint64
+	uki_total_bytes?:   uint64
+}
 // ErrorDetail rides on every failed call as a gRPC status detail: a stable
 // code, a short title and a hint people can act on. The status message keeps
 // the full diagnostic text.
@@ -1257,6 +1285,8 @@ contract: {
 				{name: "ListChatMessages", request: "ListChatMessagesRequest", response: "ListChatMessagesResponse"},
 				{name: "SendChatMessage", request: "SendChatMessageRequest", response: "SendChatMessageResponse"},
 				{name: "ResolveChatApproval", request: "ResolveChatApprovalRequest", response: "ResolveChatApprovalResponse"},
+				{name: "SetInstanceOSVersion", request: "SetInstanceOSVersionRequest", response: "SetInstanceOSVersionResponse"},
+				{name: "PublishOSRelease", request: "PublishOSReleaseRequest", response: "PublishOSReleaseResponse"},
 			]
 		}]
 		declarations: [
@@ -1468,6 +1498,8 @@ contract: {
 				{type: "string", name: "admin_last_error", number: 17},
 				{type: "string", name: "admin_last_seen", number: 18},
 				{type: "string", name: "peer_id", number: 19},
+				{type: "string", name: "desired_os_version", number: 20},
+				{type: "string", name: "os_release_url", number: 21},
 			]},
 			{kind: "message", name: "GetInstancesRequest", fields: []},
 			{kind: "message", name: "GetInstancesResponse", fields: [{rule: "repeated", type: "CloudInstance", name: "instances", number: 1}]},
@@ -1804,6 +1836,10 @@ contract: {
 				{rule: "repeated", type: "string", name: "logical_peers", number: 30, comment: "The bounded Swarmion messaging overlay. This is not physical connectivity."},
 				{type: "int32", name: "logical_peer_target", number: 31},
 				{rule: "repeated", type: "string", name: "physical_connected_peers", number: 32, comment: "Peers with a live connection on the application-owned physical host."},
+				{type: "string", name: "os_version", number: 33},
+				{type: "string", name: "os_active_slot", number: 34},
+				{type: "bool", name: "os_boot_committed", number: 35},
+				{type: "string", name: "os_verity_root_hash", number: 36},
 			]},
 			{kind: "message", name: "RuntimePeerStatus", reserved_numbers: [2, 3], reserved_names: ["connected", "dialable"], fields: [
 				{type: "string", name: "peer_id", number: 1},
@@ -2423,6 +2459,28 @@ contract: {
 			{kind: "message", name: "ResolveChatApprovalResponse", fields: [
 				{type: "ChatMessage", name: "outcome_message", number: 1},
 			]},
+			{kind: "message", name: "SetInstanceOSVersionRequest", fields: [
+				{type: "string", name: "instance", number: 1},
+				{type: "string", name: "desired_os_version", number: 2},
+				{type: "string", name: "os_release_url", number: 3},
+			]},
+			{kind: "message", name: "SetInstanceOSVersionResponse", fields: [
+				{rule: "repeated", type: "string", name: "updated_instance_ids", number: 1},
+				{type: "WriteConfirmation", name: "confirmation", number: 2},
+			]},
+			{kind: "message", name: "PublishOSReleaseRequest", fields: [
+				{type: "string", name: "meta_path", number: 1},
+				{type: "string", name: "priv_key_path", number: 2},
+				{type: "bool", name: "copy_chunks", number: 3},
+			]},
+			{kind: "message", name: "PublishOSReleaseResponse", fields: [
+				{type: "string", name: "version", number: 1},
+				{type: "string", name: "arch", number: 2},
+				{type: "string", name: "signer_public_key", number: 3},
+				{type: "string", name: "verity_root_hash", number: 4},
+				{type: "uint64", name: "slot_total_bytes", number: 5},
+				{type: "uint64", name: "uki_total_bytes", number: 6},
+			]},
 			{kind: "message", name: "WriteConfirmation", fields: [
 				{type: "string", name: "stage", number: 1, comment: "Strongest observed boundary: no_change, local_accepted, or other_peer_available."},
 				{type: "string", name: "event_id", number: 2},
@@ -2657,6 +2715,10 @@ lineage: {
 			SendChatMessageResponse?:            #SendChatMessageResponse
 			ResolveChatApprovalRequest?:         #ResolveChatApprovalRequest
 			ResolveChatApprovalResponse?:        #ResolveChatApprovalResponse
+			SetInstanceOSVersionRequest?:        #SetInstanceOSVersionRequest
+			SetInstanceOSVersionResponse?:       #SetInstanceOSVersionResponse
+			PublishOSReleaseRequest?:            #PublishOSReleaseRequest
+			PublishOSReleaseResponse?:           #PublishOSReleaseResponse
 		}
 	}]
 	lenses: []

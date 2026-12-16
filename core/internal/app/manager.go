@@ -28,13 +28,16 @@ const (
 
 // Manager keeps track of all the apps
 type Manager struct {
-	ptype         string
-	db            *db.DB
-	runtime       runtime.RuntimePlatform
-	imageResolver ImageResolver
-	tasks         *tasks.Manager
-	notifyMu      sync.Mutex
-	reconcileSig  string
+	ptype             string
+	db                *db.DB
+	runtime           runtime.RuntimePlatform
+	imageResolver     ImageResolver
+	tasks             *tasks.Manager
+	policyMu          sync.Mutex
+	networkPolicy     NetworkPolicyProvider
+	onLocalNetChanged func()
+	notifyMu          sync.Mutex
+	reconcileSig      string
 }
 
 type reconcileRuntimeTaskPayload struct {
@@ -128,13 +131,18 @@ func (am *Manager) CreateWithConfirmation(ctx context.Context, installer string,
 	if localKey, keyErr := pcrypto.CreateManager(am.db).GetLocalKey(); keyErr == nil && localKey != nil {
 		recipients = append(recipients, localKey.PublicString())
 	}
+	if targetPubKey := am.lookupTargetInstancePublicKey(ctx, instanceName); targetPubKey != "" {
+		recipients = append(recipients, targetPubKey)
+	}
 	if len(recipients) > 0 {
-		if sealed, sealErr := vault.SealJSON(map[string]any{
-			"public_key": key.PublicString(),
-			"seed":       key.Seed(),
-		}, recipients); sealErr == nil {
-			keyEnvelope = string(sealed)
+		sealed, sealErr := vault.SealJSON(sealedAppKeyPayload{
+			PublicKey: key.PublicString(),
+			Seed:      key.Seed(),
+		}, recipients)
+		if sealErr != nil {
+			return nil, db.PublishedWriteConfirmation{}, fmt.Errorf("failed to seal application key envelope: %w", sealErr)
 		}
+		keyEnvelope = string(sealed)
 	}
 
 	appID, err := db.NewUUIDv7()
@@ -291,6 +299,10 @@ func (am *Manager) reconcileSignature() (string, error) {
 			continue
 		}
 		application = am.bind(application)
+		actualStatus := ""
+		if am.runtime != nil {
+			actualStatus = application.GetStatus()
+		}
 		parts = append(parts, strings.Join([]string{
 			"app",
 			application.ID,
@@ -298,6 +310,7 @@ func (am *Manager) reconcileSignature() (string, error) {
 			application.InstallerRef,
 			application.InstanceID,
 			application.DesiredStatus,
+			actualStatus,
 			application.PublicKey,
 		}, "\x00"))
 	}
@@ -372,6 +385,7 @@ func (am *Manager) reconcileRuntime(ctx context.Context, progress func(int, stri
 		return reconcileRuntimeTaskResult{}, fmt.Errorf("failed to get apps from db: %w", err)
 	}
 
+	networkChanged := false
 	appsMap := map[string]App{}
 	for _, app := range dbapps {
 		if err := ctx.Err(); err != nil {
@@ -391,6 +405,7 @@ func (am *Manager) reconcileRuntime(ctx context.Context, progress func(int, stri
 			if err != nil {
 				return reconcileRuntimeTaskResult{}, fmt.Errorf("failed to start app '%s': %w", app.Name, err)
 			}
+			networkChanged = true
 		case statusStopped:
 			if app.GetStatus() != statusStopped {
 				_ = progress(40, "stopping app", map[string]string{"app_id": app.ID, "app": app.Name})
@@ -398,6 +413,7 @@ func (am *Manager) reconcileRuntime(ctx context.Context, progress func(int, stri
 				if err != nil {
 					return reconcileRuntimeTaskResult{}, fmt.Errorf("failed to stop app '%s': %w", app.Name, err)
 				}
+				networkChanged = true
 			}
 		}
 		result.Reconciled++
@@ -424,7 +440,14 @@ func (am *Manager) reconcileRuntime(ctx context.Context, progress func(int, stri
 				return reconcileRuntimeTaskResult{}, fmt.Errorf("failed to remove sandbox for app '%s': %w", id, err)
 			}
 			result.Removed++
+			networkChanged = true
 		}
+	}
+	if networkChanged {
+		if syncErr := am.SyncRunningAppPeers(ctx); syncErr != nil {
+			log.Warnf("failed to sync running Option-A app peers after reconcile: %v", syncErr)
+		}
+		am.notifyLocalNetworkChanged()
 	}
 	return result, nil
 }

@@ -8,37 +8,19 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
-	"time"
 
 	libp2p "github.com/libp2p/go-libp2p"
 	"github.com/libp2p/go-libp2p/core/crypto"
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/protosio/protos/internal/osota"
 )
-
-type buildMeta struct {
-	Version             string `json:"version"`
-	Arch                string `json:"arch"`
-	Slot                string `json:"slot"`
-	Profile             string `json:"profile"`
-	KernelVersion       string `json:"kernel_version"`
-	SlotImage           string `json:"slot_image"`
-	UKIName             string `json:"uki_name"`
-	VerityRootHash      string `json:"verity_root_hash"`
-	VeritySalt          string `json:"verity_salt"`
-	VerityDataBlocks    uint64 `json:"verity_data_blocks"`
-	VerityDataBlockSize uint32 `json:"verity_data_block_size"`
-	VerityHashBlockSize uint32 `json:"verity_hash_block_size"`
-}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -169,91 +151,18 @@ func runSeed(args []string) {
 }
 
 func publishRelease(metaPath, privPath, storeDir string, copyChunks bool) (*osota.Provider, osota.SignedRelease, string, error) {
-	rawMeta, err := os.ReadFile(metaPath)
-	if err != nil {
-		return nil, osota.SignedRelease{}, "", fmt.Errorf("read meta %s: %w", metaPath, err)
-	}
-	var m buildMeta
-	if err := json.Unmarshal(rawMeta, &m); err != nil {
-		return nil, osota.SignedRelease{}, "", fmt.Errorf("parse meta %s: %w", metaPath, err)
-	}
-	metaDir := filepath.Dir(metaPath)
-	slotPath := filepath.Join(metaDir, m.SlotImage)
-	ukiPath := filepath.Join(metaDir, m.UKIName)
-
-	seedB64, err := os.ReadFile(privPath)
-	if err != nil {
-		return nil, osota.SignedRelease{}, "", fmt.Errorf("read priv key: %w", err)
-	}
-	seed, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(seedB64)))
-	if err != nil || len(seed) != ed25519.SeedSize {
-		return nil, osota.SignedRelease{}, "", fmt.Errorf("invalid Ed25519 seed in %s", privPath)
-	}
-	priv := ed25519.NewKeyFromSeed(seed)
-	pub := priv.Public().(ed25519.PublicKey)
-
 	store, err := osota.NewStore(storeDir)
 	if err != nil {
 		return nil, osota.SignedRelease{}, "", err
 	}
 	provider := osota.NewProvider(store)
-
-	var slotEntries, ukiEntries []osota.ChunkEntry
-	var slotIdxH, slotFullH, ukiIdxH, ukiFullH [32]byte
-	var slotBytes, ukiBytes uint64
-
-	if copyChunks {
-		slotEntries, slotIdxH, slotFullH, slotBytes, err = store.IngestFile(slotPath)
-		if err != nil {
-			return nil, osota.SignedRelease{}, "", err
-		}
-		ukiEntries, ukiIdxH, ukiFullH, ukiBytes, err = store.IngestFile(ukiPath)
-		if err != nil {
-			return nil, osota.SignedRelease{}, "", err
-		}
-	} else {
-		slotEntries, slotIdxH, slotFullH, slotBytes, err = provider.IndexBackingFile(slotPath)
-		if err != nil {
-			return nil, osota.SignedRelease{}, "", err
-		}
-		ukiEntries, ukiIdxH, ukiFullH, ukiBytes, err = provider.IndexBackingFile(ukiPath)
-		if err != nil {
-			return nil, osota.SignedRelease{}, "", err
-		}
-	}
-
-	mf := osota.ReleaseManifest{
-		SchemaVersion:      osota.ReleaseSchemaVersion,
-		Version:            m.Version,
-		Arch:               m.Arch,
-		Profile:            m.Profile,
-		KernelVersion:      m.KernelVersion,
-		BuiltAt:            time.Now().UTC().Format(time.RFC3339),
-		SlotTotalBytes:     slotBytes,
-		SlotBLAKE3:         hex.EncodeToString(slotFullH[:]),
-		SlotChunkCount:     uint32(len(slotEntries)),
-		SlotChunkIndexHash: hex.EncodeToString(slotIdxH[:]),
-		UKITotalBytes:      ukiBytes,
-		UKIBLAKE3:          hex.EncodeToString(ukiFullH[:]),
-		UKIChunkCount:      uint32(len(ukiEntries)),
-		UKIChunkIndexHash:  hex.EncodeToString(ukiIdxH[:]),
-		VerityRootHash:     m.VerityRootHash,
-		VeritySalt:         m.VeritySalt,
-		VerityDataBlocks:   m.VerityDataBlocks,
-		VerityDataBlkSize:  m.VerityDataBlockSize,
-		VerityHashBlkSize:  m.VerityHashBlockSize,
-		SwarmFSScope:       "public/protos-os",
-	}
-	sr, err := osota.SignRelease(mf, priv)
+	sr, pubB64, err := provider.PublishFromMeta(metaPath, privPath, copyChunks)
 	if err != nil {
 		return nil, osota.SignedRelease{}, "", err
 	}
-	if err := store.PutRelease(sr); err != nil {
-		return nil, osota.SignedRelease{}, "", err
-	}
 	fmt.Printf("[os-release] published signed release %s (%s): slot=%d bytes (%d chunks), uki=%d bytes (%d chunks)\n",
-		m.Version, m.Arch, slotBytes, len(slotEntries), ukiBytes, len(ukiEntries))
-	return provider, sr, base64.StdEncoding.EncodeToString(pub), nil
+		sr.Manifest.Version, sr.Manifest.Arch, sr.Manifest.SlotTotalBytes, sr.Manifest.SlotChunkCount, sr.Manifest.UKITotalBytes, sr.Manifest.UKIChunkCount)
+	return provider, sr, pubB64, nil
 }
 
 func fatal(format string, args ...any) {

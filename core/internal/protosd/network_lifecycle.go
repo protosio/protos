@@ -9,9 +9,12 @@ import (
 	"time"
 
 	"github.com/protosio/protos/apic"
+	"github.com/protosio/protos/internal/app"
+	"github.com/protosio/protos/internal/db"
 	"github.com/protosio/protos/internal/dns"
 	hostagentcontrol "github.com/protosio/protos/internal/hostagent/control"
 	hostagentipc "github.com/protosio/protos/internal/hostagent/ipc"
+	"github.com/protosio/protos/internal/membership"
 	"github.com/protosio/protos/internal/network"
 	networkmodule "github.com/protosio/protos/internal/network/module"
 	"github.com/protosio/protos/internal/provisioners"
@@ -234,7 +237,7 @@ func (n *Node) State() (networkmodule.State, error) {
 	return n.NetworkState(context.Background())
 }
 
-func (n *Node) ConfigureNetworkPeers(instances []provisioners.InstanceInfo, devices []user.UserDevice, appRoutes []network.AppRoute, exitRoutes []network.ExitRoute) error {
+func (n *Node) ConfigureNetworkPeers(instances []provisioners.InstanceInfo, devices []user.UserDevice, appRoutes []network.AppRoute, localApps []network.LocalApp, exitRoutes []network.ExitRoute) error {
 	n.networkMu.Lock()
 	enabled := n.networkEnabled
 	manager := n.NetworkManager
@@ -246,7 +249,60 @@ func (n *Node) ConfigureNetworkPeers(instances []provisioners.InstanceInfo, devi
 	if manager == nil {
 		return fmt.Errorf("network manager is not configured")
 	}
-	return manager.ConfigurePeers(instances, devices, appRoutes, exitRoutes)
+	return manager.ConfigurePeers(instances, devices, appRoutes, localApps, exitRoutes)
+}
+
+// HostNetworkPolicy supplies this host's WireGuard identity and active mesh
+// membership to app.Manager for Option-A per-app WireGuard peer derivation.
+func (n *Node) HostNetworkPolicy(_ context.Context) (app.HostNetworkPolicy, error) {
+	if n == nil || n.localKey == nil {
+		return app.HostNetworkPolicy{}, fmt.Errorf("local node key is not initialized")
+	}
+	policy := app.HostNetworkPolicy{
+		HostWGPublicKey: n.localKey.PublicWG(),
+		HostIPv6:        n.localKey.IPv6Address(),
+		HostWGPort:      10999,
+	}
+	if n.DB == nil || !n.DB.Initialized() {
+		return policy, nil
+	}
+	peerIDs, err := db.GetPeerIDs(n.DB)
+	if err != nil {
+		return policy, fmt.Errorf("read peer membership: %w", err)
+	}
+	if n.Manager != nil {
+		devices, err := n.Manager.GetAllDevices(false)
+		if err != nil {
+			return policy, fmt.Errorf("read user devices: %w", err)
+		}
+		devices = membership.FilterDevices(devices, peerIDs)
+		policy.Devices = make([]app.AuthorizedDevice, 0, len(devices))
+		for _, dev := range devices {
+			policy.Devices = append(policy.Devices, app.AuthorizedDevice{
+				ID:        dev.ID,
+				UserID:    dev.UserID,
+				Name:      dev.Name,
+				PublicKey: dev.PublicKey,
+			})
+		}
+	}
+	if n.ProvisionerManager != nil {
+		instances, err := n.ProvisionerManager.GetInstances(true)
+		if err != nil {
+			return policy, fmt.Errorf("read instances: %w", err)
+		}
+		instances = membership.FilterInstances(instances, peerIDs)
+		instances = provisioners.ActiveInstances(instances)
+		policy.Instances = make([]app.AuthorizedInstance, 0, len(instances))
+		for _, inst := range instances {
+			policy.Instances = append(policy.Instances, app.AuthorizedInstance{
+				ID:        inst.ID,
+				Name:      inst.Name,
+				PublicKey: inst.PublicKey,
+			})
+		}
+	}
+	return policy, nil
 }
 
 func (n *Node) networkManager() (*network.Manager, error) {

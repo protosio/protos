@@ -610,6 +610,8 @@ func (p *NativePlatform) GetAllSandboxes() (map[string]RuntimeSandbox, error) {
 
 // NativeSandbox represents one app sandbox running under detached protos-runner
 // (either gVisor runsc or wasmtime) inside its dedicated Option-A WireGuard netns.
+var _ OptionANetworkedSandbox = (*NativeSandbox)(nil)
+
 type NativeSandbox struct {
 	mu         sync.Mutex
 	p          *NativePlatform
@@ -652,7 +654,7 @@ func (s *NativeSandbox) ConfigureNetwork(key *pcrypto.Key, peers []appnet.PeerSp
 	if err != nil {
 		return appnet.AppNetwork{}, fmt.Errorf("ensure Option-A app network for %s: %w", s.appID, err)
 	}
-	if len(s.peers) > 0 {
+	if peers != nil {
 		if err := s.p.appNet.ConfigurePeers(s.appID, s.peers); err != nil {
 			return appnet.AppNetwork{}, fmt.Errorf("configure wireguard peers for %s: %w", s.appID, err)
 		}
@@ -723,6 +725,7 @@ func (s *NativeSandbox) Start(_ net.IP) error {
 		Kind:          s.meta.Kind,
 		RunDir:        s.runDir,
 		BundleDir:     s.meta.BundleDir,
+		VolumeDir:     s.meta.VolumeDir,
 		RunscBin:      s.p.opts.RunscBin,
 		RunscRoot:     s.p.opts.RunscRoot,
 		RunscPlatform: s.p.opts.RunscPlatform,
@@ -752,6 +755,21 @@ func (s *NativeSandbox) Start(_ net.IP) error {
 		resolved, err := s.p.store.ResolveImage(rec, "linux", stdruntime.GOARCH)
 		if err != nil {
 			return err
+		}
+		if s.p.opts.NetworkManager != nil {
+			if dnsIP := s.p.opts.NetworkManager.LocalIPv6(); dnsIP.IsValid() {
+				resolvPath := filepath.Join(s.meta.BundleDir, "resolv.conf")
+				domain := strings.TrimSpace(s.p.opts.NetworkManager.Domain())
+				content := fmt.Sprintf("nameserver %s\n", dnsIP.String())
+				if domain != "" {
+					content += fmt.Sprintf("search %s\n", domain)
+				}
+				if err := os.WriteFile(resolvPath, []byte(content), 0644); err != nil {
+					return fmt.Errorf("write container resolv.conf: %w", err)
+				}
+				s.meta.ResolvConfPath = resolvPath
+				_ = s.saveMeta()
+			}
 		}
 		ociSpec := BuildOCISpec(resolved.Config, s.meta, s.meta.Network)
 		if err := WriteJSONAtomic(filepath.Join(s.meta.BundleDir, "config.json"), ociSpec, 0644); err != nil {

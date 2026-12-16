@@ -5,8 +5,10 @@ import (
 	"errors"
 	"net"
 
+	"github.com/protosio/protos/internal/appnet"
 	"github.com/protosio/protos/internal/imageregistry"
 	"github.com/protosio/protos/internal/network"
+	"github.com/protosio/protos/internal/pcrypto"
 )
 
 var ErrSandboxNotFound = errors.New("sandbox not found")
@@ -21,6 +23,14 @@ type RuntimeSandbox interface {
 	GetStatus() string
 	GetLogs() ([]byte, error)
 	GetExitCode() int
+}
+
+// OptionANetworkedSandbox is implemented by sandboxes that run inside an
+// isolated Option-A per-app WireGuard router namespace (wg-<app> + app-<app>).
+type OptionANetworkedSandbox interface {
+	ConfigureNetwork(key *pcrypto.Key, peers []appnet.PeerSpec) (appnet.AppNetwork, error)
+	UpdatePeers(peers []appnet.PeerSpec) error
+	Network() appnet.AppNetwork
 }
 
 type PlatformImage interface {

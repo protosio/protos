@@ -99,3 +99,16 @@ func createAppInstancePublicKeyQueryMapper(instanceID string) db.QueryMapper[str
 		return query, mapper
 	}
 }
+
+func createAppInstancePublicKeyByNameQueryMapper(instanceName string) db.QueryMapper[string] {
+	m := sq.New[db.MACHINE]("")
+	cmm := sq.New[db.CLOUD_MACHINE_METADATA]("")
+	query := sq.From(m).Join(cmm, cmm.ID.Eq(m.ID)).Where(m.NAME.EqString(instanceName))
+
+	return func() (sq.SelectQuery, func(row *sq.Row) string) {
+		mapper := func(row *sq.Row) string {
+			return row.StringField(cmm.PUBLIC_KEY)
+		}
+		return query, mapper
+	}
+}

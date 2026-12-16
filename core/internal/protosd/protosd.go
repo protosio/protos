@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	stdruntime "runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 	libp2phost "github.com/libp2p/go-libp2p/core/host"
+	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/pkg/errors"
 
 	"github.com/protosio/protos/apic"
@@ -164,6 +166,7 @@ type Node struct {
 	TaskManager        *tasks.Manager
 	FilesManager       *files.Manager
 	OSOTAProvider      *osota.Provider
+	OSOTAReconciler    *osota.Reconciler
 	SpacesManager      *spaces.Manager
 	ChatManager        *chat.Manager
 	appRuntime         appruntime.RuntimePlatform
@@ -231,8 +234,16 @@ func NewNode(configFile string, version *semver.Version, opts Options) (*Node, e
 		return nil, fmt.Errorf("failed to get local key: %w", err)
 	}
 
-	log.Infof("creating application-owned libp2p host on port %d", cfg.P2PPort)
-	peerHost, err := p2p.NewHost(lkey, cfg.P2PPort)
+	listenPort := cfg.P2PPort
+	if raw := strings.TrimSpace(os.Getenv("PROTOS_P2P_LISTEN_PORT")); raw != "" {
+		parsed, pErr := strconv.Atoi(raw)
+		if pErr != nil || parsed < 0 || parsed > 65535 {
+			return nil, fmt.Errorf("invalid PROTOS_P2P_LISTEN_PORT %q", raw)
+		}
+		listenPort = parsed
+	}
+	log.Infof("creating application-owned libp2p host on port %d (cluster port %d)", listenPort, cfg.P2PPort)
+	peerHost, err := p2p.NewHost(lkey, listenPort)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create application p2p host: %w", err)
 	}
@@ -356,6 +367,32 @@ func (n *Node) Start() error {
 		n.TaskManager.SetExecutorPeerID(n.P2PManager.PeerID())
 	}
 	n.P2PManager.SetTaskManager(n.TaskManager)
+	if n.OSOTAProvider != nil {
+		n.OSOTAReconciler = osota.NewReconciler(osota.ReconcilerOptions{
+			LocalPeerID: n.localKey.GetID(),
+			DB:          n.DB,
+			Tasks:       n.TaskManager,
+			Store:       n.OSOTAProvider.Store(),
+			PeerSources: func() []osota.RemoteSource {
+				if n.P2PManager == nil {
+					return nil
+				}
+				peerIDs := n.P2PManager.PhysicalConnectedPeerIDs()
+				sources := make([]osota.RemoteSource, 0, len(peerIDs))
+				for _, pidStr := range peerIDs {
+					pid, pErr := peer.Decode(pidStr)
+					if pErr != nil {
+						continue
+					}
+					if cli := n.P2PManager.OSOTAClient(pid); cli != nil {
+						sources = append(sources, cli)
+					}
+				}
+				return sources
+			},
+		})
+		n.stoppers["os-ota-reconciler"] = n.OSOTAReconciler.Stop
+	}
 	if !n.DB.Initialized() {
 		initOriginPublicKey, err := readInitOriginPublicKey()
 		if err != nil {
@@ -431,6 +468,12 @@ func (n *Node) Start() error {
 			n.P2PManager.SetImageManager(imageManager)
 			n.AppManager.SetImageResolver(n.P2PManager)
 		}
+		n.AppManager.SetNetworkPolicyProvider(n)
+		n.AppManager.SetOnLocalNetworkChanged(func() {
+			if n.dbNotifier != nil {
+				go n.dbNotifier.Notify()
+			}
+		})
 	}
 
 	dbNotifier := &DBNotifier{
@@ -455,6 +498,7 @@ func (n *Node) Start() error {
 		{model: db.USER{}, notifier: dbNotifier},
 		{model: db.USER_DEVICE_METADATA{}, notifier: dbNotifier},
 		{model: db.APP{}, notifier: dbNotifier},
+		{model: db.APP_GRANT{}, notifier: dbNotifier},
 	} {
 		if err := n.DB.RegisterNotifier(registration.model, registration.notifier); err != nil {
 			return fmt.Errorf("failed to register database notifier: %w", err)
@@ -464,7 +508,15 @@ func (n *Node) Start() error {
 		if err := n.DB.RegisterNotifier(db.APP{}, n.AppManager); err != nil {
 			return fmt.Errorf("failed to register app notifier: %w", err)
 		}
+		if err := n.DB.RegisterNotifier(db.APP_GRANT{}, n.AppManager); err != nil {
+			return fmt.Errorf("failed to register app grant notifier: %w", err)
+		}
 		n.DB.RegisterRuntimeChangeCallback(n.AppManager)
+	}
+	if n.OSOTAReconciler != nil {
+		if err := n.DB.RegisterNotifier(db.MACHINE{}, n.OSOTAReconciler); err != nil {
+			return fmt.Errorf("failed to register os-ota notifier: %w", err)
+		}
 	}
 	if n.TaskManager != nil {
 		n.stoppers["task-runner"] = n.TaskManager.Start(context.Background(), 2*time.Second)
@@ -481,6 +533,9 @@ func (n *Node) Start() error {
 		if n.capabilities.AppRuntime && n.AppManager != nil {
 			n.AppManager.Notify()
 		}
+		if n.OSOTAReconciler != nil {
+			n.OSOTAReconciler.Notify()
+		}
 	} else {
 		log.Info("DB not initialized. Waiting for local init or remote init")
 	}
@@ -493,6 +548,9 @@ func (n *Node) Start() error {
 	// already in flight.
 	if n.capabilities.AppRuntime && n.AppManager != nil {
 		n.stoppers["app-reconcile"] = db.StartPeriodicNotifier(n.AppManager, 5*time.Second)
+	}
+	if n.OSOTAReconciler != nil {
+		n.stoppers["os-ota-periodic"] = db.StartPeriodicNotifier(n.OSOTAReconciler, 5*time.Second)
 	}
 	return nil
 }
@@ -509,6 +567,7 @@ func (n *Node) APIServices() *apic.Services {
 		P2PManager:         n.P2PManager,
 		TaskManager:        n.TaskManager,
 		FilesManager:       n.FilesManager,
+		OSOTAProvider:      n.OSOTAProvider,
 		SpacesManager:      n.SpacesManager,
 		ChatManager:        n.ChatManager,
 		Invites:            n.inviteManager,
@@ -747,7 +806,7 @@ type DBNotifier struct {
 
 type networkRuntime interface {
 	NetworkEnabled() bool
-	ConfigureNetworkPeers([]provisioners.InstanceInfo, []user.UserDevice, []network.AppRoute, []network.ExitRoute) error
+	ConfigureNetworkPeers([]provisioners.InstanceInfo, []user.UserDevice, []network.AppRoute, []network.LocalApp, []network.ExitRoute) error
 }
 
 func (dbn *DBNotifier) Notify() {
@@ -829,8 +888,26 @@ func (dbn *DBNotifier) Notify() {
 		dbn.configureDNSForwarder(exitRoutes)
 	}
 
+	var localApps []network.LocalApp
+	if dbn.capabilities.AppRuntime && dbn.am != nil {
+		if syncErr := dbn.am.SyncRunningAppPeers(context.Background()); syncErr != nil {
+			log.Warnf("failed to sync running Option-A app peers: %v", syncErr)
+		}
+		activeLocal := dbn.am.ActiveLocalAppNetworks()
+		localApps = make([]network.LocalApp, 0, len(activeLocal))
+		for _, item := range activeLocal {
+			localApps = append(localApps, network.LocalApp{
+				AppID:       item.AppID,
+				Name:        item.Name,
+				WGPublicKey: item.WGPublicKey,
+				IPv6:        item.IPv6,
+				ListenPort:  item.ListenPort,
+			})
+		}
+	}
+
 	if dbn.capabilities.Network && dbn.network != nil && dbn.network.NetworkEnabled() {
-		if err := dbn.network.ConfigureNetworkPeers(instances, userDevices, appRoutes, exitRoutes); err != nil {
+		if err := dbn.network.ConfigureNetworkPeers(instances, userDevices, appRoutes, localApps, exitRoutes); err != nil {
 			log.Error(fmt.Errorf("failed to configure network peers: %w", err))
 			return
 		}

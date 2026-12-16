@@ -27,6 +27,7 @@ BUILD_VHDX="${BUILD_VHDX:-0}"
 BOOT_TRIES="${BOOT_TRIES:-0}"
 OUT_DIR="${OUT_DIR:-/output}"
 KEYS_DIR="${KEYS_DIR:-/keys}"
+OS_RELEASE_PUBKEY="${OS_RELEASE_PUBKEY:-}"
 
 case "$ARCH" in
   arm64)
@@ -245,8 +246,14 @@ if [ -n "$TEST_ASSETS_DIR" ] && [ -d "$TEST_ASSETS_DIR" ]; then
   cp -a "$TEST_ASSETS_DIR/." "$ROOTFS/os/test-assets/"
 fi
 
-# Copy CA certificates and compatibility symlinks.
+# Copy CA certificates, pinned OS release Ed25519 public key(s), and compatibility symlinks.
 cp -L /etc/ssl/certs/ca-certificates.crt "$ROOTFS/os/certs/ca-certificates.crt"
+if [ -n "$OS_RELEASE_PUBKEY" ]; then
+  printf '%s\n' "$OS_RELEASE_PUBKEY" > "$ROOTFS/os/certs/os-release.pub"
+  chmod 0644 "$ROOTFS/os/certs/os-release.pub"
+elif [ -f "$KEYS_DIR/os-release.pub" ]; then
+  install -m 0644 "$KEYS_DIR/os-release.pub" "$ROOTFS/os/certs/os-release.pub"
+fi
 ln -s /os/certs/ca-certificates.crt "$ROOTFS/etc/ssl/certs/ca-certificates.crt"
 ln -s /run/resolv.conf "$ROOTFS/etc/resolv.conf"
 ln -s /os/kernel/modules "$ROOTFS/lib/modules"

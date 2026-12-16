@@ -24,9 +24,10 @@ type sandboxMeta struct {
 	WasmServeAddr string            `json:"wasm_serve_addr,omitempty"`
 	Args          []string          `json:"args,omitempty"`
 	Env           []string          `json:"env,omitempty"`
-	Limits        ResourceLimits    `json:"limits,omitempty"`
-	Network       appnet.AppNetwork `json:"network,omitempty"`
-	CreatedAt     time.Time         `json:"created_at"`
+	Limits         ResourceLimits    `json:"limits,omitempty"`
+	Network        appnet.AppNetwork `json:"network,omitempty"`
+	ResolvConfPath string            `json:"resolv_conf_path,omitempty"`
+	CreatedAt      time.Time         `json:"created_at"`
 }
 
 // BuildOCISpec constructs a hardened OCI runtime config.json for gVisor (runsc)
@@ -87,6 +88,14 @@ func BuildOCISpec(imgCfg ocispec.Image, meta sandboxMeta, netCfg appnet.AppNetwo
 			Type:        "bind",
 			Source:      meta.VolumeDir,
 			Options:     []string{"rbind", "rw"},
+		})
+	}
+	if strings.TrimSpace(meta.ResolvConfPath) != "" {
+		mounts = append(mounts, specs.Mount{
+			Destination: "/etc/resolv.conf",
+			Type:        "bind",
+			Source:      meta.ResolvConfPath,
+			Options:     []string{"rbind", "ro"},
 		})
 	}
 

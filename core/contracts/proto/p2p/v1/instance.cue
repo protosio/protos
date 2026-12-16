@@ -4,7 +4,8 @@ package p2pv1
 	origin_device?:            string
 	origin_device_public_key?: string
 	origin_swarmion_addrs?: [...string]
-	instance_name?: string
+	instance_name?:       string
+	genesis_bundle_json?: bytes
 }
 
 #InitResponse: {
@@ -228,6 +229,10 @@ package p2pv1
 	logical_peer_target?: int
 	// Peers with a live connection on the application-owned physical host.
 	physical_connected_peers?: [...string]
+	os_version?:          string
+	os_active_slot?:      string
+	os_boot_committed?:   bool
+	os_verity_root_hash?: string
 }
 #RuntimePeerStatus: {
 	peer_id?:        string
@@ -289,6 +294,7 @@ contract: {
 				{type: "string", name: "origin_device_public_key", number: 2},
 				{rule: "repeated", type: "string", name: "origin_swarmion_addrs", number: 3},
 				{type: "string", name: "instance_name", number: 4},
+				{type: "bytes", name: "genesis_bundle_json", number: 5},
 			]},
 			{kind: "message", name: "InitResponse", fields: [
 				{type: "string", name: "architecture", number: 1},
@@ -493,6 +499,10 @@ contract: {
 				{rule: "repeated", type: "string", name: "logical_peers", number: 30, comment: "The bounded Swarmion messaging overlay. This is not physical connectivity."},
 				{type: "int32", name: "logical_peer_target", number: 31},
 				{rule: "repeated", type: "string", name: "physical_connected_peers", number: 32, comment: "Peers with a live connection on the application-owned physical host."},
+				{type: "string", name: "os_version", number: 33},
+				{type: "string", name: "os_active_slot", number: 34},
+				{type: "bool", name: "os_boot_committed", number: 35},
+				{type: "string", name: "os_verity_root_hash", number: 36},
 			]},
 			{kind: "message", name: "RuntimePeerStatus", reserved_numbers: [2, 3], reserved_names: ["connected", "dialable"], fields: [
 				{type: "string", name: "peer_id", number: 1},

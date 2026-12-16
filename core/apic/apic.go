@@ -18,6 +18,7 @@ import (
 	"github.com/protosio/protos/internal/invitations"
 	"github.com/protosio/protos/internal/network"
 	networkmodule "github.com/protosio/protos/internal/network/module"
+	"github.com/protosio/protos/internal/osota"
 	"github.com/protosio/protos/internal/p2p"
 	"github.com/protosio/protos/internal/pcrypto"
 	"github.com/protosio/protos/internal/provisioners"
@@ -58,6 +59,7 @@ type Services struct {
 	P2PManager         *p2p.P2P
 	TaskManager        *tasks.Manager
 	FilesManager       *files.Manager
+	OSOTAProvider      *osota.Provider
 	SpacesManager      *spaces.Manager
 	ChatManager        *chat.Manager
 	Invites            *invitations.Manager

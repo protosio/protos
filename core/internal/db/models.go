@@ -16,6 +16,8 @@ type MACHINE struct {
 	KIND                 sq.StringField `ddl:"notnull"`
 	DESIRED_STATUS       sq.StringField
 	REPLICATION_PRIORITY sq.NumberField `ddl:"notnull"`
+	DESIRED_OS_VERSION   sq.StringField `ddl:"notnull"`
+	OS_RELEASE_URL       sq.StringField `ddl:"notnull"`
 }
 
 type CLOUD_MACHINE_METADATA struct {

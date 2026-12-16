@@ -16,6 +16,7 @@ import (
 	p2pgrpc "github.com/birros/go-libp2p-grpc"
 	"github.com/go-playground/validator/v10"
 	"github.com/protosio/protos/internal/db"
+	"github.com/protosio/protos/internal/hostinit"
 	"github.com/protosio/protos/internal/imageregistry"
 	networkmodule "github.com/protosio/protos/internal/network/module"
 	"github.com/protosio/protos/internal/p2p/proto"
@@ -40,6 +41,7 @@ type ExternalDB interface {
 	ExecuteSQL(ctx context.Context, statement string, maxRows int) (db.SQLResult, error)
 	GetLastCommit(branch string) (db.Commit, error)
 	InitFromPeerContext(ctx context.Context, peerID string, bootstrapPeers []string) error
+	InitFromPeerWithGenesisJSON(ctx context.Context, peerID string, bootstrapPeers []string, genesisJSON []byte) error
 	Initialized() bool
 	RepositoryReadiness() db.RepositoryReadiness
 }
@@ -250,7 +252,7 @@ func (s *Server) GetLogs(context.Context, *proto.GetLogsRequest) (*proto.GetLogs
 
 	var logs []byte
 	var err error
-	for _, logPath := range []string{"/var/log/protos.log", "/proc/1/root/var/log/protos.log"} {
+	for _, logPath := range []string{"/state/logs/protosd.log", "/var/log/protos.log", "/proc/1/root/var/log/protos.log"} {
 		logs, err = os.ReadFile(logPath)
 		if err == nil {
 			break
@@ -822,6 +824,12 @@ func runtimeStateToP2PProto(ctx context.Context, reader swarmionRuntimeReader, r
 		filterRuntimePeerSurface(out, peerIDs)
 		addKnownRuntimePeerStatuses(out, peerIDs)
 	}
+	if hostStatus, hErr := hostinit.QueryHostOSStatusIfManaged(ctx); hErr == nil && hostStatus.Managed {
+		out.OsVersion = hostStatus.OSVersion
+		out.OsActiveSlot = hostStatus.ActiveSlot
+		out.OsBootCommitted = hostStatus.BootCommitted
+		out.OsVerityRootHash = hostStatus.VerityRootHash
+	}
 	sanitizeRuntimeStateStrings(out)
 	return out, nil
 }
@@ -1134,7 +1142,7 @@ func (s *Server) Init(ctx context.Context, req *proto.InitRequest) (*proto.InitR
 		return nil, fmt.Errorf("failed to add init device as rpc client: %w", err)
 	}
 
-	err = s.DB.InitFromPeerContext(ctx, im.GetID(), append([]string(nil), req.OriginSwarmionAddrs...))
+	err = s.DB.InitFromPeerWithGenesisJSON(ctx, im.GetID(), append([]string(nil), req.OriginSwarmionAddrs...), req.GetGenesisBundleJson())
 	if err != nil {
 		err = fmt.Errorf("failed to initialize database from peer %s(%s): %w", im.GetID(), pubKey.GetID(), err)
 		log.Error(err.Error())

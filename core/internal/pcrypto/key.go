@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path"
+	"path/filepath"
 
 	"filippo.io/edwards25519"
 	"github.com/libp2p/go-libp2p/core/crypto"
@@ -240,8 +241,9 @@ func GetLocalKey(workdir string) (*Key, error) {
 			Bytes: privateKey,
 		}
 		privatePemData := pem.EncodeToMemory(privateBlock)
-		// Write the private PEM block to file
-		err = os.WriteFile(privateKeyFilePath, privatePemData, 0600)
+		// Write the private PEM block atomically and fsync so Btrfs power loss
+		// cannot leave a zero-length key file on first boot.
+		err = writeFileAtomicSync(privateKeyFilePath, privatePemData, 0600)
 		if err != nil {
 			return nil, err
 		}
@@ -256,14 +258,53 @@ func GetLocalKey(workdir string) (*Key, error) {
 			Bytes: key.Pub,
 		}
 		publicPemData := pem.EncodeToMemory(publicBlock)
-		// Write the public PEM block to file
-		err = os.WriteFile(publicKeyFilePath, publicPemData, 0600)
+		// Write the public PEM block atomically and fsync.
+		err = writeFileAtomicSync(publicKeyFilePath, publicPemData, 0600)
 		if err != nil {
 			return nil, err
 		}
 	}
 
 	return key, nil
+}
+
+func writeFileAtomicSync(target string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(target)
+	tmp, err := os.CreateTemp(dir, ".tmp-key-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if err := tmp.Chmod(perm); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, target); err != nil {
+		return err
+	}
+	cleanup = false
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
+	return nil
 }
 
 func CreatePublicKeyFromBase64(base64String string) (Key, error) {

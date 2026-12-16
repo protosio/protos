@@ -77,6 +77,9 @@ tasks:
         BIN_ABS="$(cd "{{.OUT_DIR}}/bin-{{.ARCH}}" && pwd)"
         OUT_ABS="$(cd "{{.OUT_DIR}}/{{.ARCH}}" && pwd)"
         KEYS_ABS="$(cd "{{.KEYS_DIR}}" && pwd)"
+        if [ ! -f "$KEYS_ABS/os-release.priv" ] || [ ! -f "$KEYS_ABS/os-release.pub" ]; then
+          (cd ../core && go run ./cmd/protos-os-release keygen --priv "$KEYS_ABS/os-release.priv" --pub "$KEYS_ABS/os-release.pub")
+        fi
         docker run --rm --platform "linux/{{.ARCH}}" \
           -v "$BIN_ABS:/input:ro" \
           -v "$OUT_ABS:/output" \
@@ -88,6 +91,7 @@ tasks:
           -e "BOOT_COMMIT_TIMEOUT={{.BOOT_COMMIT_TIMEOUT}}" \
           -e "DISK_SIZE_GIB={{.DISK_SIZE_GIB}}" \
           -e "BUILD_VHDX={{.BUILD_VHDX}}" \
+          -e "BUILD_DISK={{default "1" .BUILD_DISK}}" \
           "protos-os-builder:{{.ARCH}}"
 
   build:arm64:

@@ -201,6 +201,24 @@ func (app *App) StartWithProgress(progress progressFunc) error {
 		return fmt.Errorf("failed to start application '%s': %w", app.ID, err)
 	}
 
+	if nsb, ok := cnt.(runtime.OptionANetworkedSandbox); ok {
+		reportProgress(progress, 86, "configuring Option-A WireGuard identity", map[string]string{"app_id": app.ID, "app": app.Name})
+		appKey, keyErr := app.mgr.unsealAppKey(*app)
+		if keyErr != nil {
+			return fmt.Errorf("failed to unseal identity for application '%s': %w", app.ID, keyErr)
+		}
+		peers, peerErr := app.mgr.resolvePeersForApp(context.Background(), *app)
+		if peerErr != nil {
+			return fmt.Errorf("failed to resolve WireGuard peers for application '%s': %w", app.ID, peerErr)
+		}
+		netCfg, netErr := nsb.ConfigureNetwork(appKey, peers)
+		if netErr != nil {
+			return fmt.Errorf("failed to configure Option-A network for application '%s': %w", app.ID, netErr)
+		}
+		log.Infof("Configured Option-A WireGuard router for app '%s'[%s] ipv6=%s port=%d peers=%d",
+			app.Name, app.ID, netCfg.IPv6.String(), netCfg.ListenPort, len(peers))
+	}
+
 	reportProgress(progress, 90, "starting sandbox", map[string]string{"app_id": app.ID, "app": app.Name})
 	if err := cnt.Start(app.IP); err != nil {
 		return fmt.Errorf("failed to start application '%s': %w", app.ID, err)

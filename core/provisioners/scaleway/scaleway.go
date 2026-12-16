@@ -174,7 +174,7 @@ func (sw *scaleway) resolveProjectID() (string, error) {
 
 func (sw *scaleway) SupportedMachines(location string) (map[string]provisioners.MachineSpec, error) {
 	vms := map[string]provisioners.MachineSpec{}
-	inst, err := sw.instanceAPI.ListServersTypes(&instance.ListServersTypesRequest{Zone: scw.Zone(location)})
+	inst, err := sw.instanceAPI.ListServersTypes(&instance.ListServersTypesRequest{Zone: scw.Zone(location)}, scw.WithAllPages())
 	if err != nil {
 		return vms, errors.Wrap(err, "Failed to retrieve Scaleway instance types")
 	}
@@ -208,7 +208,6 @@ func (sw *scaleway) SupportedMachines(location string) (map[string]provisioners.
 
 func isSupportedScalewayMachine(id string) bool {
 	return strings.HasPrefix(id, "PLAY2-") ||
-		strings.HasPrefix(id, "DEV1-") ||
 		strings.HasPrefix(id, "BASIC3-") ||
 		strings.HasPrefix(id, "PRO2-")
 }
@@ -263,7 +262,8 @@ func (sw *scaleway) NewInstance(name string, imageID string, originPublicKey str
 }
 
 func (sw *scaleway) DeleteInstance(id string, location string) error {
-	resp, err := sw.instanceAPI.GetServer(&instance.GetServerRequest{ServerID: id, Zone: scw.Zone(location)})
+	zone := scw.Zone(location)
+	resp, err := sw.instanceAPI.GetServer(&instance.GetServerRequest{ServerID: id, Zone: zone})
 	if err != nil {
 		if isScalewayNotFoundError(err) {
 			return errors.Wrapf(provisioners.ErrInstanceNotFound, "Scaleway instance '%s'", id)
@@ -272,12 +272,22 @@ func (sw *scaleway) DeleteInstance(id string, location string) error {
 	}
 
 	server := resp.Server
+	var sbsVolumeIDs []string
+	for _, vol := range server.Volumes {
+		if vol == nil || vol.ID == "" {
+			continue
+		}
+		if strings.HasPrefix(string(vol.VolumeType), "sbs") {
+			sbsVolumeIDs = append(sbsVolumeIDs, vol.ID)
+		}
+	}
+
 	switch server.State {
 	case instance.ServerStateStopped, instance.ServerStateStoppedInPlace:
-		err = sw.instanceAPI.DeleteServer(&instance.DeleteServerRequest{Zone: scw.Zone(location), ServerID: id})
+		err = sw.instanceAPI.DeleteServer(&instance.DeleteServerRequest{Zone: zone, ServerID: id})
 	default:
 		_, err = sw.instanceAPI.ServerAction(&instance.ServerActionRequest{
-			Zone:     scw.Zone(location),
+			Zone:     zone,
 			ServerID: id,
 			Action:   instance.ServerActionTerminate,
 		})
@@ -285,7 +295,28 @@ func (sw *scaleway) DeleteInstance(id string, location string) error {
 	if err != nil {
 		return errors.Wrapf(err, "Failed to delete instance '%s'", id)
 	}
+
+	if len(sbsVolumeIDs) > 0 {
+		sw.waitForServerDeleted(id, location)
+		for _, volID := range sbsVolumeIDs {
+			if delErr := sw.DeleteVolume(volID, location); delErr != nil && !isScalewayNotFoundError(delErr) {
+				log.Warnf("Failed to delete Scaleway SBS volume '%s' for deleted instance '%s': %v", volID, id, delErr)
+			}
+		}
+	}
 	return nil
+}
+
+func (sw *scaleway) waitForServerDeleted(id string, location string) {
+	zone := scw.Zone(location)
+	deadline := time.Now().Add(90 * time.Second)
+	for time.Now().Before(deadline) {
+		_, err := sw.instanceAPI.GetServer(&instance.GetServerRequest{ServerID: id, Zone: zone})
+		if isScalewayNotFoundError(err) {
+			return
+		}
+		time.Sleep(2 * time.Second)
+	}
 }
 
 func (sw *scaleway) StartInstance(id string, location string) error {
@@ -976,10 +1007,20 @@ func scalewayServerPublicIP(server *instance.Server) (string, error) {
 	if server == nil {
 		return "", errors.New("Scaleway server is nil")
 	}
+	var fallback string
 	for _, publicIP := range server.PublicIPs {
-		if publicIP != nil && publicIP.Address != nil {
+		if publicIP == nil || publicIP.Address == nil {
+			continue
+		}
+		if publicIP.Address.To4() != nil {
 			return publicIP.Address.String(), nil
 		}
+		if fallback == "" {
+			fallback = publicIP.Address.String()
+		}
+	}
+	if fallback != "" {
+		return fallback, nil
 	}
 	return "", errors.Errorf("Scaleway server '%s' has no public IP", server.Name)
 }

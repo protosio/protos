@@ -6,6 +6,8 @@ package protos
 	kind:                 string
 	desired_status?:      string
 	replication_priority: int
+	desired_os_version?:  string
+	os_release_url?:      string
 }
 
 #CloudMachineMetadata: {
@@ -224,6 +226,8 @@ contract: {
 					{name: "kind", type: "VARCHAR(255)", not_null: true, go: {name: "KIND", sq_type: "StringField", ddl: "notnull"}},
 					{name: "desired_status", type: "VARCHAR(255)", go: {name: "DESIRED_STATUS", sq_type: "StringField"}},
 					{name: "replication_priority", type: "INT", not_null: true, go: {name: "REPLICATION_PRIORITY", sq_type: "NumberField", ddl: "notnull"}},
+					{name: "desired_os_version", type: "VARCHAR(128)", not_null: true, default: "''", go: {name: "DESIRED_OS_VERSION", sq_type: "StringField", ddl: "notnull"}},
+					{name: "os_release_url", type: "VARCHAR(512)", not_null: true, default: "''", go: {name: "OS_RELEASE_URL", sq_type: "StringField", ddl: "notnull"}},
 				]
 				indexes: []
 			},

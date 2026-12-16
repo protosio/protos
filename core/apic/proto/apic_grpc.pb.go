@@ -101,6 +101,8 @@ const (
 	ProtosClientApi_ListChatMessages_FullMethodName           = "/apic.ProtosClientApi/ListChatMessages"
 	ProtosClientApi_SendChatMessage_FullMethodName            = "/apic.ProtosClientApi/SendChatMessage"
 	ProtosClientApi_ResolveChatApproval_FullMethodName        = "/apic.ProtosClientApi/ResolveChatApproval"
+	ProtosClientApi_SetInstanceOSVersion_FullMethodName       = "/apic.ProtosClientApi/SetInstanceOSVersion"
+	ProtosClientApi_PublishOSRelease_FullMethodName           = "/apic.ProtosClientApi/PublishOSRelease"
 )
 
 // ProtosClientApiClient is the client API for ProtosClientApi service.
@@ -189,6 +191,8 @@ type ProtosClientApiClient interface {
 	ListChatMessages(ctx context.Context, in *ListChatMessagesRequest, opts ...grpc.CallOption) (*ListChatMessagesResponse, error)
 	SendChatMessage(ctx context.Context, in *SendChatMessageRequest, opts ...grpc.CallOption) (*SendChatMessageResponse, error)
 	ResolveChatApproval(ctx context.Context, in *ResolveChatApprovalRequest, opts ...grpc.CallOption) (*ResolveChatApprovalResponse, error)
+	SetInstanceOSVersion(ctx context.Context, in *SetInstanceOSVersionRequest, opts ...grpc.CallOption) (*SetInstanceOSVersionResponse, error)
+	PublishOSRelease(ctx context.Context, in *PublishOSReleaseRequest, opts ...grpc.CallOption) (*PublishOSReleaseResponse, error)
 }
 
 type protosClientApiClient struct {
@@ -1037,6 +1041,26 @@ func (c *protosClientApiClient) ResolveChatApproval(ctx context.Context, in *Res
 	return out, nil
 }
 
+func (c *protosClientApiClient) SetInstanceOSVersion(ctx context.Context, in *SetInstanceOSVersionRequest, opts ...grpc.CallOption) (*SetInstanceOSVersionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetInstanceOSVersionResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_SetInstanceOSVersion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) PublishOSRelease(ctx context.Context, in *PublishOSReleaseRequest, opts ...grpc.CallOption) (*PublishOSReleaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublishOSReleaseResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_PublishOSRelease_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProtosClientApiServer is the server API for ProtosClientApi service.
 // All implementations should embed UnimplementedProtosClientApiServer
 // for forward compatibility.
@@ -1123,6 +1147,8 @@ type ProtosClientApiServer interface {
 	ListChatMessages(context.Context, *ListChatMessagesRequest) (*ListChatMessagesResponse, error)
 	SendChatMessage(context.Context, *SendChatMessageRequest) (*SendChatMessageResponse, error)
 	ResolveChatApproval(context.Context, *ResolveChatApprovalRequest) (*ResolveChatApprovalResponse, error)
+	SetInstanceOSVersion(context.Context, *SetInstanceOSVersionRequest) (*SetInstanceOSVersionResponse, error)
+	PublishOSRelease(context.Context, *PublishOSReleaseRequest) (*PublishOSReleaseResponse, error)
 }
 
 // UnimplementedProtosClientApiServer should be embedded to have
@@ -1377,6 +1403,12 @@ func (UnimplementedProtosClientApiServer) SendChatMessage(context.Context, *Send
 }
 func (UnimplementedProtosClientApiServer) ResolveChatApproval(context.Context, *ResolveChatApprovalRequest) (*ResolveChatApprovalResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResolveChatApproval not implemented")
+}
+func (UnimplementedProtosClientApiServer) SetInstanceOSVersion(context.Context, *SetInstanceOSVersionRequest) (*SetInstanceOSVersionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetInstanceOSVersion not implemented")
+}
+func (UnimplementedProtosClientApiServer) PublishOSRelease(context.Context, *PublishOSReleaseRequest) (*PublishOSReleaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PublishOSRelease not implemented")
 }
 func (UnimplementedProtosClientApiServer) testEmbeddedByValue() {}
 
@@ -2860,6 +2892,42 @@ func _ProtosClientApi_ResolveChatApproval_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProtosClientApi_SetInstanceOSVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetInstanceOSVersionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).SetInstanceOSVersion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_SetInstanceOSVersion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).SetInstanceOSVersion(ctx, req.(*SetInstanceOSVersionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_PublishOSRelease_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishOSReleaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).PublishOSRelease(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_PublishOSRelease_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).PublishOSRelease(ctx, req.(*PublishOSReleaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProtosClientApi_ServiceDesc is the grpc.ServiceDesc for ProtosClientApi service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -3186,6 +3254,14 @@ var ProtosClientApi_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResolveChatApproval",
 			Handler:    _ProtosClientApi_ResolveChatApproval_Handler,
+		},
+		{
+			MethodName: "SetInstanceOSVersion",
+			Handler:    _ProtosClientApi_SetInstanceOSVersion_Handler,
+		},
+		{
+			MethodName: "PublishOSRelease",
+			Handler:    _ProtosClientApi_PublishOSRelease_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

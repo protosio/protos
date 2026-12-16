@@ -932,6 +932,13 @@ func (cm *Manager) deployInstanceImperative(ctx context.Context, progress func(i
 	}
 
 	originSwarmionAddrs := cm.deploymentOriginBootstrapAddrs(thisDevice.GetPublicKey(), instanceInfo.PublicIP)
+	if authErr := cm.db.AuthorizeMember(ctx, instanceInfo.PublicKey, db.CedarRoleAdmin); authErr != nil {
+		return InstanceInfo{}, instanceInitializationRecoveryRequired(instanceInfo.ID, "authorize_member", fmt.Errorf("authorize instance '%s' in Cedar: %w", instanceName, authErr))
+	}
+	genesisJSON, genesisErr := cm.db.GenesisBundleJSON()
+	if genesisErr != nil {
+		return InstanceInfo{}, instanceInitializationRecoveryRequired(instanceInfo.ID, "genesis_bundle", fmt.Errorf("export genesis bundle for instance '%s': %w", instanceName, genesisErr))
+	}
 
 	// do the initialization
 	log.Infof("Initializing instance '%s'", instanceName)
@@ -940,6 +947,7 @@ func (cm *Manager) deployInstanceImperative(ctx context.Context, progress func(i
 		OriginDevicePublicKey: thisDevice.GetPublicKey(),
 		OriginSwarmionAddrs:   originSwarmionAddrs,
 		InstanceName:          instanceName,
+		GenesisBundleJson:     genesisJSON,
 	})
 	if err != nil {
 		return InstanceInfo{}, instanceInitializationRecoveryRequired(instanceInfo.ID, "initialize_peer", err)
@@ -1041,6 +1049,13 @@ func (cm *Manager) InitInstance(instanceName string, kind string, kindID string,
 	}
 
 	originSwarmionAddrs := cm.deploymentOriginBootstrapAddrs(thisDevice.GetPublicKey(), instanceInfo.PublicIP)
+	if authErr := cm.db.AuthorizeMember(context.Background(), instanceInfo.PublicKey, db.CedarRoleAdmin); authErr != nil {
+		return instanceInitializationRecoveryRequired(instanceInfo.ID, "authorize_member", fmt.Errorf("authorize instance '%s' in Cedar: %w", instanceName, authErr))
+	}
+	genesisJSON, genesisErr := cm.db.GenesisBundleJSON()
+	if genesisErr != nil {
+		return instanceInitializationRecoveryRequired(instanceInfo.ID, "genesis_bundle", fmt.Errorf("export genesis bundle for instance '%s': %w", instanceName, genesisErr))
+	}
 
 	// do the initialization
 	log.Infof("Initializing instance '%s'", instanceName)
@@ -1049,6 +1064,7 @@ func (cm *Manager) InitInstance(instanceName string, kind string, kindID string,
 		OriginDevicePublicKey: thisDevice.GetPublicKey(),
 		OriginSwarmionAddrs:   originSwarmionAddrs,
 		InstanceName:          instanceName,
+		GenesisBundleJson:     genesisJSON,
 	})
 	if err != nil {
 		return instanceInitializationRecoveryRequired(instanceInfo.ID, "initialize_peer", err)
@@ -1437,6 +1453,12 @@ func (cm *Manager) GetInstancesContext(ctx context.Context, excludeLocalInstance
 }
 
 func (cm *Manager) retrieveInstanceStatus(instance InstanceInfo) (string, error) {
+	if IsUnmanagedInstance(instance) {
+		if status := strings.TrimSpace(instance.Status); status != "" {
+			return status, nil
+		}
+		return ServerStateRunning, nil
+	}
 	if err := cm.assertInstanceLifecycleExecutor(instance, ""); err != nil {
 		return "", err
 	}
@@ -1504,7 +1526,7 @@ func (cm *Manager) reconcileDesiredInstance(ctx context.Context, progress func(i
 	if err := cm.assertInstanceLifecycleExecutor(instance, ""); err != nil {
 		return false, instance, err
 	}
-	if IsDeletingInstance(instance) {
+	if IsDeletingInstance(instance) || IsUnmanagedInstance(instance) {
 		return false, instance, nil
 	}
 	desiredStatus := normalizeDesiredInstanceStatus(instance.DesiredStatus)
@@ -1875,4 +1897,57 @@ func uploadTaskProgressSink(progress func(int, string, any, bool) error, baseDet
 		}
 		return progress(taskProgress, message, details, false)
 	}
+}
+
+// SetInstanceOSVersion updates the declarative desired_os_version (and optional
+// fallback os_release_url) in Swarmion DB for one machine (by ID or name) or
+// for every active machine when instanceRef is "all" or "*".
+func (pm *Manager) SetInstanceOSVersion(ctx context.Context, instanceRef string, desiredOSVersion string, osReleaseURL string) ([]string, db.PublishedWriteConfirmation, error) {
+	if pm == nil || pm.db == nil {
+		return nil, db.PublishedWriteConfirmation{}, fmt.Errorf("provisioner manager is not initialized")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ref := strings.TrimSpace(instanceRef)
+	version := strings.TrimSpace(desiredOSVersion)
+	releaseURL := strings.TrimSpace(osReleaseURL)
+	if ref == "" {
+		return nil, db.PublishedWriteConfirmation{}, fmt.Errorf("instance identifier (name, id, or \"all\") is required")
+	}
+	if version == "" {
+		return nil, db.PublishedWriteConfirmation{}, fmt.Errorf("desired_os_version cannot be empty")
+	}
+
+	var targets []InstanceInfo
+	if strings.EqualFold(ref, "all") || ref == "*" {
+		all, err := pm.GetInstances(false)
+		if err != nil {
+			return nil, db.PublishedWriteConfirmation{}, fmt.Errorf("list instances for OS rollout: %w", err)
+		}
+		for _, inst := range ActiveInstances(all) {
+			targets = append(targets, inst)
+		}
+		if len(targets) == 0 {
+			return nil, db.PublishedWriteConfirmation{}, fmt.Errorf("no active instances found to update")
+		}
+	} else {
+		inst, err := pm.GetDeclaredInstance(ref)
+		if err != nil {
+			return nil, db.PublishedWriteConfirmation{}, fmt.Errorf("resolve instance %q: %w", ref, err)
+		}
+		targets = append(targets, inst)
+	}
+
+	mappers := make([]db.UpdateMapper, 0, len(targets))
+	updatedIDs := make([]string, 0, len(targets))
+	for _, inst := range targets {
+		mappers = append(mappers, createInstanceOSVersionUpdateMapper(inst.ID, version, releaseURL))
+		updatedIDs = append(updatedIDs, inst.ID)
+	}
+	confirmation, err := db.UpdateWithAvailabilityContext(ctx, pm.db, mappers...)
+	if err != nil {
+		return nil, confirmation, fmt.Errorf("set desired_os_version=%q on %v: %w", version, updatedIDs, err)
+	}
+	return updatedIDs, confirmation, nil
 }

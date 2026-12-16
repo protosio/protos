@@ -38,6 +38,8 @@ const (
 	// GenesisProfile is the Swarmion authorization/schema profile of the Protos
 	// database: Cedar policies stored in the database under Phase-1 schema.
 	GenesisProfile = cedar.CedarProfile
+	// CedarRoleAdmin grants full cluster-replica read/write/merge authority.
+	CedarRoleAdmin = cedar.RoleAdmin
 
 	storeDirSuffix      = ".swarmion"
 	initializedMarker   = "protos-initialized.json"
@@ -321,6 +323,20 @@ func (db *DB) InitFromPeerContext(ctx context.Context, peerID string, bootstrapP
 		return fmt.Errorf("join peer %s: genesis bundle is required (%w)", peerID, err)
 	}
 	return db.InitFromPeerWithGenesis(ctx, peerID, bootstrapPeers, bundle)
+}
+
+// InitFromPeerWithGenesisJSON joins an existing peer using portable JSON-encoded
+// Cedar genesis bundle bytes supplied over the authenticated Init RPC. If
+// genesisJSON is empty, it falls back to a locally staged genesis bundle on disk.
+func (db *DB) InitFromPeerWithGenesisJSON(ctx context.Context, peerID string, bootstrapPeers []string, genesisJSON []byte) error {
+	if len(strings.TrimSpace(string(genesisJSON))) == 0 {
+		return db.InitFromPeerContext(ctx, peerID, bootstrapPeers)
+	}
+	var bundle swarmion.GenesisBundle
+	if err := json.Unmarshal(genesisJSON, &bundle); err != nil {
+		return fmt.Errorf("join peer %s: invalid genesis bundle json: %w", peerID, err)
+	}
+	return db.InitFromPeerWithGenesis(ctx, peerID, bootstrapPeers, &bundle)
 }
 
 // InitFromPeerWithGenesis joins the organisation that peerID belongs to using

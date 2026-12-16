@@ -50,6 +50,7 @@ type RunnerSpec struct {
 	Kind          string         `json:"kind"` // "oci" or "wasm"
 	RunDir        string         `json:"run_dir"`
 	BundleDir     string         `json:"bundle_dir,omitempty"`
+	VolumeDir     string         `json:"volume_dir,omitempty"`
 	RunscBin      string         `json:"runsc_bin,omitempty"`
 	RunscRoot     string         `json:"runsc_root,omitempty"`
 	RunscPlatform string         `json:"runsc_platform,omitempty"`

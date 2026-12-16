@@ -22,6 +22,7 @@ message InitRequest {
   string origin_device_public_key = 2;
   repeated string origin_swarmion_addrs = 3;
   string instance_name = 4;
+  bytes genesis_bundle_json = 5;
 }
 
 message InitResponse {
@@ -269,6 +270,10 @@ message RuntimeState {
   int32 logical_peer_target = 31;
   // Peers with a live connection on the application-owned physical host.
   repeated string physical_connected_peers = 32;
+  string os_version = 33;
+  string os_active_slot = 34;
+  bool os_boot_committed = 35;
+  string os_verity_root_hash = 36;
 }
 
 message RuntimePeerStatus {

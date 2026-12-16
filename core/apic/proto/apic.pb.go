@@ -2870,6 +2870,8 @@ type CloudInstance struct {
 	AdminLastError       string                 `protobuf:"bytes,17,opt,name=admin_last_error,json=adminLastError,proto3" json:"admin_last_error,omitempty"`
 	AdminLastSeen        string                 `protobuf:"bytes,18,opt,name=admin_last_seen,json=adminLastSeen,proto3" json:"admin_last_seen,omitempty"`
 	PeerId               string                 `protobuf:"bytes,19,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	DesiredOsVersion     string                 `protobuf:"bytes,20,opt,name=desired_os_version,json=desiredOsVersion,proto3" json:"desired_os_version,omitempty"`
+	OsReleaseUrl         string                 `protobuf:"bytes,21,opt,name=os_release_url,json=osReleaseUrl,proto3" json:"os_release_url,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -3033,6 +3035,20 @@ func (x *CloudInstance) GetAdminLastSeen() string {
 func (x *CloudInstance) GetPeerId() string {
 	if x != nil {
 		return x.PeerId
+	}
+	return ""
+}
+
+func (x *CloudInstance) GetDesiredOsVersion() string {
+	if x != nil {
+		return x.DesiredOsVersion
+	}
+	return ""
+}
+
+func (x *CloudInstance) GetOsReleaseUrl() string {
+	if x != nil {
+		return x.OsReleaseUrl
 	}
 	return ""
 }
@@ -6962,6 +6978,10 @@ type RuntimeState struct {
 	LogicalPeerTarget int32    `protobuf:"varint,31,opt,name=logical_peer_target,json=logicalPeerTarget,proto3" json:"logical_peer_target,omitempty"`
 	// Peers with a live connection on the application-owned physical host.
 	PhysicalConnectedPeers []string `protobuf:"bytes,32,rep,name=physical_connected_peers,json=physicalConnectedPeers,proto3" json:"physical_connected_peers,omitempty"`
+	OsVersion              string   `protobuf:"bytes,33,opt,name=os_version,json=osVersion,proto3" json:"os_version,omitempty"`
+	OsActiveSlot           string   `protobuf:"bytes,34,opt,name=os_active_slot,json=osActiveSlot,proto3" json:"os_active_slot,omitempty"`
+	OsBootCommitted        bool     `protobuf:"varint,35,opt,name=os_boot_committed,json=osBootCommitted,proto3" json:"os_boot_committed,omitempty"`
+	OsVerityRootHash       string   `protobuf:"bytes,36,opt,name=os_verity_root_hash,json=osVerityRootHash,proto3" json:"os_verity_root_hash,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -7169,6 +7189,34 @@ func (x *RuntimeState) GetPhysicalConnectedPeers() []string {
 		return x.PhysicalConnectedPeers
 	}
 	return nil
+}
+
+func (x *RuntimeState) GetOsVersion() string {
+	if x != nil {
+		return x.OsVersion
+	}
+	return ""
+}
+
+func (x *RuntimeState) GetOsActiveSlot() string {
+	if x != nil {
+		return x.OsActiveSlot
+	}
+	return ""
+}
+
+func (x *RuntimeState) GetOsBootCommitted() bool {
+	if x != nil {
+		return x.OsBootCommitted
+	}
+	return false
+}
+
+func (x *RuntimeState) GetOsVerityRootHash() string {
+	if x != nil {
+		return x.OsVerityRootHash
+	}
+	return ""
 }
 
 type RuntimePeerStatus struct {
@@ -14571,6 +14619,262 @@ func (x *ResolveChatApprovalResponse) GetOutcomeMessage() *ChatMessage {
 	return nil
 }
 
+type SetInstanceOSVersionRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Instance         string                 `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
+	DesiredOsVersion string                 `protobuf:"bytes,2,opt,name=desired_os_version,json=desiredOsVersion,proto3" json:"desired_os_version,omitempty"`
+	OsReleaseUrl     string                 `protobuf:"bytes,3,opt,name=os_release_url,json=osReleaseUrl,proto3" json:"os_release_url,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SetInstanceOSVersionRequest) Reset() {
+	*x = SetInstanceOSVersionRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[228]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetInstanceOSVersionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetInstanceOSVersionRequest) ProtoMessage() {}
+
+func (x *SetInstanceOSVersionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[228]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetInstanceOSVersionRequest.ProtoReflect.Descriptor instead.
+func (*SetInstanceOSVersionRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{228}
+}
+
+func (x *SetInstanceOSVersionRequest) GetInstance() string {
+	if x != nil {
+		return x.Instance
+	}
+	return ""
+}
+
+func (x *SetInstanceOSVersionRequest) GetDesiredOsVersion() string {
+	if x != nil {
+		return x.DesiredOsVersion
+	}
+	return ""
+}
+
+func (x *SetInstanceOSVersionRequest) GetOsReleaseUrl() string {
+	if x != nil {
+		return x.OsReleaseUrl
+	}
+	return ""
+}
+
+type SetInstanceOSVersionResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	UpdatedInstanceIds []string               `protobuf:"bytes,1,rep,name=updated_instance_ids,json=updatedInstanceIds,proto3" json:"updated_instance_ids,omitempty"`
+	Confirmation       *WriteConfirmation     `protobuf:"bytes,2,opt,name=confirmation,proto3" json:"confirmation,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *SetInstanceOSVersionResponse) Reset() {
+	*x = SetInstanceOSVersionResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[229]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetInstanceOSVersionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetInstanceOSVersionResponse) ProtoMessage() {}
+
+func (x *SetInstanceOSVersionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[229]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetInstanceOSVersionResponse.ProtoReflect.Descriptor instead.
+func (*SetInstanceOSVersionResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{229}
+}
+
+func (x *SetInstanceOSVersionResponse) GetUpdatedInstanceIds() []string {
+	if x != nil {
+		return x.UpdatedInstanceIds
+	}
+	return nil
+}
+
+func (x *SetInstanceOSVersionResponse) GetConfirmation() *WriteConfirmation {
+	if x != nil {
+		return x.Confirmation
+	}
+	return nil
+}
+
+type PublishOSReleaseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MetaPath      string                 `protobuf:"bytes,1,opt,name=meta_path,json=metaPath,proto3" json:"meta_path,omitempty"`
+	PrivKeyPath   string                 `protobuf:"bytes,2,opt,name=priv_key_path,json=privKeyPath,proto3" json:"priv_key_path,omitempty"`
+	CopyChunks    bool                   `protobuf:"varint,3,opt,name=copy_chunks,json=copyChunks,proto3" json:"copy_chunks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishOSReleaseRequest) Reset() {
+	*x = PublishOSReleaseRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[230]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishOSReleaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishOSReleaseRequest) ProtoMessage() {}
+
+func (x *PublishOSReleaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[230]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishOSReleaseRequest.ProtoReflect.Descriptor instead.
+func (*PublishOSReleaseRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{230}
+}
+
+func (x *PublishOSReleaseRequest) GetMetaPath() string {
+	if x != nil {
+		return x.MetaPath
+	}
+	return ""
+}
+
+func (x *PublishOSReleaseRequest) GetPrivKeyPath() string {
+	if x != nil {
+		return x.PrivKeyPath
+	}
+	return ""
+}
+
+func (x *PublishOSReleaseRequest) GetCopyChunks() bool {
+	if x != nil {
+		return x.CopyChunks
+	}
+	return false
+}
+
+type PublishOSReleaseResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Version         string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Arch            string                 `protobuf:"bytes,2,opt,name=arch,proto3" json:"arch,omitempty"`
+	SignerPublicKey string                 `protobuf:"bytes,3,opt,name=signer_public_key,json=signerPublicKey,proto3" json:"signer_public_key,omitempty"`
+	VerityRootHash  string                 `protobuf:"bytes,4,opt,name=verity_root_hash,json=verityRootHash,proto3" json:"verity_root_hash,omitempty"`
+	SlotTotalBytes  uint64                 `protobuf:"varint,5,opt,name=slot_total_bytes,json=slotTotalBytes,proto3" json:"slot_total_bytes,omitempty"`
+	UkiTotalBytes   uint64                 `protobuf:"varint,6,opt,name=uki_total_bytes,json=ukiTotalBytes,proto3" json:"uki_total_bytes,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PublishOSReleaseResponse) Reset() {
+	*x = PublishOSReleaseResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[231]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishOSReleaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishOSReleaseResponse) ProtoMessage() {}
+
+func (x *PublishOSReleaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[231]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishOSReleaseResponse.ProtoReflect.Descriptor instead.
+func (*PublishOSReleaseResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{231}
+}
+
+func (x *PublishOSReleaseResponse) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *PublishOSReleaseResponse) GetArch() string {
+	if x != nil {
+		return x.Arch
+	}
+	return ""
+}
+
+func (x *PublishOSReleaseResponse) GetSignerPublicKey() string {
+	if x != nil {
+		return x.SignerPublicKey
+	}
+	return ""
+}
+
+func (x *PublishOSReleaseResponse) GetVerityRootHash() string {
+	if x != nil {
+		return x.VerityRootHash
+	}
+	return ""
+}
+
+func (x *PublishOSReleaseResponse) GetSlotTotalBytes() uint64 {
+	if x != nil {
+		return x.SlotTotalBytes
+	}
+	return 0
+}
+
+func (x *PublishOSReleaseResponse) GetUkiTotalBytes() uint64 {
+	if x != nil {
+		return x.UkiTotalBytes
+	}
+	return 0
+}
+
 type WriteConfirmation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Strongest observed boundary: no_change, local_accepted, or other_peer_available.
@@ -14595,7 +14899,7 @@ type WriteConfirmation struct {
 
 func (x *WriteConfirmation) Reset() {
 	*x = WriteConfirmation{}
-	mi := &file_apic_proto_apic_proto_msgTypes[228]
+	mi := &file_apic_proto_apic_proto_msgTypes[232]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14607,7 +14911,7 @@ func (x *WriteConfirmation) String() string {
 func (*WriteConfirmation) ProtoMessage() {}
 
 func (x *WriteConfirmation) ProtoReflect() protoreflect.Message {
-	mi := &file_apic_proto_apic_proto_msgTypes[228]
+	mi := &file_apic_proto_apic_proto_msgTypes[232]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14620,7 +14924,7 @@ func (x *WriteConfirmation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteConfirmation.ProtoReflect.Descriptor instead.
 func (*WriteConfirmation) Descriptor() ([]byte, []int) {
-	return file_apic_proto_apic_proto_rawDescGZIP(), []int{228}
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{232}
 }
 
 func (x *WriteConfirmation) GetStage() string {
@@ -14887,7 +15191,7 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x16AddProvisionerResponse\".\n" +
 	"\x18RemoveProvisionerRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x1b\n" +
-	"\x19RemoveProvisionerResponse\"\x84\x06\n" +
+	"\x19RemoveProvisionerResponse\"\xd8\x06\n" +
 	"\rCloudInstance\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tpublic_ip\x18\x02 \x01(\tR\bpublicIp\x12\x1f\n" +
@@ -14912,7 +15216,9 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x12replication_routed\x18\x10 \x01(\bR\x11replicationRouted\x12(\n" +
 	"\x10admin_last_error\x18\x11 \x01(\tR\x0eadminLastError\x12&\n" +
 	"\x0fadmin_last_seen\x18\x12 \x01(\tR\radminLastSeen\x12\x17\n" +
-	"\apeer_id\x18\x13 \x01(\tR\x06peerId\x1a8\n" +
+	"\apeer_id\x18\x13 \x01(\tR\x06peerId\x12,\n" +
+	"\x12desired_os_version\x18\x14 \x01(\tR\x10desiredOsVersion\x12$\n" +
+	"\x0eos_release_url\x18\x15 \x01(\tR\fosReleaseUrl\x1a8\n" +
 	"\n" +
 	"PeersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
@@ -15222,8 +15528,7 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x15ClearExitRouteRequest\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\"U\n" +
 	"\x16ClearExitRouteResponse\x12;\n" +
-	"\fconfirmation\x18\x01 \x01(\v2\x17.apic.WriteConfirmationR\fconfirmation\"\xbc\n" +
-	"\n" +
+	"\fconfirmation\x18\x01 \x01(\v2\x17.apic.WriteConfirmationR\fconfirmation\"\xdc\v\n" +
 	"\fRuntimeState\x12\x17\n" +
 	"\apeer_id\x18\x01 \x01(\tR\x06peerId\x12'\n" +
 	"\x0fmanifest_digest\x18\x02 \x01(\tR\x0emanifestDigest\x120\n" +
@@ -15252,7 +15557,12 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x13participating_peers\x18\x1d \x03(\tR\x12participatingPeers\x12#\n" +
 	"\rlogical_peers\x18\x1e \x03(\tR\flogicalPeers\x12.\n" +
 	"\x13logical_peer_target\x18\x1f \x01(\x05R\x11logicalPeerTarget\x128\n" +
-	"\x18physical_connected_peers\x18  \x03(\tR\x16physicalConnectedPeersJ\x04\b\v\x10\fR\x0fconnected_peers\"\xed\x05\n" +
+	"\x18physical_connected_peers\x18  \x03(\tR\x16physicalConnectedPeers\x12\x1d\n" +
+	"\n" +
+	"os_version\x18! \x01(\tR\tosVersion\x12$\n" +
+	"\x0eos_active_slot\x18\" \x01(\tR\fosActiveSlot\x12*\n" +
+	"\x11os_boot_committed\x18# \x01(\bR\x0fosBootCommitted\x12-\n" +
+	"\x13os_verity_root_hash\x18$ \x01(\tR\x10osVerityRootHashJ\x04\b\v\x10\fR\x0fconnected_peers\"\xed\x05\n" +
 	"\x11RuntimePeerStatus\x12\x17\n" +
 	"\apeer_id\x18\x01 \x01(\tR\x06peerId\x12%\n" +
 	"\x0estate_provider\x18\x04 \x01(\bR\rstateProvider\x12\x1e\n" +
@@ -15875,7 +16185,26 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x18\n" +
 	"\aapprove\x18\x02 \x01(\bR\aapprove\"Y\n" +
 	"\x1bResolveChatApprovalResponse\x12:\n" +
-	"\x0foutcome_message\x18\x01 \x01(\v2\x11.apic.ChatMessageR\x0eoutcomeMessage\"\xbe\x03\n" +
+	"\x0foutcome_message\x18\x01 \x01(\v2\x11.apic.ChatMessageR\x0eoutcomeMessage\"\x8d\x01\n" +
+	"\x1bSetInstanceOSVersionRequest\x12\x1a\n" +
+	"\binstance\x18\x01 \x01(\tR\binstance\x12,\n" +
+	"\x12desired_os_version\x18\x02 \x01(\tR\x10desiredOsVersion\x12$\n" +
+	"\x0eos_release_url\x18\x03 \x01(\tR\fosReleaseUrl\"\x8d\x01\n" +
+	"\x1cSetInstanceOSVersionResponse\x120\n" +
+	"\x14updated_instance_ids\x18\x01 \x03(\tR\x12updatedInstanceIds\x12;\n" +
+	"\fconfirmation\x18\x02 \x01(\v2\x17.apic.WriteConfirmationR\fconfirmation\"{\n" +
+	"\x17PublishOSReleaseRequest\x12\x1b\n" +
+	"\tmeta_path\x18\x01 \x01(\tR\bmetaPath\x12\"\n" +
+	"\rpriv_key_path\x18\x02 \x01(\tR\vprivKeyPath\x12\x1f\n" +
+	"\vcopy_chunks\x18\x03 \x01(\bR\n" +
+	"copyChunks\"\xf0\x01\n" +
+	"\x18PublishOSReleaseResponse\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
+	"\x04arch\x18\x02 \x01(\tR\x04arch\x12*\n" +
+	"\x11signer_public_key\x18\x03 \x01(\tR\x0fsignerPublicKey\x12(\n" +
+	"\x10verity_root_hash\x18\x04 \x01(\tR\x0everityRootHash\x12(\n" +
+	"\x10slot_total_bytes\x18\x05 \x01(\x04R\x0eslotTotalBytes\x12&\n" +
+	"\x0fuki_total_bytes\x18\x06 \x01(\x04R\rukiTotalBytes\"\xbe\x03\n" +
 	"\x11WriteConfirmation\x12\x14\n" +
 	"\x05stage\x18\x01 \x01(\tR\x05stage\x12\x19\n" +
 	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12.\n" +
@@ -15888,7 +16217,7 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x19no_current_eligible_peers\x18\t \x01(\bR\x16noCurrentEligiblePeers\x12\x1f\n" +
 	"\vreason_code\x18\n" +
 	" \x01(\tR\n" +
-	"reasonCode2\xed3\n" +
+	"reasonCode2\xa35\n" +
 	"\x0fProtosClientApi\x12/\n" +
 	"\x04Init\x12\x11.apic.InitRequest\x1a\x12.apic.InitResponse\"\x00\x12M\n" +
 	"\x0eGetUserDevices\x12\x1b.apic.GetUserDevicesRequest\x1a\x1c.apic.GetUserDevicesResponse\"\x00\x12A\n" +
@@ -15975,7 +16304,9 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x10CreateChatThread\x12\x1d.apic.CreateChatThreadRequest\x1a\x1e.apic.CreateChatThreadResponse\"\x00\x12S\n" +
 	"\x10ListChatMessages\x12\x1d.apic.ListChatMessagesRequest\x1a\x1e.apic.ListChatMessagesResponse\"\x00\x12P\n" +
 	"\x0fSendChatMessage\x12\x1c.apic.SendChatMessageRequest\x1a\x1d.apic.SendChatMessageResponse\"\x00\x12\\\n" +
-	"\x13ResolveChatApproval\x12 .apic.ResolveChatApprovalRequest\x1a!.apic.ResolveChatApprovalResponse\"\x00B0Z.github.com/protosio/protos/internal/apic;protob\x06proto3"
+	"\x13ResolveChatApproval\x12 .apic.ResolveChatApprovalRequest\x1a!.apic.ResolveChatApprovalResponse\"\x00\x12_\n" +
+	"\x14SetInstanceOSVersion\x12!.apic.SetInstanceOSVersionRequest\x1a\".apic.SetInstanceOSVersionResponse\"\x00\x12S\n" +
+	"\x10PublishOSRelease\x12\x1d.apic.PublishOSReleaseRequest\x1a\x1e.apic.PublishOSReleaseResponse\"\x00B0Z.github.com/protosio/protos/internal/apic;protob\x06proto3"
 
 var (
 	file_apic_proto_apic_proto_rawDescOnce sync.Once
@@ -15989,7 +16320,7 @@ func file_apic_proto_apic_proto_rawDescGZIP() []byte {
 	return file_apic_proto_apic_proto_rawDescData
 }
 
-var file_apic_proto_apic_proto_msgTypes = make([]protoimpl.MessageInfo, 237)
+var file_apic_proto_apic_proto_msgTypes = make([]protoimpl.MessageInfo, 241)
 var file_apic_proto_apic_proto_goTypes = []any{
 	(*InitRequest)(nil),                        // 0: apic.InitRequest
 	(*InitResponse)(nil),                       // 1: apic.InitResponse
@@ -16219,15 +16550,19 @@ var file_apic_proto_apic_proto_goTypes = []any{
 	(*SendChatMessageResponse)(nil),            // 225: apic.SendChatMessageResponse
 	(*ResolveChatApprovalRequest)(nil),         // 226: apic.ResolveChatApprovalRequest
 	(*ResolveChatApprovalResponse)(nil),        // 227: apic.ResolveChatApprovalResponse
-	(*WriteConfirmation)(nil),                  // 228: apic.WriteConfirmation
-	nil,                                        // 229: apic.Provisioner.SupportedMachinesEntry
-	nil,                                        // 230: apic.AddProvisionerRequest.CredentialsEntry
-	nil,                                        // 231: apic.CloudInstance.PeersEntry
-	nil,                                        // 232: apic.RuntimePeerStatus.LastDialErrorsEntry
-	nil,                                        // 233: apic.Release.CloudImagesEntry
-	nil,                                        // 234: apic.GetProvisionerImagesResponse.ImagesEntry
-	nil,                                        // 235: apic.ImageContentDescriptor.AnnotationsEntry
-	nil,                                        // 236: apic.GetInstanceImageResponse.LabelsEntry
+	(*SetInstanceOSVersionRequest)(nil),        // 228: apic.SetInstanceOSVersionRequest
+	(*SetInstanceOSVersionResponse)(nil),       // 229: apic.SetInstanceOSVersionResponse
+	(*PublishOSReleaseRequest)(nil),            // 230: apic.PublishOSReleaseRequest
+	(*PublishOSReleaseResponse)(nil),           // 231: apic.PublishOSReleaseResponse
+	(*WriteConfirmation)(nil),                  // 232: apic.WriteConfirmation
+	nil,                                        // 233: apic.Provisioner.SupportedMachinesEntry
+	nil,                                        // 234: apic.AddProvisionerRequest.CredentialsEntry
+	nil,                                        // 235: apic.CloudInstance.PeersEntry
+	nil,                                        // 236: apic.RuntimePeerStatus.LastDialErrorsEntry
+	nil,                                        // 237: apic.Release.CloudImagesEntry
+	nil,                                        // 238: apic.GetProvisionerImagesResponse.ImagesEntry
+	nil,                                        // 239: apic.ImageContentDescriptor.AnnotationsEntry
+	nil,                                        // 240: apic.GetInstanceImageResponse.LabelsEntry
 }
 var file_apic_proto_apic_proto_depIdxs = []int32{
 	2,   // 0: apic.GetUserDevicesResponse.devices:type_name -> apic.UserDevice
@@ -16236,25 +16571,25 @@ var file_apic_proto_apic_proto_depIdxs = []int32{
 	17,  // 3: apic.ListPeopleResponse.people:type_name -> apic.Person
 	14,  // 4: apic.ListNearbyOrganisationsResponse.organisations:type_name -> apic.NearbyOrganisation
 	25,  // 5: apic.GetAppsResponse.apps:type_name -> apic.App
-	228, // 6: apic.CreateAppResponse.confirmation:type_name -> apic.WriteConfirmation
-	228, // 7: apic.StartAppResponse.confirmation:type_name -> apic.WriteConfirmation
-	228, // 8: apic.StopAppResponse.confirmation:type_name -> apic.WriteConfirmation
-	228, // 9: apic.RemoveAppResponse.confirmation:type_name -> apic.WriteConfirmation
+	232, // 6: apic.CreateAppResponse.confirmation:type_name -> apic.WriteConfirmation
+	232, // 7: apic.StartAppResponse.confirmation:type_name -> apic.WriteConfirmation
+	232, // 8: apic.StopAppResponse.confirmation:type_name -> apic.WriteConfirmation
+	232, // 9: apic.RemoveAppResponse.confirmation:type_name -> apic.WriteConfirmation
 	39,  // 10: apic.Provisioner.type:type_name -> apic.ProvisionerType
-	229, // 11: apic.Provisioner.supported_machines:type_name -> apic.Provisioner.SupportedMachinesEntry
+	233, // 11: apic.Provisioner.supported_machines:type_name -> apic.Provisioner.SupportedMachinesEntry
 	39,  // 12: apic.GetSupportedProvisionersResponse.provisioner_types:type_name -> apic.ProvisionerType
 	40,  // 13: apic.GetProvisionersResponse.provisioners:type_name -> apic.Provisioner
 	40,  // 14: apic.GetProvisionerResponse.provisioner:type_name -> apic.Provisioner
-	230, // 15: apic.AddProvisionerRequest.credentials:type_name -> apic.AddProvisionerRequest.CredentialsEntry
-	231, // 16: apic.CloudInstance.peers:type_name -> apic.CloudInstance.PeersEntry
+	234, // 15: apic.AddProvisionerRequest.credentials:type_name -> apic.AddProvisionerRequest.CredentialsEntry
+	235, // 16: apic.CloudInstance.peers:type_name -> apic.CloudInstance.PeersEntry
 	51,  // 17: apic.GetInstancesResponse.instances:type_name -> apic.CloudInstance
 	51,  // 18: apic.GetInstanceResponse.instance:type_name -> apic.CloudInstance
 	56,  // 19: apic.InstanceDeployField.options:type_name -> apic.InstanceDeployFieldOption
 	57,  // 20: apic.GetInstanceDeployOptionsResponse.fields:type_name -> apic.InstanceDeployField
 	51,  // 21: apic.DeployInstanceResponse.instance:type_name -> apic.CloudInstance
-	228, // 22: apic.DeployInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
-	228, // 23: apic.StartInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
-	228, // 24: apic.StopInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
+	232, // 22: apic.DeployInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
+	232, // 23: apic.StartInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
+	232, // 24: apic.StopInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
 	81,  // 25: apic.GetNetworkStateResponse.state:type_name -> apic.NetworkState
 	80,  // 26: apic.SetNetworkEnabledResponse.status:type_name -> apic.NetworkRuntimeStatus
 	81,  // 27: apic.NetworkRuntimeStatus.network_state:type_name -> apic.NetworkState
@@ -16269,25 +16604,25 @@ var file_apic_proto_apic_proto_depIdxs = []int32{
 	90,  // 36: apic.GetExitRoutesResponse.routes:type_name -> apic.ExitRoute
 	94,  // 37: apic.GetMobileTunnelConfigResponse.config:type_name -> apic.MobileTunnelConfig
 	113, // 38: apic.GetRuntimeStateResponse.state:type_name -> apic.RuntimeState
-	228, // 39: apic.Task.confirmation:type_name -> apic.WriteConfirmation
+	232, // 39: apic.Task.confirmation:type_name -> apic.WriteConfirmation
 	100, // 40: apic.GetTasksResponse.tasks:type_name -> apic.Task
 	100, // 41: apic.GetTaskResponse.task:type_name -> apic.Task
 	101, // 42: apic.GetTaskResponse.events:type_name -> apic.TaskEvent
-	228, // 43: apic.TaskProgressUpdate.confirmation:type_name -> apic.WriteConfirmation
+	232, // 43: apic.TaskProgressUpdate.confirmation:type_name -> apic.WriteConfirmation
 	100, // 44: apic.WatchTaskResponse.task:type_name -> apic.Task
 	101, // 45: apic.WatchTaskResponse.events:type_name -> apic.TaskEvent
 	106, // 46: apic.WatchTaskResponse.update:type_name -> apic.TaskProgressUpdate
 	90,  // 47: apic.SetExitRouteResponse.route:type_name -> apic.ExitRoute
-	228, // 48: apic.SetExitRouteResponse.confirmation:type_name -> apic.WriteConfirmation
-	228, // 49: apic.ClearExitRouteResponse.confirmation:type_name -> apic.WriteConfirmation
+	232, // 48: apic.SetExitRouteResponse.confirmation:type_name -> apic.WriteConfirmation
+	232, // 49: apic.ClearExitRouteResponse.confirmation:type_name -> apic.WriteConfirmation
 	114, // 50: apic.RuntimeState.peer_statuses:type_name -> apic.RuntimePeerStatus
 	115, // 51: apic.RuntimeState.compatibility:type_name -> apic.RuntimeCompatibility
-	232, // 52: apic.RuntimePeerStatus.last_dial_errors:type_name -> apic.RuntimePeerStatus.LastDialErrorsEntry
-	233, // 53: apic.Release.cloud_images:type_name -> apic.Release.CloudImagesEntry
+	236, // 52: apic.RuntimePeerStatus.last_dial_errors:type_name -> apic.RuntimePeerStatus.LastDialErrorsEntry
+	237, // 53: apic.Release.cloud_images:type_name -> apic.Release.CloudImagesEntry
 	118, // 54: apic.GetProtosdReleasesResponse.releases:type_name -> apic.Release
-	234, // 55: apic.GetProvisionerImagesResponse.images:type_name -> apic.GetProvisionerImagesResponse.ImagesEntry
-	235, // 56: apic.ImageContentDescriptor.annotations:type_name -> apic.ImageContentDescriptor.AnnotationsEntry
-	236, // 57: apic.GetInstanceImageResponse.labels:type_name -> apic.GetInstanceImageResponse.LabelsEntry
+	238, // 55: apic.GetProvisionerImagesResponse.images:type_name -> apic.GetProvisionerImagesResponse.ImagesEntry
+	239, // 56: apic.ImageContentDescriptor.annotations:type_name -> apic.ImageContentDescriptor.AnnotationsEntry
+	240, // 57: apic.GetInstanceImageResponse.labels:type_name -> apic.GetInstanceImageResponse.LabelsEntry
 	127, // 58: apic.GetInstanceImageResponse.target:type_name -> apic.ImageContentDescriptor
 	127, // 59: apic.GetInstanceImageResponse.descriptors:type_name -> apic.ImageContentDescriptor
 	132, // 60: apic.SystemStatus.endpoints:type_name -> apic.CoreEndpoint
@@ -16336,178 +16671,183 @@ var file_apic_proto_apic_proto_depIdxs = []int32{
 	217, // 103: apic.SendChatMessageResponse.user_message:type_name -> apic.ChatMessage
 	217, // 104: apic.SendChatMessageResponse.reply_message:type_name -> apic.ChatMessage
 	217, // 105: apic.ResolveChatApprovalResponse.outcome_message:type_name -> apic.ChatMessage
-	38,  // 106: apic.Provisioner.SupportedMachinesEntry.value:type_name -> apic.ProvisionerMachineSpec
-	116, // 107: apic.Release.CloudImagesEntry.value:type_name -> apic.CloudImage
-	117, // 108: apic.GetProvisionerImagesResponse.ImagesEntry.value:type_name -> apic.ProvisionerImage
-	0,   // 109: apic.ProtosClientApi.Init:input_type -> apic.InitRequest
-	3,   // 110: apic.ProtosClientApi.GetUserDevices:input_type -> apic.GetUserDevicesRequest
-	18,  // 111: apic.ProtosClientApi.ListPeople:input_type -> apic.ListPeopleRequest
-	5,   // 112: apic.ProtosClientApi.GetUserInfo:input_type -> apic.GetUserInfoRequest
-	8,   // 113: apic.ProtosClientApi.ListOrganisations:input_type -> apic.ListOrganisationsRequest
-	10,  // 114: apic.ProtosClientApi.StartDeviceInvite:input_type -> apic.StartDeviceInviteRequest
-	12,  // 115: apic.ProtosClientApi.StopDeviceInvite:input_type -> apic.StopDeviceInviteRequest
-	15,  // 116: apic.ProtosClientApi.ListNearbyOrganisations:input_type -> apic.ListNearbyOrganisationsRequest
-	21,  // 117: apic.ProtosClientApi.JoinOrganisation:input_type -> apic.JoinOrganisationRequest
-	23,  // 118: apic.ProtosClientApi.GetLocalSSHKey:input_type -> apic.GetLocalSSHKeyRequest
-	26,  // 119: apic.ProtosClientApi.GetApps:input_type -> apic.GetAppsRequest
-	28,  // 120: apic.ProtosClientApi.CreateApp:input_type -> apic.CreateAppRequest
-	30,  // 121: apic.ProtosClientApi.StartApp:input_type -> apic.StartAppRequest
-	32,  // 122: apic.ProtosClientApi.StopApp:input_type -> apic.StopAppRequest
-	34,  // 123: apic.ProtosClientApi.RemoveApp:input_type -> apic.RemoveAppRequest
-	36,  // 124: apic.ProtosClientApi.GetAppLogs:input_type -> apic.GetAppLogsRequest
-	41,  // 125: apic.ProtosClientApi.GetSupportedProvisioners:input_type -> apic.GetSupportedProvisionersRequest
-	43,  // 126: apic.ProtosClientApi.GetProvisioners:input_type -> apic.GetProvisionersRequest
-	45,  // 127: apic.ProtosClientApi.GetProvisioner:input_type -> apic.GetProvisionerRequest
-	47,  // 128: apic.ProtosClientApi.AddProvisioner:input_type -> apic.AddProvisionerRequest
-	49,  // 129: apic.ProtosClientApi.RemoveProvisioner:input_type -> apic.RemoveProvisionerRequest
-	52,  // 130: apic.ProtosClientApi.GetInstances:input_type -> apic.GetInstancesRequest
-	54,  // 131: apic.ProtosClientApi.GetInstance:input_type -> apic.GetInstanceRequest
-	58,  // 132: apic.ProtosClientApi.GetInstanceDeployOptions:input_type -> apic.GetInstanceDeployOptionsRequest
-	60,  // 133: apic.ProtosClientApi.DeployInstance:input_type -> apic.DeployInstanceRequest
-	62,  // 134: apic.ProtosClientApi.RemoveInstance:input_type -> apic.RemoveInstanceRequest
-	64,  // 135: apic.ProtosClientApi.StartInstance:input_type -> apic.StartInstanceRequest
-	66,  // 136: apic.ProtosClientApi.StopInstance:input_type -> apic.StopInstanceRequest
-	68,  // 137: apic.ProtosClientApi.GetInstanceKey:input_type -> apic.GetInstanceKeyRequest
-	70,  // 138: apic.ProtosClientApi.GetInstanceLogs:input_type -> apic.GetInstanceLogsRequest
-	72,  // 139: apic.ProtosClientApi.InitInstance:input_type -> apic.InitInstanceRequest
-	74,  // 140: apic.ProtosClientApi.UpdateInstance:input_type -> apic.UpdateInstanceRequest
-	76,  // 141: apic.ProtosClientApi.GetNetworkState:input_type -> apic.GetNetworkStateRequest
-	78,  // 142: apic.ProtosClientApi.SetNetworkEnabled:input_type -> apic.SetNetworkEnabledRequest
-	91,  // 143: apic.ProtosClientApi.GetExitRoutes:input_type -> apic.GetExitRoutesRequest
-	93,  // 144: apic.ProtosClientApi.GetMobileTunnelConfig:input_type -> apic.GetMobileTunnelConfigRequest
-	96,  // 145: apic.ProtosClientApi.GetRuntimeState:input_type -> apic.GetRuntimeStateRequest
-	98,  // 146: apic.ProtosClientApi.WatchChanges:input_type -> apic.WatchChangesRequest
-	102, // 147: apic.ProtosClientApi.GetTasks:input_type -> apic.GetTasksRequest
-	104, // 148: apic.ProtosClientApi.GetTask:input_type -> apic.GetTaskRequest
-	107, // 149: apic.ProtosClientApi.WatchTask:input_type -> apic.WatchTaskRequest
-	109, // 150: apic.ProtosClientApi.SetExitRoute:input_type -> apic.SetExitRouteRequest
-	111, // 151: apic.ProtosClientApi.ClearExitRoute:input_type -> apic.ClearExitRouteRequest
-	119, // 152: apic.ProtosClientApi.GetProtosdReleases:input_type -> apic.GetProtosdReleasesRequest
-	121, // 153: apic.ProtosClientApi.GetProvisionerImages:input_type -> apic.GetProvisionerImagesRequest
-	123, // 154: apic.ProtosClientApi.UploadProvisionerImage:input_type -> apic.UploadProvisionerImageRequest
-	125, // 155: apic.ProtosClientApi.RemoveProvisionerImage:input_type -> apic.RemoveProvisionerImageRequest
-	128, // 156: apic.ProtosClientApi.GetInstanceImage:input_type -> apic.GetInstanceImageRequest
-	130, // 157: apic.ProtosClientApi.UploadInstanceImageArchive:input_type -> apic.UploadInstanceImageArchiveRequest
-	135, // 158: apic.ProtosClientApi.GetSystemStatus:input_type -> apic.GetSystemStatusRequest
-	140, // 159: apic.ProtosClientApi.GetOverview:input_type -> apic.GetOverviewRequest
-	142, // 160: apic.ProtosClientApi.StartHostAgent:input_type -> apic.StartHostAgentRequest
-	144, // 161: apic.ProtosClientApi.StopHostAgent:input_type -> apic.StopHostAgentRequest
-	150, // 162: apic.ProtosClientApi.GetLocalCommits:input_type -> apic.GetLocalCommitsRequest
-	152, // 163: apic.ProtosClientApi.GetRemoteCommits:input_type -> apic.GetRemoteCommitsRequest
-	160, // 164: apic.ProtosClientApi.GetCommitDiff:input_type -> apic.GetCommitDiffRequest
-	164, // 165: apic.ProtosClientApi.ExecuteSql:input_type -> apic.ExecuteSqlRequest
-	166, // 166: apic.ProtosClientApi.CreateEpochCheckpoint:input_type -> apic.CreateEpochCheckpointRequest
-	169, // 167: apic.ProtosClientApi.ListSpaces:input_type -> apic.ListSpacesRequest
-	171, // 168: apic.ProtosClientApi.CreateSpace:input_type -> apic.CreateSpaceRequest
-	174, // 169: apic.ProtosClientApi.ListSpaceFiles:input_type -> apic.ListSpaceFilesRequest
-	176, // 170: apic.ProtosClientApi.ReadSpaceFile:input_type -> apic.ReadSpaceFileRequest
-	178, // 171: apic.ProtosClientApi.WriteSpaceFile:input_type -> apic.WriteSpaceFileRequest
-	180, // 172: apic.ProtosClientApi.CreateSpaceFolder:input_type -> apic.CreateSpaceFolderRequest
-	182, // 173: apic.ProtosClientApi.DeleteSpaceFile:input_type -> apic.DeleteSpaceFileRequest
-	184, // 174: apic.ProtosClientApi.SetFilePinPolicy:input_type -> apic.SetFilePinPolicyRequest
-	186, // 175: apic.ProtosClientApi.CreateFileShareLink:input_type -> apic.CreateFileShareLinkRequest
-	189, // 176: apic.ProtosClientApi.GetStorageSummary:input_type -> apic.GetStorageSummaryRequest
-	194, // 177: apic.ProtosClientApi.GetContinuityStatus:input_type -> apic.GetContinuityStatusRequest
-	196, // 178: apic.ProtosClientApi.CreateContinuitySnapshot:input_type -> apic.CreateContinuitySnapshotRequest
-	199, // 179: apic.ProtosClientApi.ListAppCatalog:input_type -> apic.ListAppCatalogRequest
-	202, // 180: apic.ProtosClientApi.ListAppGrants:input_type -> apic.ListAppGrantsRequest
-	204, // 181: apic.ProtosClientApi.SetAppGrant:input_type -> apic.SetAppGrantRequest
-	206, // 182: apic.ProtosClientApi.RevokeAppGrant:input_type -> apic.RevokeAppGrantRequest
-	209, // 183: apic.ProtosClientApi.ListPersonas:input_type -> apic.ListPersonasRequest
-	211, // 184: apic.ProtosClientApi.CreatePersona:input_type -> apic.CreatePersonaRequest
-	213, // 185: apic.ProtosClientApi.UpdatePersonaAutonomy:input_type -> apic.UpdatePersonaAutonomyRequest
-	218, // 186: apic.ProtosClientApi.ListChatThreads:input_type -> apic.ListChatThreadsRequest
-	220, // 187: apic.ProtosClientApi.CreateChatThread:input_type -> apic.CreateChatThreadRequest
-	222, // 188: apic.ProtosClientApi.ListChatMessages:input_type -> apic.ListChatMessagesRequest
-	224, // 189: apic.ProtosClientApi.SendChatMessage:input_type -> apic.SendChatMessageRequest
-	226, // 190: apic.ProtosClientApi.ResolveChatApproval:input_type -> apic.ResolveChatApprovalRequest
-	1,   // 191: apic.ProtosClientApi.Init:output_type -> apic.InitResponse
-	4,   // 192: apic.ProtosClientApi.GetUserDevices:output_type -> apic.GetUserDevicesResponse
-	19,  // 193: apic.ProtosClientApi.ListPeople:output_type -> apic.ListPeopleResponse
-	6,   // 194: apic.ProtosClientApi.GetUserInfo:output_type -> apic.GetUserInfoResponse
-	9,   // 195: apic.ProtosClientApi.ListOrganisations:output_type -> apic.ListOrganisationsResponse
-	11,  // 196: apic.ProtosClientApi.StartDeviceInvite:output_type -> apic.StartDeviceInviteResponse
-	13,  // 197: apic.ProtosClientApi.StopDeviceInvite:output_type -> apic.StopDeviceInviteResponse
-	20,  // 198: apic.ProtosClientApi.ListNearbyOrganisations:output_type -> apic.ListNearbyOrganisationsResponse
-	22,  // 199: apic.ProtosClientApi.JoinOrganisation:output_type -> apic.JoinOrganisationResponse
-	24,  // 200: apic.ProtosClientApi.GetLocalSSHKey:output_type -> apic.GetLocalSSHKeyResponse
-	27,  // 201: apic.ProtosClientApi.GetApps:output_type -> apic.GetAppsResponse
-	29,  // 202: apic.ProtosClientApi.CreateApp:output_type -> apic.CreateAppResponse
-	31,  // 203: apic.ProtosClientApi.StartApp:output_type -> apic.StartAppResponse
-	33,  // 204: apic.ProtosClientApi.StopApp:output_type -> apic.StopAppResponse
-	35,  // 205: apic.ProtosClientApi.RemoveApp:output_type -> apic.RemoveAppResponse
-	37,  // 206: apic.ProtosClientApi.GetAppLogs:output_type -> apic.GetAppLogsResponse
-	42,  // 207: apic.ProtosClientApi.GetSupportedProvisioners:output_type -> apic.GetSupportedProvisionersResponse
-	44,  // 208: apic.ProtosClientApi.GetProvisioners:output_type -> apic.GetProvisionersResponse
-	46,  // 209: apic.ProtosClientApi.GetProvisioner:output_type -> apic.GetProvisionerResponse
-	48,  // 210: apic.ProtosClientApi.AddProvisioner:output_type -> apic.AddProvisionerResponse
-	50,  // 211: apic.ProtosClientApi.RemoveProvisioner:output_type -> apic.RemoveProvisionerResponse
-	53,  // 212: apic.ProtosClientApi.GetInstances:output_type -> apic.GetInstancesResponse
-	55,  // 213: apic.ProtosClientApi.GetInstance:output_type -> apic.GetInstanceResponse
-	59,  // 214: apic.ProtosClientApi.GetInstanceDeployOptions:output_type -> apic.GetInstanceDeployOptionsResponse
-	61,  // 215: apic.ProtosClientApi.DeployInstance:output_type -> apic.DeployInstanceResponse
-	63,  // 216: apic.ProtosClientApi.RemoveInstance:output_type -> apic.RemoveInstanceResponse
-	65,  // 217: apic.ProtosClientApi.StartInstance:output_type -> apic.StartInstanceResponse
-	67,  // 218: apic.ProtosClientApi.StopInstance:output_type -> apic.StopInstanceResponse
-	69,  // 219: apic.ProtosClientApi.GetInstanceKey:output_type -> apic.GetInstanceKeyResponse
-	71,  // 220: apic.ProtosClientApi.GetInstanceLogs:output_type -> apic.GetInstanceLogsResponse
-	73,  // 221: apic.ProtosClientApi.InitInstance:output_type -> apic.InitInstanceResponse
-	75,  // 222: apic.ProtosClientApi.UpdateInstance:output_type -> apic.UpdateInstanceResponse
-	77,  // 223: apic.ProtosClientApi.GetNetworkState:output_type -> apic.GetNetworkStateResponse
-	79,  // 224: apic.ProtosClientApi.SetNetworkEnabled:output_type -> apic.SetNetworkEnabledResponse
-	92,  // 225: apic.ProtosClientApi.GetExitRoutes:output_type -> apic.GetExitRoutesResponse
-	95,  // 226: apic.ProtosClientApi.GetMobileTunnelConfig:output_type -> apic.GetMobileTunnelConfigResponse
-	97,  // 227: apic.ProtosClientApi.GetRuntimeState:output_type -> apic.GetRuntimeStateResponse
-	99,  // 228: apic.ProtosClientApi.WatchChanges:output_type -> apic.WatchChangesResponse
-	103, // 229: apic.ProtosClientApi.GetTasks:output_type -> apic.GetTasksResponse
-	105, // 230: apic.ProtosClientApi.GetTask:output_type -> apic.GetTaskResponse
-	108, // 231: apic.ProtosClientApi.WatchTask:output_type -> apic.WatchTaskResponse
-	110, // 232: apic.ProtosClientApi.SetExitRoute:output_type -> apic.SetExitRouteResponse
-	112, // 233: apic.ProtosClientApi.ClearExitRoute:output_type -> apic.ClearExitRouteResponse
-	120, // 234: apic.ProtosClientApi.GetProtosdReleases:output_type -> apic.GetProtosdReleasesResponse
-	122, // 235: apic.ProtosClientApi.GetProvisionerImages:output_type -> apic.GetProvisionerImagesResponse
-	124, // 236: apic.ProtosClientApi.UploadProvisionerImage:output_type -> apic.UploadProvisionerImageResponse
-	126, // 237: apic.ProtosClientApi.RemoveProvisionerImage:output_type -> apic.RemoveProvisionerImageResponse
-	129, // 238: apic.ProtosClientApi.GetInstanceImage:output_type -> apic.GetInstanceImageResponse
-	131, // 239: apic.ProtosClientApi.UploadInstanceImageArchive:output_type -> apic.UploadInstanceImageArchiveResponse
-	136, // 240: apic.ProtosClientApi.GetSystemStatus:output_type -> apic.GetSystemStatusResponse
-	141, // 241: apic.ProtosClientApi.GetOverview:output_type -> apic.GetOverviewResponse
-	143, // 242: apic.ProtosClientApi.StartHostAgent:output_type -> apic.StartHostAgentResponse
-	145, // 243: apic.ProtosClientApi.StopHostAgent:output_type -> apic.StopHostAgentResponse
-	151, // 244: apic.ProtosClientApi.GetLocalCommits:output_type -> apic.GetLocalCommitsResponse
-	153, // 245: apic.ProtosClientApi.GetRemoteCommits:output_type -> apic.GetRemoteCommitsResponse
-	161, // 246: apic.ProtosClientApi.GetCommitDiff:output_type -> apic.GetCommitDiffResponse
-	165, // 247: apic.ProtosClientApi.ExecuteSql:output_type -> apic.ExecuteSqlResponse
-	167, // 248: apic.ProtosClientApi.CreateEpochCheckpoint:output_type -> apic.CreateEpochCheckpointResponse
-	170, // 249: apic.ProtosClientApi.ListSpaces:output_type -> apic.ListSpacesResponse
-	172, // 250: apic.ProtosClientApi.CreateSpace:output_type -> apic.CreateSpaceResponse
-	175, // 251: apic.ProtosClientApi.ListSpaceFiles:output_type -> apic.ListSpaceFilesResponse
-	177, // 252: apic.ProtosClientApi.ReadSpaceFile:output_type -> apic.ReadSpaceFileResponse
-	179, // 253: apic.ProtosClientApi.WriteSpaceFile:output_type -> apic.WriteSpaceFileResponse
-	181, // 254: apic.ProtosClientApi.CreateSpaceFolder:output_type -> apic.CreateSpaceFolderResponse
-	183, // 255: apic.ProtosClientApi.DeleteSpaceFile:output_type -> apic.DeleteSpaceFileResponse
-	185, // 256: apic.ProtosClientApi.SetFilePinPolicy:output_type -> apic.SetFilePinPolicyResponse
-	187, // 257: apic.ProtosClientApi.CreateFileShareLink:output_type -> apic.CreateFileShareLinkResponse
-	190, // 258: apic.ProtosClientApi.GetStorageSummary:output_type -> apic.GetStorageSummaryResponse
-	195, // 259: apic.ProtosClientApi.GetContinuityStatus:output_type -> apic.GetContinuityStatusResponse
-	197, // 260: apic.ProtosClientApi.CreateContinuitySnapshot:output_type -> apic.CreateContinuitySnapshotResponse
-	200, // 261: apic.ProtosClientApi.ListAppCatalog:output_type -> apic.ListAppCatalogResponse
-	203, // 262: apic.ProtosClientApi.ListAppGrants:output_type -> apic.ListAppGrantsResponse
-	205, // 263: apic.ProtosClientApi.SetAppGrant:output_type -> apic.SetAppGrantResponse
-	207, // 264: apic.ProtosClientApi.RevokeAppGrant:output_type -> apic.RevokeAppGrantResponse
-	210, // 265: apic.ProtosClientApi.ListPersonas:output_type -> apic.ListPersonasResponse
-	212, // 266: apic.ProtosClientApi.CreatePersona:output_type -> apic.CreatePersonaResponse
-	214, // 267: apic.ProtosClientApi.UpdatePersonaAutonomy:output_type -> apic.UpdatePersonaAutonomyResponse
-	219, // 268: apic.ProtosClientApi.ListChatThreads:output_type -> apic.ListChatThreadsResponse
-	221, // 269: apic.ProtosClientApi.CreateChatThread:output_type -> apic.CreateChatThreadResponse
-	223, // 270: apic.ProtosClientApi.ListChatMessages:output_type -> apic.ListChatMessagesResponse
-	225, // 271: apic.ProtosClientApi.SendChatMessage:output_type -> apic.SendChatMessageResponse
-	227, // 272: apic.ProtosClientApi.ResolveChatApproval:output_type -> apic.ResolveChatApprovalResponse
-	191, // [191:273] is the sub-list for method output_type
-	109, // [109:191] is the sub-list for method input_type
-	109, // [109:109] is the sub-list for extension type_name
-	109, // [109:109] is the sub-list for extension extendee
-	0,   // [0:109] is the sub-list for field type_name
+	232, // 106: apic.SetInstanceOSVersionResponse.confirmation:type_name -> apic.WriteConfirmation
+	38,  // 107: apic.Provisioner.SupportedMachinesEntry.value:type_name -> apic.ProvisionerMachineSpec
+	116, // 108: apic.Release.CloudImagesEntry.value:type_name -> apic.CloudImage
+	117, // 109: apic.GetProvisionerImagesResponse.ImagesEntry.value:type_name -> apic.ProvisionerImage
+	0,   // 110: apic.ProtosClientApi.Init:input_type -> apic.InitRequest
+	3,   // 111: apic.ProtosClientApi.GetUserDevices:input_type -> apic.GetUserDevicesRequest
+	18,  // 112: apic.ProtosClientApi.ListPeople:input_type -> apic.ListPeopleRequest
+	5,   // 113: apic.ProtosClientApi.GetUserInfo:input_type -> apic.GetUserInfoRequest
+	8,   // 114: apic.ProtosClientApi.ListOrganisations:input_type -> apic.ListOrganisationsRequest
+	10,  // 115: apic.ProtosClientApi.StartDeviceInvite:input_type -> apic.StartDeviceInviteRequest
+	12,  // 116: apic.ProtosClientApi.StopDeviceInvite:input_type -> apic.StopDeviceInviteRequest
+	15,  // 117: apic.ProtosClientApi.ListNearbyOrganisations:input_type -> apic.ListNearbyOrganisationsRequest
+	21,  // 118: apic.ProtosClientApi.JoinOrganisation:input_type -> apic.JoinOrganisationRequest
+	23,  // 119: apic.ProtosClientApi.GetLocalSSHKey:input_type -> apic.GetLocalSSHKeyRequest
+	26,  // 120: apic.ProtosClientApi.GetApps:input_type -> apic.GetAppsRequest
+	28,  // 121: apic.ProtosClientApi.CreateApp:input_type -> apic.CreateAppRequest
+	30,  // 122: apic.ProtosClientApi.StartApp:input_type -> apic.StartAppRequest
+	32,  // 123: apic.ProtosClientApi.StopApp:input_type -> apic.StopAppRequest
+	34,  // 124: apic.ProtosClientApi.RemoveApp:input_type -> apic.RemoveAppRequest
+	36,  // 125: apic.ProtosClientApi.GetAppLogs:input_type -> apic.GetAppLogsRequest
+	41,  // 126: apic.ProtosClientApi.GetSupportedProvisioners:input_type -> apic.GetSupportedProvisionersRequest
+	43,  // 127: apic.ProtosClientApi.GetProvisioners:input_type -> apic.GetProvisionersRequest
+	45,  // 128: apic.ProtosClientApi.GetProvisioner:input_type -> apic.GetProvisionerRequest
+	47,  // 129: apic.ProtosClientApi.AddProvisioner:input_type -> apic.AddProvisionerRequest
+	49,  // 130: apic.ProtosClientApi.RemoveProvisioner:input_type -> apic.RemoveProvisionerRequest
+	52,  // 131: apic.ProtosClientApi.GetInstances:input_type -> apic.GetInstancesRequest
+	54,  // 132: apic.ProtosClientApi.GetInstance:input_type -> apic.GetInstanceRequest
+	58,  // 133: apic.ProtosClientApi.GetInstanceDeployOptions:input_type -> apic.GetInstanceDeployOptionsRequest
+	60,  // 134: apic.ProtosClientApi.DeployInstance:input_type -> apic.DeployInstanceRequest
+	62,  // 135: apic.ProtosClientApi.RemoveInstance:input_type -> apic.RemoveInstanceRequest
+	64,  // 136: apic.ProtosClientApi.StartInstance:input_type -> apic.StartInstanceRequest
+	66,  // 137: apic.ProtosClientApi.StopInstance:input_type -> apic.StopInstanceRequest
+	68,  // 138: apic.ProtosClientApi.GetInstanceKey:input_type -> apic.GetInstanceKeyRequest
+	70,  // 139: apic.ProtosClientApi.GetInstanceLogs:input_type -> apic.GetInstanceLogsRequest
+	72,  // 140: apic.ProtosClientApi.InitInstance:input_type -> apic.InitInstanceRequest
+	74,  // 141: apic.ProtosClientApi.UpdateInstance:input_type -> apic.UpdateInstanceRequest
+	76,  // 142: apic.ProtosClientApi.GetNetworkState:input_type -> apic.GetNetworkStateRequest
+	78,  // 143: apic.ProtosClientApi.SetNetworkEnabled:input_type -> apic.SetNetworkEnabledRequest
+	91,  // 144: apic.ProtosClientApi.GetExitRoutes:input_type -> apic.GetExitRoutesRequest
+	93,  // 145: apic.ProtosClientApi.GetMobileTunnelConfig:input_type -> apic.GetMobileTunnelConfigRequest
+	96,  // 146: apic.ProtosClientApi.GetRuntimeState:input_type -> apic.GetRuntimeStateRequest
+	98,  // 147: apic.ProtosClientApi.WatchChanges:input_type -> apic.WatchChangesRequest
+	102, // 148: apic.ProtosClientApi.GetTasks:input_type -> apic.GetTasksRequest
+	104, // 149: apic.ProtosClientApi.GetTask:input_type -> apic.GetTaskRequest
+	107, // 150: apic.ProtosClientApi.WatchTask:input_type -> apic.WatchTaskRequest
+	109, // 151: apic.ProtosClientApi.SetExitRoute:input_type -> apic.SetExitRouteRequest
+	111, // 152: apic.ProtosClientApi.ClearExitRoute:input_type -> apic.ClearExitRouteRequest
+	119, // 153: apic.ProtosClientApi.GetProtosdReleases:input_type -> apic.GetProtosdReleasesRequest
+	121, // 154: apic.ProtosClientApi.GetProvisionerImages:input_type -> apic.GetProvisionerImagesRequest
+	123, // 155: apic.ProtosClientApi.UploadProvisionerImage:input_type -> apic.UploadProvisionerImageRequest
+	125, // 156: apic.ProtosClientApi.RemoveProvisionerImage:input_type -> apic.RemoveProvisionerImageRequest
+	128, // 157: apic.ProtosClientApi.GetInstanceImage:input_type -> apic.GetInstanceImageRequest
+	130, // 158: apic.ProtosClientApi.UploadInstanceImageArchive:input_type -> apic.UploadInstanceImageArchiveRequest
+	135, // 159: apic.ProtosClientApi.GetSystemStatus:input_type -> apic.GetSystemStatusRequest
+	140, // 160: apic.ProtosClientApi.GetOverview:input_type -> apic.GetOverviewRequest
+	142, // 161: apic.ProtosClientApi.StartHostAgent:input_type -> apic.StartHostAgentRequest
+	144, // 162: apic.ProtosClientApi.StopHostAgent:input_type -> apic.StopHostAgentRequest
+	150, // 163: apic.ProtosClientApi.GetLocalCommits:input_type -> apic.GetLocalCommitsRequest
+	152, // 164: apic.ProtosClientApi.GetRemoteCommits:input_type -> apic.GetRemoteCommitsRequest
+	160, // 165: apic.ProtosClientApi.GetCommitDiff:input_type -> apic.GetCommitDiffRequest
+	164, // 166: apic.ProtosClientApi.ExecuteSql:input_type -> apic.ExecuteSqlRequest
+	166, // 167: apic.ProtosClientApi.CreateEpochCheckpoint:input_type -> apic.CreateEpochCheckpointRequest
+	169, // 168: apic.ProtosClientApi.ListSpaces:input_type -> apic.ListSpacesRequest
+	171, // 169: apic.ProtosClientApi.CreateSpace:input_type -> apic.CreateSpaceRequest
+	174, // 170: apic.ProtosClientApi.ListSpaceFiles:input_type -> apic.ListSpaceFilesRequest
+	176, // 171: apic.ProtosClientApi.ReadSpaceFile:input_type -> apic.ReadSpaceFileRequest
+	178, // 172: apic.ProtosClientApi.WriteSpaceFile:input_type -> apic.WriteSpaceFileRequest
+	180, // 173: apic.ProtosClientApi.CreateSpaceFolder:input_type -> apic.CreateSpaceFolderRequest
+	182, // 174: apic.ProtosClientApi.DeleteSpaceFile:input_type -> apic.DeleteSpaceFileRequest
+	184, // 175: apic.ProtosClientApi.SetFilePinPolicy:input_type -> apic.SetFilePinPolicyRequest
+	186, // 176: apic.ProtosClientApi.CreateFileShareLink:input_type -> apic.CreateFileShareLinkRequest
+	189, // 177: apic.ProtosClientApi.GetStorageSummary:input_type -> apic.GetStorageSummaryRequest
+	194, // 178: apic.ProtosClientApi.GetContinuityStatus:input_type -> apic.GetContinuityStatusRequest
+	196, // 179: apic.ProtosClientApi.CreateContinuitySnapshot:input_type -> apic.CreateContinuitySnapshotRequest
+	199, // 180: apic.ProtosClientApi.ListAppCatalog:input_type -> apic.ListAppCatalogRequest
+	202, // 181: apic.ProtosClientApi.ListAppGrants:input_type -> apic.ListAppGrantsRequest
+	204, // 182: apic.ProtosClientApi.SetAppGrant:input_type -> apic.SetAppGrantRequest
+	206, // 183: apic.ProtosClientApi.RevokeAppGrant:input_type -> apic.RevokeAppGrantRequest
+	209, // 184: apic.ProtosClientApi.ListPersonas:input_type -> apic.ListPersonasRequest
+	211, // 185: apic.ProtosClientApi.CreatePersona:input_type -> apic.CreatePersonaRequest
+	213, // 186: apic.ProtosClientApi.UpdatePersonaAutonomy:input_type -> apic.UpdatePersonaAutonomyRequest
+	218, // 187: apic.ProtosClientApi.ListChatThreads:input_type -> apic.ListChatThreadsRequest
+	220, // 188: apic.ProtosClientApi.CreateChatThread:input_type -> apic.CreateChatThreadRequest
+	222, // 189: apic.ProtosClientApi.ListChatMessages:input_type -> apic.ListChatMessagesRequest
+	224, // 190: apic.ProtosClientApi.SendChatMessage:input_type -> apic.SendChatMessageRequest
+	226, // 191: apic.ProtosClientApi.ResolveChatApproval:input_type -> apic.ResolveChatApprovalRequest
+	228, // 192: apic.ProtosClientApi.SetInstanceOSVersion:input_type -> apic.SetInstanceOSVersionRequest
+	230, // 193: apic.ProtosClientApi.PublishOSRelease:input_type -> apic.PublishOSReleaseRequest
+	1,   // 194: apic.ProtosClientApi.Init:output_type -> apic.InitResponse
+	4,   // 195: apic.ProtosClientApi.GetUserDevices:output_type -> apic.GetUserDevicesResponse
+	19,  // 196: apic.ProtosClientApi.ListPeople:output_type -> apic.ListPeopleResponse
+	6,   // 197: apic.ProtosClientApi.GetUserInfo:output_type -> apic.GetUserInfoResponse
+	9,   // 198: apic.ProtosClientApi.ListOrganisations:output_type -> apic.ListOrganisationsResponse
+	11,  // 199: apic.ProtosClientApi.StartDeviceInvite:output_type -> apic.StartDeviceInviteResponse
+	13,  // 200: apic.ProtosClientApi.StopDeviceInvite:output_type -> apic.StopDeviceInviteResponse
+	20,  // 201: apic.ProtosClientApi.ListNearbyOrganisations:output_type -> apic.ListNearbyOrganisationsResponse
+	22,  // 202: apic.ProtosClientApi.JoinOrganisation:output_type -> apic.JoinOrganisationResponse
+	24,  // 203: apic.ProtosClientApi.GetLocalSSHKey:output_type -> apic.GetLocalSSHKeyResponse
+	27,  // 204: apic.ProtosClientApi.GetApps:output_type -> apic.GetAppsResponse
+	29,  // 205: apic.ProtosClientApi.CreateApp:output_type -> apic.CreateAppResponse
+	31,  // 206: apic.ProtosClientApi.StartApp:output_type -> apic.StartAppResponse
+	33,  // 207: apic.ProtosClientApi.StopApp:output_type -> apic.StopAppResponse
+	35,  // 208: apic.ProtosClientApi.RemoveApp:output_type -> apic.RemoveAppResponse
+	37,  // 209: apic.ProtosClientApi.GetAppLogs:output_type -> apic.GetAppLogsResponse
+	42,  // 210: apic.ProtosClientApi.GetSupportedProvisioners:output_type -> apic.GetSupportedProvisionersResponse
+	44,  // 211: apic.ProtosClientApi.GetProvisioners:output_type -> apic.GetProvisionersResponse
+	46,  // 212: apic.ProtosClientApi.GetProvisioner:output_type -> apic.GetProvisionerResponse
+	48,  // 213: apic.ProtosClientApi.AddProvisioner:output_type -> apic.AddProvisionerResponse
+	50,  // 214: apic.ProtosClientApi.RemoveProvisioner:output_type -> apic.RemoveProvisionerResponse
+	53,  // 215: apic.ProtosClientApi.GetInstances:output_type -> apic.GetInstancesResponse
+	55,  // 216: apic.ProtosClientApi.GetInstance:output_type -> apic.GetInstanceResponse
+	59,  // 217: apic.ProtosClientApi.GetInstanceDeployOptions:output_type -> apic.GetInstanceDeployOptionsResponse
+	61,  // 218: apic.ProtosClientApi.DeployInstance:output_type -> apic.DeployInstanceResponse
+	63,  // 219: apic.ProtosClientApi.RemoveInstance:output_type -> apic.RemoveInstanceResponse
+	65,  // 220: apic.ProtosClientApi.StartInstance:output_type -> apic.StartInstanceResponse
+	67,  // 221: apic.ProtosClientApi.StopInstance:output_type -> apic.StopInstanceResponse
+	69,  // 222: apic.ProtosClientApi.GetInstanceKey:output_type -> apic.GetInstanceKeyResponse
+	71,  // 223: apic.ProtosClientApi.GetInstanceLogs:output_type -> apic.GetInstanceLogsResponse
+	73,  // 224: apic.ProtosClientApi.InitInstance:output_type -> apic.InitInstanceResponse
+	75,  // 225: apic.ProtosClientApi.UpdateInstance:output_type -> apic.UpdateInstanceResponse
+	77,  // 226: apic.ProtosClientApi.GetNetworkState:output_type -> apic.GetNetworkStateResponse
+	79,  // 227: apic.ProtosClientApi.SetNetworkEnabled:output_type -> apic.SetNetworkEnabledResponse
+	92,  // 228: apic.ProtosClientApi.GetExitRoutes:output_type -> apic.GetExitRoutesResponse
+	95,  // 229: apic.ProtosClientApi.GetMobileTunnelConfig:output_type -> apic.GetMobileTunnelConfigResponse
+	97,  // 230: apic.ProtosClientApi.GetRuntimeState:output_type -> apic.GetRuntimeStateResponse
+	99,  // 231: apic.ProtosClientApi.WatchChanges:output_type -> apic.WatchChangesResponse
+	103, // 232: apic.ProtosClientApi.GetTasks:output_type -> apic.GetTasksResponse
+	105, // 233: apic.ProtosClientApi.GetTask:output_type -> apic.GetTaskResponse
+	108, // 234: apic.ProtosClientApi.WatchTask:output_type -> apic.WatchTaskResponse
+	110, // 235: apic.ProtosClientApi.SetExitRoute:output_type -> apic.SetExitRouteResponse
+	112, // 236: apic.ProtosClientApi.ClearExitRoute:output_type -> apic.ClearExitRouteResponse
+	120, // 237: apic.ProtosClientApi.GetProtosdReleases:output_type -> apic.GetProtosdReleasesResponse
+	122, // 238: apic.ProtosClientApi.GetProvisionerImages:output_type -> apic.GetProvisionerImagesResponse
+	124, // 239: apic.ProtosClientApi.UploadProvisionerImage:output_type -> apic.UploadProvisionerImageResponse
+	126, // 240: apic.ProtosClientApi.RemoveProvisionerImage:output_type -> apic.RemoveProvisionerImageResponse
+	129, // 241: apic.ProtosClientApi.GetInstanceImage:output_type -> apic.GetInstanceImageResponse
+	131, // 242: apic.ProtosClientApi.UploadInstanceImageArchive:output_type -> apic.UploadInstanceImageArchiveResponse
+	136, // 243: apic.ProtosClientApi.GetSystemStatus:output_type -> apic.GetSystemStatusResponse
+	141, // 244: apic.ProtosClientApi.GetOverview:output_type -> apic.GetOverviewResponse
+	143, // 245: apic.ProtosClientApi.StartHostAgent:output_type -> apic.StartHostAgentResponse
+	145, // 246: apic.ProtosClientApi.StopHostAgent:output_type -> apic.StopHostAgentResponse
+	151, // 247: apic.ProtosClientApi.GetLocalCommits:output_type -> apic.GetLocalCommitsResponse
+	153, // 248: apic.ProtosClientApi.GetRemoteCommits:output_type -> apic.GetRemoteCommitsResponse
+	161, // 249: apic.ProtosClientApi.GetCommitDiff:output_type -> apic.GetCommitDiffResponse
+	165, // 250: apic.ProtosClientApi.ExecuteSql:output_type -> apic.ExecuteSqlResponse
+	167, // 251: apic.ProtosClientApi.CreateEpochCheckpoint:output_type -> apic.CreateEpochCheckpointResponse
+	170, // 252: apic.ProtosClientApi.ListSpaces:output_type -> apic.ListSpacesResponse
+	172, // 253: apic.ProtosClientApi.CreateSpace:output_type -> apic.CreateSpaceResponse
+	175, // 254: apic.ProtosClientApi.ListSpaceFiles:output_type -> apic.ListSpaceFilesResponse
+	177, // 255: apic.ProtosClientApi.ReadSpaceFile:output_type -> apic.ReadSpaceFileResponse
+	179, // 256: apic.ProtosClientApi.WriteSpaceFile:output_type -> apic.WriteSpaceFileResponse
+	181, // 257: apic.ProtosClientApi.CreateSpaceFolder:output_type -> apic.CreateSpaceFolderResponse
+	183, // 258: apic.ProtosClientApi.DeleteSpaceFile:output_type -> apic.DeleteSpaceFileResponse
+	185, // 259: apic.ProtosClientApi.SetFilePinPolicy:output_type -> apic.SetFilePinPolicyResponse
+	187, // 260: apic.ProtosClientApi.CreateFileShareLink:output_type -> apic.CreateFileShareLinkResponse
+	190, // 261: apic.ProtosClientApi.GetStorageSummary:output_type -> apic.GetStorageSummaryResponse
+	195, // 262: apic.ProtosClientApi.GetContinuityStatus:output_type -> apic.GetContinuityStatusResponse
+	197, // 263: apic.ProtosClientApi.CreateContinuitySnapshot:output_type -> apic.CreateContinuitySnapshotResponse
+	200, // 264: apic.ProtosClientApi.ListAppCatalog:output_type -> apic.ListAppCatalogResponse
+	203, // 265: apic.ProtosClientApi.ListAppGrants:output_type -> apic.ListAppGrantsResponse
+	205, // 266: apic.ProtosClientApi.SetAppGrant:output_type -> apic.SetAppGrantResponse
+	207, // 267: apic.ProtosClientApi.RevokeAppGrant:output_type -> apic.RevokeAppGrantResponse
+	210, // 268: apic.ProtosClientApi.ListPersonas:output_type -> apic.ListPersonasResponse
+	212, // 269: apic.ProtosClientApi.CreatePersona:output_type -> apic.CreatePersonaResponse
+	214, // 270: apic.ProtosClientApi.UpdatePersonaAutonomy:output_type -> apic.UpdatePersonaAutonomyResponse
+	219, // 271: apic.ProtosClientApi.ListChatThreads:output_type -> apic.ListChatThreadsResponse
+	221, // 272: apic.ProtosClientApi.CreateChatThread:output_type -> apic.CreateChatThreadResponse
+	223, // 273: apic.ProtosClientApi.ListChatMessages:output_type -> apic.ListChatMessagesResponse
+	225, // 274: apic.ProtosClientApi.SendChatMessage:output_type -> apic.SendChatMessageResponse
+	227, // 275: apic.ProtosClientApi.ResolveChatApproval:output_type -> apic.ResolveChatApprovalResponse
+	229, // 276: apic.ProtosClientApi.SetInstanceOSVersion:output_type -> apic.SetInstanceOSVersionResponse
+	231, // 277: apic.ProtosClientApi.PublishOSRelease:output_type -> apic.PublishOSReleaseResponse
+	194, // [194:278] is the sub-list for method output_type
+	110, // [110:194] is the sub-list for method input_type
+	110, // [110:110] is the sub-list for extension type_name
+	110, // [110:110] is the sub-list for extension extendee
+	0,   // [0:110] is the sub-list for field type_name
 }
 
 func init() { file_apic_proto_apic_proto_init() }
@@ -16521,7 +16861,7 @@ func file_apic_proto_apic_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_apic_proto_apic_proto_rawDesc), len(file_apic_proto_apic_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   237,
+			NumMessages:   241,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

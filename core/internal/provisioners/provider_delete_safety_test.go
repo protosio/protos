@@ -224,3 +224,45 @@ func TestRepeatedDeleteIsIdempotent(t *testing.T) {
 		t.Fatalf("repeat receipt event %s, want the earlier %s", again.EventID, first.EventID)
 	}
 }
+
+func TestDraftDeleteReceiptValidates(t *testing.T) {
+	f := newDeleteFixture(t)
+	draftReceipt := instanceDeleteReceiptFromPublished(f.operationID, f.identity, db.PublishedWriteReceipt{
+		Draft:   true,
+		DraftID: 7,
+		Status:  "draft",
+		Token:   f.identity.Operation.Token(),
+	})
+	if err := validateInstanceDeleteOperationReceipt(draftReceipt, f.identity, f.operationID, f.instance.ID); err != nil {
+		t.Fatalf("draft delete receipt rejected: %v", err)
+	}
+	emptyReceipt := draftReceipt
+	emptyReceipt.Draft = false
+	emptyReceipt.DraftID = 0
+	if err := validateInstanceDeleteOperationReceipt(emptyReceipt, f.identity, f.operationID, f.instance.ID); err == nil {
+		t.Fatal("expected receipt without event ID or draft ID to fail validation")
+	}
+}
+
+func TestUnmanagedInstanceSkipsProviderStatusAndDelete(t *testing.T) {
+	f := newDeleteFixture(t)
+	unmanaged := InstanceInfo{
+		ID:            db.MustNewUUIDv7(),
+		Name:          "manual-local-vm",
+		Kind:          KindLocalVM,
+		KindID:        "local-id",
+		DesiredStatus: ServerStateRunning,
+		PublicKey:     f.instance.PublicKey,
+		PublicIP:      "127.0.0.1",
+	}
+	if !IsUnmanagedInstance(unmanaged) {
+		t.Fatalf("expected KindID=%q to be treated as unmanaged", unmanaged.KindID)
+	}
+	status, err := f.manager.retrieveInstanceStatus(unmanaged)
+	if err != nil {
+		t.Fatalf("retrieveInstanceStatus on unmanaged instance failed: %v", err)
+	}
+	if status != ServerStateRunning {
+		t.Fatalf("unmanaged status = %q, want %q", status, ServerStateRunning)
+	}
+}

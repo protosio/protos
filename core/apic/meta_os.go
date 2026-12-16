@@ -627,3 +627,48 @@ func chatMessageToProto(m chat.Message) *pbApic.ChatMessage {
 	}
 	return out
 }
+
+//
+// Declarative Protos OS A/B Delta OTA Rollout
+//
+
+func (b *Backend) SetInstanceOSVersion(ctx context.Context, in *pbApic.SetInstanceOSVersionRequest) (*pbApic.SetInstanceOSVersionResponse, error) {
+	if b.protosClient == nil || b.protosClient.ProvisionerManager == nil {
+		return nil, fmt.Errorf("provisioner manager is not configured")
+	}
+	updatedIDs, confirmation, err := b.protosClient.ProvisionerManager.SetInstanceOSVersion(
+		ctx,
+		in.GetInstance(),
+		in.GetDesiredOsVersion(),
+		in.GetOsReleaseUrl(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &pbApic.SetInstanceOSVersionResponse{
+		UpdatedInstanceIds: updatedIDs,
+		Confirmation:       publishedWriteConfirmationToProto(confirmation),
+	}, nil
+}
+
+func (b *Backend) PublishOSRelease(_ context.Context, in *pbApic.PublishOSReleaseRequest) (*pbApic.PublishOSReleaseResponse, error) {
+	if b.protosClient == nil || b.protosClient.OSOTAProvider == nil {
+		return nil, fmt.Errorf("OS OTA provider is not configured")
+	}
+	sr, pubB64, err := b.protosClient.OSOTAProvider.PublishFromMeta(
+		in.GetMetaPath(),
+		in.GetPrivKeyPath(),
+		in.GetCopyChunks(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &pbApic.PublishOSReleaseResponse{
+		Version:         sr.Manifest.Version,
+		Arch:            sr.Manifest.Arch,
+		SignerPublicKey: pubB64,
+		VerityRootHash:  sr.Manifest.VerityRootHash,
+		SlotTotalBytes:  sr.Manifest.SlotTotalBytes,
+		UkiTotalBytes:   sr.Manifest.UKITotalBytes,
+	}, nil
+}

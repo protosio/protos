@@ -64,6 +64,8 @@ type InstanceInfo struct {
 	LifecycleOwnerPeerID string // immutable peer authorized to perform provider lifecycle operations
 	DesiredStatus        string
 	ReplicationPriority  int
+	DesiredOSVersion     string
+	OSReleaseURL         string
 	Location             string
 	Status               string
 	Architecture         string
@@ -100,6 +102,14 @@ func (i InstanceInfo) GetName() string {
 
 func IsDeletingInstance(instance InstanceInfo) bool {
 	return strings.EqualFold(strings.TrimSpace(instance.DesiredStatus), ServerStateDeleting)
+}
+
+// IsUnmanagedInstance reports whether an instance was admitted directly (e.g.
+// via InitInstance with KindID "local-id") and has no backing provisioner
+// managing its external power/delete lifecycle.
+func IsUnmanagedInstance(instance InstanceInfo) bool {
+	kindID := strings.TrimSpace(instance.KindID)
+	return kindID == "" || strings.EqualFold(kindID, "local-id")
 }
 
 func IsStoppedInstance(instance InstanceInfo) bool {

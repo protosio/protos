@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"strings"
 	"time"
@@ -273,6 +274,13 @@ func (m *Module) ConfigurePeers(config networkmodule.Config, peerSet networkmodu
 		log.Debug("Configuring WireGuard with zero user device peers; stale peers and routes will be removed")
 	}
 
+	localAppIPs := make(map[netip.Addr]struct{}, len(peerSet.LocalApps))
+	for _, localApp := range peerSet.LocalApps {
+		if localApp.IPv6.IsValid() && localApp.IPv6.Is6() {
+			localAppIPs[localApp.IPv6] = struct{}{}
+		}
+	}
+
 	for _, instance := range peerSet.Instances {
 		if len(instance.PublicKey) == 0 {
 			continue
@@ -304,21 +312,37 @@ func (m *Module) ConfigurePeers(config networkmodule.Config, peerSet networkmodu
 			if routeAddr == pubKeyAddr || routeAddr == config.IPv6Address {
 				continue
 			}
+			if _, isLocalApp := localAppIPs[routeAddr]; isLocalApp {
+				continue
+			}
 			routeNet := *createIPv6Net(routeAddr)
 			allowedIPs = append(allowedIPs, routeNet)
 			newRoutes = append(newRoutes, netlink.Route{Dst: &routeNet, LinkIndex: lnk.Index()})
 		}
-		keepalive := peerKeepaliveInterval()
+		var endpoint *net.UDPAddr
+		var keepalive *time.Duration
+		if shouldSetInstancePeerEndpoint(instancePublicIP, localNonWireGuardSubnets()) {
+			endpoint = &net.UDPAddr{IP: instancePublicIP, Port: wgPort}
+			ka := peerKeepaliveInterval()
+			keepalive = &ka
+		}
 		peerConf := wgtypes.PeerConfig{
 			PublicKey:                   pubKeyWG,
 			ReplaceAllowedIPs:           true,
-			Endpoint:                    &net.UDPAddr{IP: instancePublicIP, Port: wgPort},
+			Endpoint:                    endpoint,
 			AllowedIPs:                  allowedIPs,
-			PersistentKeepaliveInterval: &keepalive,
+			PersistentKeepaliveInterval: keepalive,
 		}
 
 		wgPeers = append(wgPeers, peerConf)
 	}
+
+	localAppPeers, localAppRoutes, err := buildLocalAppPeerConfigs(peerSet.LocalApps, config.IPv6Address, lnk.Index())
+	if err != nil {
+		return err
+	}
+	wgPeers = append(wgPeers, localAppPeers...)
+	newRoutes = append(newRoutes, localAppRoutes...)
 
 	for _, userDevice := range peerSet.Devices {
 		pubKeyAddr, err := ipv6AddressFromPublicKeyBase64(userDevice.PublicKey)
@@ -430,6 +454,88 @@ func (m *Module) ConfigurePeers(config networkmodule.Config, peerSet networkmodu
 
 func peerKeepaliveInterval() time.Duration {
 	return 25 * time.Second
+}
+
+func shouldSetInstancePeerEndpoint(peerIP net.IP, localSubnets []*net.IPNet) bool {
+	if peerIP == nil || peerIP.IsUnspecified() || peerIP.IsLoopback() {
+		return false
+	}
+	if peerIP.IsPrivate() || peerIP.IsLinkLocalUnicast() {
+		for _, subnet := range localSubnets {
+			if subnet != nil && subnet.Contains(peerIP) {
+				return true
+			}
+		}
+		return false
+	}
+	return true
+}
+
+func localNonWireGuardSubnets() []*net.IPNet {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+	var subnets []*net.IPNet
+	for _, iface := range ifaces {
+		if iface.Name == wireguardNetworkInterfaceName || iface.Name == bridgeNetworkInterface {
+			continue
+		}
+		if iface.Flags&net.FlagLoopback != 0 || iface.Flags&net.FlagUp == 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			if ipNet, ok := addr.(*net.IPNet); ok && ipNet != nil && ipNet.IP != nil {
+				if ipNet.IP.IsLoopback() || ipNet.IP.IsLinkLocalUnicast() {
+					continue
+				}
+				subnets = append(subnets, ipNet)
+			}
+		}
+	}
+	return subnets
+}
+
+func buildLocalAppPeerConfigs(localApps []networkmodule.LocalAppPeer, hostIPv6 netip.Addr, linkIndex int) ([]wgtypes.PeerConfig, []netlink.Route, error) {
+	if len(localApps) == 0 {
+		return nil, nil, nil
+	}
+	peers := make([]wgtypes.PeerConfig, 0, len(localApps))
+	routes := make([]netlink.Route, 0, len(localApps))
+	seenKeys := make(map[wgtypes.Key]struct{}, len(localApps))
+	for _, localApp := range localApps {
+		if !localApp.IPv6.IsValid() || !localApp.IPv6.Is6() || localApp.IPv6 == hostIPv6 {
+			continue
+		}
+		if localApp.ListenPort <= 0 || strings.TrimSpace(localApp.WGPublicKey) == "" {
+			continue
+		}
+		pubKeyWG, err := wgtypes.ParseKey(strings.TrimSpace(localApp.WGPublicKey))
+		if err != nil {
+			return nil, nil, fmt.Errorf("failed to parse WireGuard key for local app %q (%s): %w", localApp.Name, localApp.AppID, err)
+		}
+		if _, dup := seenKeys[pubKeyWG]; dup {
+			continue
+		}
+		seenKeys[pubKeyWG] = struct{}{}
+
+		appNet := *createIPv6Net(localApp.IPv6)
+		peers = append(peers, wgtypes.PeerConfig{
+			PublicKey:         pubKeyWG,
+			ReplaceAllowedIPs: true,
+			Endpoint:          &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: localApp.ListenPort},
+			AllowedIPs:        []net.IPNet{appNet},
+		})
+		routes = append(routes, netlink.Route{
+			Dst:       &appNet,
+			LinkIndex: linkIndex,
+		})
+	}
+	return peers, routes, nil
 }
 
 func activeWireGuardDevice(lnk wglink.Link) *wgtypes.Device {

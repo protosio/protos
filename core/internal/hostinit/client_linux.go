@@ -65,3 +65,75 @@ func CommitBootIfManaged(ctx context.Context, reason string) (bool, string, erro
 	}
 	return resp.GetCommitted(), resp.GetBootEntryName(), nil
 }
+
+// QueryHostOSStatusIfManaged queries protos-init for live OS version, slot, and
+// boot commit state when /run/protos-init.sock is present.
+func QueryHostOSStatusIfManaged(ctx context.Context) (HostOSStatus, error) {
+	sock := strings.TrimSpace(os.Getenv("PROTOS_HOSTINIT_SOCKET"))
+	if sock == "" {
+		sock = DefaultSocketPath
+	}
+	if _, err := os.Stat(sock); err != nil {
+		if os.IsNotExist(err) {
+			return HostOSStatus{Managed: false}, nil
+		}
+		return HostOSStatus{}, err
+	}
+	cli, conn, err := Dial(sock)
+	if err != nil {
+		return HostOSStatus{}, err
+	}
+	defer conn.Close()
+
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	resp, err := cli.HostStatus(cctx, &pb.HostStatusRequest{})
+	if err != nil {
+		return HostOSStatus{}, fmt.Errorf("HostInit.HostStatus: %w", err)
+	}
+	return HostOSStatus{
+		Managed:        true,
+		ActiveSlot:     resp.GetActiveSlot(),
+		InactiveSlot:   resp.GetInactiveSlot(),
+		OSVersion:      resp.GetOsVersion(),
+		VerityRootHash: resp.GetVerityRootHash(),
+		BootCommitted:  resp.GetBootCommitted(),
+		BootEntryName:  resp.GetBootEntryName(),
+	}, nil
+}
+
+// RequestRebootIfManaged requests a clean PID-1 reboot through protos-init.
+func RequestRebootIfManaged(ctx context.Context, reason string) error {
+	sock := strings.TrimSpace(os.Getenv("PROTOS_HOSTINIT_SOCKET"))
+	if sock == "" {
+		sock = DefaultSocketPath
+	}
+	if _, err := os.Stat(sock); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	cli, conn, err := Dial(sock)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	_, err = cli.Reboot(cctx, &pb.RebootRequest{
+		Mode:   "reboot",
+		Reason: reason,
+	})
+	if err != nil {
+		return fmt.Errorf("HostInit.Reboot: %w", err)
+	}
+	return nil
+}

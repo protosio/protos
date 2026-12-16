@@ -16,6 +16,7 @@ import (
 	pbApic "github.com/protosio/protos/apic/proto"
 	appmodule "github.com/protosio/protos/internal/app"
 	"github.com/protosio/protos/internal/db"
+	"github.com/protosio/protos/internal/hostinit"
 	"github.com/protosio/protos/internal/invitations"
 	"github.com/protosio/protos/internal/network"
 	networkmodule "github.com/protosio/protos/internal/network/module"
@@ -1007,6 +1008,8 @@ func (b *Backend) cloudInstanceToProto(instance provisioners.InstanceInfo, admin
 		AdminLastError:       admin.lastError,
 		AdminLastSeen:        admin.lastSeen,
 		PeerId:               peerID,
+		DesiredOsVersion:     instance.DesiredOSVersion,
+		OsReleaseUrl:         instance.OSReleaseURL,
 	}
 }
 
@@ -2057,6 +2060,12 @@ func (b *Backend) localRuntimeState(ctx context.Context, _ bool) (*pbApic.Runtim
 	if b.protosClient.P2PManager != nil {
 		out.PhysicalConnectedPeers = b.protosClient.P2PManager.PhysicalConnectedPeerIDs()
 	}
+	if hostStatus, hErr := hostinit.QueryHostOSStatusIfManaged(ctx); hErr == nil && hostStatus.Managed {
+		out.OsVersion = hostStatus.OSVersion
+		out.OsActiveSlot = hostStatus.ActiveSlot
+		out.OsBootCommitted = hostStatus.BootCommitted
+		out.OsVerityRootHash = hostStatus.VerityRootHash
+	}
 	applyEventReceiptMetrics(out, metrics)
 	for _, peerID := range status.RoutedPeers {
 		participating := slices.Contains(status.ParticipatingPeers, peerID)
@@ -2208,6 +2217,10 @@ func runtimeStateFromP2PProto(state *p2pproto.RuntimeState) *pbApic.RuntimeState
 		LogicalPeers:                           append([]string(nil), state.GetLogicalPeers()...),
 		LogicalPeerTarget:                      state.GetLogicalPeerTarget(),
 		PhysicalConnectedPeers:                 append([]string(nil), state.GetPhysicalConnectedPeers()...),
+		OsVersion:                              state.GetOsVersion(),
+		OsActiveSlot:                           state.GetOsActiveSlot(),
+		OsBootCommitted:                        state.GetOsBootCommitted(),
+		OsVerityRootHash:                       state.GetOsVerityRootHash(),
 	}
 	for _, peerStatus := range state.GetPeerStatuses() {
 		out.PeerStatuses = append(out.PeerStatuses, &pbApic.RuntimePeerStatus{
