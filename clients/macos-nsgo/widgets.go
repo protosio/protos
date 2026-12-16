@@ -65,8 +65,22 @@ func button(m *Model, text string, variant ui.ButtonVariant, disabled func() boo
 // buttonIcon gives the common commands their Lucide icon.
 func buttonIcon(text string) func() *core.SVG {
 	switch text {
-	case "Create", "Create organisation", "Add", "Add machine", "Deploy":
+	case "Create", "Create organisation", "Create Space", "Create Persona", "Add", "Add machine", "Deploy", "New Note", "New Folder", "New thread":
 		return lucide.Plus
+	case "Create Snapshot", "Create checkpoint":
+		return lucide.ShieldCheck
+	case "Install", "Install from Catalog":
+		return lucide.Download
+	case "Send":
+		return lucide.Send
+	case "Approve":
+		return lucide.Check
+	case "Deny":
+		return lucide.X
+	case "Save file":
+		return lucide.Check
+	case "Copy Share Link":
+		return lucide.Link
 	case "Start", "Start Host Agent":
 		return lucide.Play
 	case "Stop", "Stop Host Agent":

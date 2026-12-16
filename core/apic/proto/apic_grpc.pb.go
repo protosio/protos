@@ -76,6 +76,31 @@ const (
 	ProtosClientApi_GetRemoteCommits_FullMethodName           = "/apic.ProtosClientApi/GetRemoteCommits"
 	ProtosClientApi_GetCommitDiff_FullMethodName              = "/apic.ProtosClientApi/GetCommitDiff"
 	ProtosClientApi_ExecuteSql_FullMethodName                 = "/apic.ProtosClientApi/ExecuteSql"
+	ProtosClientApi_CreateEpochCheckpoint_FullMethodName      = "/apic.ProtosClientApi/CreateEpochCheckpoint"
+	ProtosClientApi_ListSpaces_FullMethodName                 = "/apic.ProtosClientApi/ListSpaces"
+	ProtosClientApi_CreateSpace_FullMethodName                = "/apic.ProtosClientApi/CreateSpace"
+	ProtosClientApi_ListSpaceFiles_FullMethodName             = "/apic.ProtosClientApi/ListSpaceFiles"
+	ProtosClientApi_ReadSpaceFile_FullMethodName              = "/apic.ProtosClientApi/ReadSpaceFile"
+	ProtosClientApi_WriteSpaceFile_FullMethodName             = "/apic.ProtosClientApi/WriteSpaceFile"
+	ProtosClientApi_CreateSpaceFolder_FullMethodName          = "/apic.ProtosClientApi/CreateSpaceFolder"
+	ProtosClientApi_DeleteSpaceFile_FullMethodName            = "/apic.ProtosClientApi/DeleteSpaceFile"
+	ProtosClientApi_SetFilePinPolicy_FullMethodName           = "/apic.ProtosClientApi/SetFilePinPolicy"
+	ProtosClientApi_CreateFileShareLink_FullMethodName        = "/apic.ProtosClientApi/CreateFileShareLink"
+	ProtosClientApi_GetStorageSummary_FullMethodName          = "/apic.ProtosClientApi/GetStorageSummary"
+	ProtosClientApi_GetContinuityStatus_FullMethodName        = "/apic.ProtosClientApi/GetContinuityStatus"
+	ProtosClientApi_CreateContinuitySnapshot_FullMethodName   = "/apic.ProtosClientApi/CreateContinuitySnapshot"
+	ProtosClientApi_ListAppCatalog_FullMethodName             = "/apic.ProtosClientApi/ListAppCatalog"
+	ProtosClientApi_ListAppGrants_FullMethodName              = "/apic.ProtosClientApi/ListAppGrants"
+	ProtosClientApi_SetAppGrant_FullMethodName                = "/apic.ProtosClientApi/SetAppGrant"
+	ProtosClientApi_RevokeAppGrant_FullMethodName             = "/apic.ProtosClientApi/RevokeAppGrant"
+	ProtosClientApi_ListPersonas_FullMethodName               = "/apic.ProtosClientApi/ListPersonas"
+	ProtosClientApi_CreatePersona_FullMethodName              = "/apic.ProtosClientApi/CreatePersona"
+	ProtosClientApi_UpdatePersonaAutonomy_FullMethodName      = "/apic.ProtosClientApi/UpdatePersonaAutonomy"
+	ProtosClientApi_ListChatThreads_FullMethodName            = "/apic.ProtosClientApi/ListChatThreads"
+	ProtosClientApi_CreateChatThread_FullMethodName           = "/apic.ProtosClientApi/CreateChatThread"
+	ProtosClientApi_ListChatMessages_FullMethodName           = "/apic.ProtosClientApi/ListChatMessages"
+	ProtosClientApi_SendChatMessage_FullMethodName            = "/apic.ProtosClientApi/SendChatMessage"
+	ProtosClientApi_ResolveChatApproval_FullMethodName        = "/apic.ProtosClientApi/ResolveChatApproval"
 )
 
 // ProtosClientApiClient is the client API for ProtosClientApi service.
@@ -139,6 +164,31 @@ type ProtosClientApiClient interface {
 	GetRemoteCommits(ctx context.Context, in *GetRemoteCommitsRequest, opts ...grpc.CallOption) (*GetRemoteCommitsResponse, error)
 	GetCommitDiff(ctx context.Context, in *GetCommitDiffRequest, opts ...grpc.CallOption) (*GetCommitDiffResponse, error)
 	ExecuteSql(ctx context.Context, in *ExecuteSqlRequest, opts ...grpc.CallOption) (*ExecuteSqlResponse, error)
+	CreateEpochCheckpoint(ctx context.Context, in *CreateEpochCheckpointRequest, opts ...grpc.CallOption) (*CreateEpochCheckpointResponse, error)
+	ListSpaces(ctx context.Context, in *ListSpacesRequest, opts ...grpc.CallOption) (*ListSpacesResponse, error)
+	CreateSpace(ctx context.Context, in *CreateSpaceRequest, opts ...grpc.CallOption) (*CreateSpaceResponse, error)
+	ListSpaceFiles(ctx context.Context, in *ListSpaceFilesRequest, opts ...grpc.CallOption) (*ListSpaceFilesResponse, error)
+	ReadSpaceFile(ctx context.Context, in *ReadSpaceFileRequest, opts ...grpc.CallOption) (*ReadSpaceFileResponse, error)
+	WriteSpaceFile(ctx context.Context, in *WriteSpaceFileRequest, opts ...grpc.CallOption) (*WriteSpaceFileResponse, error)
+	CreateSpaceFolder(ctx context.Context, in *CreateSpaceFolderRequest, opts ...grpc.CallOption) (*CreateSpaceFolderResponse, error)
+	DeleteSpaceFile(ctx context.Context, in *DeleteSpaceFileRequest, opts ...grpc.CallOption) (*DeleteSpaceFileResponse, error)
+	SetFilePinPolicy(ctx context.Context, in *SetFilePinPolicyRequest, opts ...grpc.CallOption) (*SetFilePinPolicyResponse, error)
+	CreateFileShareLink(ctx context.Context, in *CreateFileShareLinkRequest, opts ...grpc.CallOption) (*CreateFileShareLinkResponse, error)
+	GetStorageSummary(ctx context.Context, in *GetStorageSummaryRequest, opts ...grpc.CallOption) (*GetStorageSummaryResponse, error)
+	GetContinuityStatus(ctx context.Context, in *GetContinuityStatusRequest, opts ...grpc.CallOption) (*GetContinuityStatusResponse, error)
+	CreateContinuitySnapshot(ctx context.Context, in *CreateContinuitySnapshotRequest, opts ...grpc.CallOption) (*CreateContinuitySnapshotResponse, error)
+	ListAppCatalog(ctx context.Context, in *ListAppCatalogRequest, opts ...grpc.CallOption) (*ListAppCatalogResponse, error)
+	ListAppGrants(ctx context.Context, in *ListAppGrantsRequest, opts ...grpc.CallOption) (*ListAppGrantsResponse, error)
+	SetAppGrant(ctx context.Context, in *SetAppGrantRequest, opts ...grpc.CallOption) (*SetAppGrantResponse, error)
+	RevokeAppGrant(ctx context.Context, in *RevokeAppGrantRequest, opts ...grpc.CallOption) (*RevokeAppGrantResponse, error)
+	ListPersonas(ctx context.Context, in *ListPersonasRequest, opts ...grpc.CallOption) (*ListPersonasResponse, error)
+	CreatePersona(ctx context.Context, in *CreatePersonaRequest, opts ...grpc.CallOption) (*CreatePersonaResponse, error)
+	UpdatePersonaAutonomy(ctx context.Context, in *UpdatePersonaAutonomyRequest, opts ...grpc.CallOption) (*UpdatePersonaAutonomyResponse, error)
+	ListChatThreads(ctx context.Context, in *ListChatThreadsRequest, opts ...grpc.CallOption) (*ListChatThreadsResponse, error)
+	CreateChatThread(ctx context.Context, in *CreateChatThreadRequest, opts ...grpc.CallOption) (*CreateChatThreadResponse, error)
+	ListChatMessages(ctx context.Context, in *ListChatMessagesRequest, opts ...grpc.CallOption) (*ListChatMessagesResponse, error)
+	SendChatMessage(ctx context.Context, in *SendChatMessageRequest, opts ...grpc.CallOption) (*SendChatMessageResponse, error)
+	ResolveChatApproval(ctx context.Context, in *ResolveChatApprovalRequest, opts ...grpc.CallOption) (*ResolveChatApprovalResponse, error)
 }
 
 type protosClientApiClient struct {
@@ -737,6 +787,256 @@ func (c *protosClientApiClient) ExecuteSql(ctx context.Context, in *ExecuteSqlRe
 	return out, nil
 }
 
+func (c *protosClientApiClient) CreateEpochCheckpoint(ctx context.Context, in *CreateEpochCheckpointRequest, opts ...grpc.CallOption) (*CreateEpochCheckpointResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateEpochCheckpointResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_CreateEpochCheckpoint_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) ListSpaces(ctx context.Context, in *ListSpacesRequest, opts ...grpc.CallOption) (*ListSpacesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSpacesResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_ListSpaces_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) CreateSpace(ctx context.Context, in *CreateSpaceRequest, opts ...grpc.CallOption) (*CreateSpaceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateSpaceResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_CreateSpace_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) ListSpaceFiles(ctx context.Context, in *ListSpaceFilesRequest, opts ...grpc.CallOption) (*ListSpaceFilesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSpaceFilesResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_ListSpaceFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) ReadSpaceFile(ctx context.Context, in *ReadSpaceFileRequest, opts ...grpc.CallOption) (*ReadSpaceFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReadSpaceFileResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_ReadSpaceFile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) WriteSpaceFile(ctx context.Context, in *WriteSpaceFileRequest, opts ...grpc.CallOption) (*WriteSpaceFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WriteSpaceFileResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_WriteSpaceFile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) CreateSpaceFolder(ctx context.Context, in *CreateSpaceFolderRequest, opts ...grpc.CallOption) (*CreateSpaceFolderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateSpaceFolderResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_CreateSpaceFolder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) DeleteSpaceFile(ctx context.Context, in *DeleteSpaceFileRequest, opts ...grpc.CallOption) (*DeleteSpaceFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteSpaceFileResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_DeleteSpaceFile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) SetFilePinPolicy(ctx context.Context, in *SetFilePinPolicyRequest, opts ...grpc.CallOption) (*SetFilePinPolicyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetFilePinPolicyResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_SetFilePinPolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) CreateFileShareLink(ctx context.Context, in *CreateFileShareLinkRequest, opts ...grpc.CallOption) (*CreateFileShareLinkResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateFileShareLinkResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_CreateFileShareLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) GetStorageSummary(ctx context.Context, in *GetStorageSummaryRequest, opts ...grpc.CallOption) (*GetStorageSummaryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetStorageSummaryResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_GetStorageSummary_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) GetContinuityStatus(ctx context.Context, in *GetContinuityStatusRequest, opts ...grpc.CallOption) (*GetContinuityStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetContinuityStatusResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_GetContinuityStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) CreateContinuitySnapshot(ctx context.Context, in *CreateContinuitySnapshotRequest, opts ...grpc.CallOption) (*CreateContinuitySnapshotResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateContinuitySnapshotResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_CreateContinuitySnapshot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) ListAppCatalog(ctx context.Context, in *ListAppCatalogRequest, opts ...grpc.CallOption) (*ListAppCatalogResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAppCatalogResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_ListAppCatalog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) ListAppGrants(ctx context.Context, in *ListAppGrantsRequest, opts ...grpc.CallOption) (*ListAppGrantsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAppGrantsResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_ListAppGrants_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) SetAppGrant(ctx context.Context, in *SetAppGrantRequest, opts ...grpc.CallOption) (*SetAppGrantResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetAppGrantResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_SetAppGrant_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) RevokeAppGrant(ctx context.Context, in *RevokeAppGrantRequest, opts ...grpc.CallOption) (*RevokeAppGrantResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeAppGrantResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_RevokeAppGrant_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) ListPersonas(ctx context.Context, in *ListPersonasRequest, opts ...grpc.CallOption) (*ListPersonasResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPersonasResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_ListPersonas_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) CreatePersona(ctx context.Context, in *CreatePersonaRequest, opts ...grpc.CallOption) (*CreatePersonaResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreatePersonaResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_CreatePersona_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) UpdatePersonaAutonomy(ctx context.Context, in *UpdatePersonaAutonomyRequest, opts ...grpc.CallOption) (*UpdatePersonaAutonomyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdatePersonaAutonomyResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_UpdatePersonaAutonomy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) ListChatThreads(ctx context.Context, in *ListChatThreadsRequest, opts ...grpc.CallOption) (*ListChatThreadsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListChatThreadsResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_ListChatThreads_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) CreateChatThread(ctx context.Context, in *CreateChatThreadRequest, opts ...grpc.CallOption) (*CreateChatThreadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateChatThreadResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_CreateChatThread_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) ListChatMessages(ctx context.Context, in *ListChatMessagesRequest, opts ...grpc.CallOption) (*ListChatMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListChatMessagesResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_ListChatMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) SendChatMessage(ctx context.Context, in *SendChatMessageRequest, opts ...grpc.CallOption) (*SendChatMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendChatMessageResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_SendChatMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *protosClientApiClient) ResolveChatApproval(ctx context.Context, in *ResolveChatApprovalRequest, opts ...grpc.CallOption) (*ResolveChatApprovalResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolveChatApprovalResponse)
+	err := c.cc.Invoke(ctx, ProtosClientApi_ResolveChatApproval_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProtosClientApiServer is the server API for ProtosClientApi service.
 // All implementations should embed UnimplementedProtosClientApiServer
 // for forward compatibility.
@@ -798,6 +1098,31 @@ type ProtosClientApiServer interface {
 	GetRemoteCommits(context.Context, *GetRemoteCommitsRequest) (*GetRemoteCommitsResponse, error)
 	GetCommitDiff(context.Context, *GetCommitDiffRequest) (*GetCommitDiffResponse, error)
 	ExecuteSql(context.Context, *ExecuteSqlRequest) (*ExecuteSqlResponse, error)
+	CreateEpochCheckpoint(context.Context, *CreateEpochCheckpointRequest) (*CreateEpochCheckpointResponse, error)
+	ListSpaces(context.Context, *ListSpacesRequest) (*ListSpacesResponse, error)
+	CreateSpace(context.Context, *CreateSpaceRequest) (*CreateSpaceResponse, error)
+	ListSpaceFiles(context.Context, *ListSpaceFilesRequest) (*ListSpaceFilesResponse, error)
+	ReadSpaceFile(context.Context, *ReadSpaceFileRequest) (*ReadSpaceFileResponse, error)
+	WriteSpaceFile(context.Context, *WriteSpaceFileRequest) (*WriteSpaceFileResponse, error)
+	CreateSpaceFolder(context.Context, *CreateSpaceFolderRequest) (*CreateSpaceFolderResponse, error)
+	DeleteSpaceFile(context.Context, *DeleteSpaceFileRequest) (*DeleteSpaceFileResponse, error)
+	SetFilePinPolicy(context.Context, *SetFilePinPolicyRequest) (*SetFilePinPolicyResponse, error)
+	CreateFileShareLink(context.Context, *CreateFileShareLinkRequest) (*CreateFileShareLinkResponse, error)
+	GetStorageSummary(context.Context, *GetStorageSummaryRequest) (*GetStorageSummaryResponse, error)
+	GetContinuityStatus(context.Context, *GetContinuityStatusRequest) (*GetContinuityStatusResponse, error)
+	CreateContinuitySnapshot(context.Context, *CreateContinuitySnapshotRequest) (*CreateContinuitySnapshotResponse, error)
+	ListAppCatalog(context.Context, *ListAppCatalogRequest) (*ListAppCatalogResponse, error)
+	ListAppGrants(context.Context, *ListAppGrantsRequest) (*ListAppGrantsResponse, error)
+	SetAppGrant(context.Context, *SetAppGrantRequest) (*SetAppGrantResponse, error)
+	RevokeAppGrant(context.Context, *RevokeAppGrantRequest) (*RevokeAppGrantResponse, error)
+	ListPersonas(context.Context, *ListPersonasRequest) (*ListPersonasResponse, error)
+	CreatePersona(context.Context, *CreatePersonaRequest) (*CreatePersonaResponse, error)
+	UpdatePersonaAutonomy(context.Context, *UpdatePersonaAutonomyRequest) (*UpdatePersonaAutonomyResponse, error)
+	ListChatThreads(context.Context, *ListChatThreadsRequest) (*ListChatThreadsResponse, error)
+	CreateChatThread(context.Context, *CreateChatThreadRequest) (*CreateChatThreadResponse, error)
+	ListChatMessages(context.Context, *ListChatMessagesRequest) (*ListChatMessagesResponse, error)
+	SendChatMessage(context.Context, *SendChatMessageRequest) (*SendChatMessageResponse, error)
+	ResolveChatApproval(context.Context, *ResolveChatApprovalRequest) (*ResolveChatApprovalResponse, error)
 }
 
 // UnimplementedProtosClientApiServer should be embedded to have
@@ -977,6 +1302,81 @@ func (UnimplementedProtosClientApiServer) GetCommitDiff(context.Context, *GetCom
 }
 func (UnimplementedProtosClientApiServer) ExecuteSql(context.Context, *ExecuteSqlRequest) (*ExecuteSqlResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ExecuteSql not implemented")
+}
+func (UnimplementedProtosClientApiServer) CreateEpochCheckpoint(context.Context, *CreateEpochCheckpointRequest) (*CreateEpochCheckpointResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateEpochCheckpoint not implemented")
+}
+func (UnimplementedProtosClientApiServer) ListSpaces(context.Context, *ListSpacesRequest) (*ListSpacesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSpaces not implemented")
+}
+func (UnimplementedProtosClientApiServer) CreateSpace(context.Context, *CreateSpaceRequest) (*CreateSpaceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateSpace not implemented")
+}
+func (UnimplementedProtosClientApiServer) ListSpaceFiles(context.Context, *ListSpaceFilesRequest) (*ListSpaceFilesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSpaceFiles not implemented")
+}
+func (UnimplementedProtosClientApiServer) ReadSpaceFile(context.Context, *ReadSpaceFileRequest) (*ReadSpaceFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReadSpaceFile not implemented")
+}
+func (UnimplementedProtosClientApiServer) WriteSpaceFile(context.Context, *WriteSpaceFileRequest) (*WriteSpaceFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WriteSpaceFile not implemented")
+}
+func (UnimplementedProtosClientApiServer) CreateSpaceFolder(context.Context, *CreateSpaceFolderRequest) (*CreateSpaceFolderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateSpaceFolder not implemented")
+}
+func (UnimplementedProtosClientApiServer) DeleteSpaceFile(context.Context, *DeleteSpaceFileRequest) (*DeleteSpaceFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteSpaceFile not implemented")
+}
+func (UnimplementedProtosClientApiServer) SetFilePinPolicy(context.Context, *SetFilePinPolicyRequest) (*SetFilePinPolicyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetFilePinPolicy not implemented")
+}
+func (UnimplementedProtosClientApiServer) CreateFileShareLink(context.Context, *CreateFileShareLinkRequest) (*CreateFileShareLinkResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateFileShareLink not implemented")
+}
+func (UnimplementedProtosClientApiServer) GetStorageSummary(context.Context, *GetStorageSummaryRequest) (*GetStorageSummaryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetStorageSummary not implemented")
+}
+func (UnimplementedProtosClientApiServer) GetContinuityStatus(context.Context, *GetContinuityStatusRequest) (*GetContinuityStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetContinuityStatus not implemented")
+}
+func (UnimplementedProtosClientApiServer) CreateContinuitySnapshot(context.Context, *CreateContinuitySnapshotRequest) (*CreateContinuitySnapshotResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateContinuitySnapshot not implemented")
+}
+func (UnimplementedProtosClientApiServer) ListAppCatalog(context.Context, *ListAppCatalogRequest) (*ListAppCatalogResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAppCatalog not implemented")
+}
+func (UnimplementedProtosClientApiServer) ListAppGrants(context.Context, *ListAppGrantsRequest) (*ListAppGrantsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAppGrants not implemented")
+}
+func (UnimplementedProtosClientApiServer) SetAppGrant(context.Context, *SetAppGrantRequest) (*SetAppGrantResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetAppGrant not implemented")
+}
+func (UnimplementedProtosClientApiServer) RevokeAppGrant(context.Context, *RevokeAppGrantRequest) (*RevokeAppGrantResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeAppGrant not implemented")
+}
+func (UnimplementedProtosClientApiServer) ListPersonas(context.Context, *ListPersonasRequest) (*ListPersonasResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPersonas not implemented")
+}
+func (UnimplementedProtosClientApiServer) CreatePersona(context.Context, *CreatePersonaRequest) (*CreatePersonaResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreatePersona not implemented")
+}
+func (UnimplementedProtosClientApiServer) UpdatePersonaAutonomy(context.Context, *UpdatePersonaAutonomyRequest) (*UpdatePersonaAutonomyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdatePersonaAutonomy not implemented")
+}
+func (UnimplementedProtosClientApiServer) ListChatThreads(context.Context, *ListChatThreadsRequest) (*ListChatThreadsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListChatThreads not implemented")
+}
+func (UnimplementedProtosClientApiServer) CreateChatThread(context.Context, *CreateChatThreadRequest) (*CreateChatThreadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateChatThread not implemented")
+}
+func (UnimplementedProtosClientApiServer) ListChatMessages(context.Context, *ListChatMessagesRequest) (*ListChatMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListChatMessages not implemented")
+}
+func (UnimplementedProtosClientApiServer) SendChatMessage(context.Context, *SendChatMessageRequest) (*SendChatMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendChatMessage not implemented")
+}
+func (UnimplementedProtosClientApiServer) ResolveChatApproval(context.Context, *ResolveChatApprovalRequest) (*ResolveChatApprovalResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolveChatApproval not implemented")
 }
 func (UnimplementedProtosClientApiServer) testEmbeddedByValue() {}
 
@@ -2010,6 +2410,456 @@ func _ProtosClientApi_ExecuteSql_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProtosClientApi_CreateEpochCheckpoint_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateEpochCheckpointRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).CreateEpochCheckpoint(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_CreateEpochCheckpoint_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).CreateEpochCheckpoint(ctx, req.(*CreateEpochCheckpointRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_ListSpaces_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSpacesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).ListSpaces(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_ListSpaces_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).ListSpaces(ctx, req.(*ListSpacesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_CreateSpace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateSpaceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).CreateSpace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_CreateSpace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).CreateSpace(ctx, req.(*CreateSpaceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_ListSpaceFiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSpaceFilesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).ListSpaceFiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_ListSpaceFiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).ListSpaceFiles(ctx, req.(*ListSpaceFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_ReadSpaceFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReadSpaceFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).ReadSpaceFile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_ReadSpaceFile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).ReadSpaceFile(ctx, req.(*ReadSpaceFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_WriteSpaceFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WriteSpaceFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).WriteSpaceFile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_WriteSpaceFile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).WriteSpaceFile(ctx, req.(*WriteSpaceFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_CreateSpaceFolder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateSpaceFolderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).CreateSpaceFolder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_CreateSpaceFolder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).CreateSpaceFolder(ctx, req.(*CreateSpaceFolderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_DeleteSpaceFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteSpaceFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).DeleteSpaceFile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_DeleteSpaceFile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).DeleteSpaceFile(ctx, req.(*DeleteSpaceFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_SetFilePinPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetFilePinPolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).SetFilePinPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_SetFilePinPolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).SetFilePinPolicy(ctx, req.(*SetFilePinPolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_CreateFileShareLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateFileShareLinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).CreateFileShareLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_CreateFileShareLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).CreateFileShareLink(ctx, req.(*CreateFileShareLinkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_GetStorageSummary_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetStorageSummaryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).GetStorageSummary(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_GetStorageSummary_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).GetStorageSummary(ctx, req.(*GetStorageSummaryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_GetContinuityStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetContinuityStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).GetContinuityStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_GetContinuityStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).GetContinuityStatus(ctx, req.(*GetContinuityStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_CreateContinuitySnapshot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateContinuitySnapshotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).CreateContinuitySnapshot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_CreateContinuitySnapshot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).CreateContinuitySnapshot(ctx, req.(*CreateContinuitySnapshotRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_ListAppCatalog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAppCatalogRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).ListAppCatalog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_ListAppCatalog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).ListAppCatalog(ctx, req.(*ListAppCatalogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_ListAppGrants_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAppGrantsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).ListAppGrants(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_ListAppGrants_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).ListAppGrants(ctx, req.(*ListAppGrantsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_SetAppGrant_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetAppGrantRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).SetAppGrant(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_SetAppGrant_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).SetAppGrant(ctx, req.(*SetAppGrantRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_RevokeAppGrant_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeAppGrantRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).RevokeAppGrant(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_RevokeAppGrant_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).RevokeAppGrant(ctx, req.(*RevokeAppGrantRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_ListPersonas_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPersonasRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).ListPersonas(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_ListPersonas_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).ListPersonas(ctx, req.(*ListPersonasRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_CreatePersona_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreatePersonaRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).CreatePersona(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_CreatePersona_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).CreatePersona(ctx, req.(*CreatePersonaRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_UpdatePersonaAutonomy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePersonaAutonomyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).UpdatePersonaAutonomy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_UpdatePersonaAutonomy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).UpdatePersonaAutonomy(ctx, req.(*UpdatePersonaAutonomyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_ListChatThreads_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListChatThreadsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).ListChatThreads(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_ListChatThreads_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).ListChatThreads(ctx, req.(*ListChatThreadsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_CreateChatThread_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateChatThreadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).CreateChatThread(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_CreateChatThread_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).CreateChatThread(ctx, req.(*CreateChatThreadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_ListChatMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListChatMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).ListChatMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_ListChatMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).ListChatMessages(ctx, req.(*ListChatMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_SendChatMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendChatMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).SendChatMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_SendChatMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).SendChatMessage(ctx, req.(*SendChatMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProtosClientApi_ResolveChatApproval_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveChatApprovalRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProtosClientApiServer).ResolveChatApproval(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProtosClientApi_ResolveChatApproval_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProtosClientApiServer).ResolveChatApproval(ctx, req.(*ResolveChatApprovalRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProtosClientApi_ServiceDesc is the grpc.ServiceDesc for ProtosClientApi service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2236,6 +3086,106 @@ var ProtosClientApi_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ExecuteSql",
 			Handler:    _ProtosClientApi_ExecuteSql_Handler,
+		},
+		{
+			MethodName: "CreateEpochCheckpoint",
+			Handler:    _ProtosClientApi_CreateEpochCheckpoint_Handler,
+		},
+		{
+			MethodName: "ListSpaces",
+			Handler:    _ProtosClientApi_ListSpaces_Handler,
+		},
+		{
+			MethodName: "CreateSpace",
+			Handler:    _ProtosClientApi_CreateSpace_Handler,
+		},
+		{
+			MethodName: "ListSpaceFiles",
+			Handler:    _ProtosClientApi_ListSpaceFiles_Handler,
+		},
+		{
+			MethodName: "ReadSpaceFile",
+			Handler:    _ProtosClientApi_ReadSpaceFile_Handler,
+		},
+		{
+			MethodName: "WriteSpaceFile",
+			Handler:    _ProtosClientApi_WriteSpaceFile_Handler,
+		},
+		{
+			MethodName: "CreateSpaceFolder",
+			Handler:    _ProtosClientApi_CreateSpaceFolder_Handler,
+		},
+		{
+			MethodName: "DeleteSpaceFile",
+			Handler:    _ProtosClientApi_DeleteSpaceFile_Handler,
+		},
+		{
+			MethodName: "SetFilePinPolicy",
+			Handler:    _ProtosClientApi_SetFilePinPolicy_Handler,
+		},
+		{
+			MethodName: "CreateFileShareLink",
+			Handler:    _ProtosClientApi_CreateFileShareLink_Handler,
+		},
+		{
+			MethodName: "GetStorageSummary",
+			Handler:    _ProtosClientApi_GetStorageSummary_Handler,
+		},
+		{
+			MethodName: "GetContinuityStatus",
+			Handler:    _ProtosClientApi_GetContinuityStatus_Handler,
+		},
+		{
+			MethodName: "CreateContinuitySnapshot",
+			Handler:    _ProtosClientApi_CreateContinuitySnapshot_Handler,
+		},
+		{
+			MethodName: "ListAppCatalog",
+			Handler:    _ProtosClientApi_ListAppCatalog_Handler,
+		},
+		{
+			MethodName: "ListAppGrants",
+			Handler:    _ProtosClientApi_ListAppGrants_Handler,
+		},
+		{
+			MethodName: "SetAppGrant",
+			Handler:    _ProtosClientApi_SetAppGrant_Handler,
+		},
+		{
+			MethodName: "RevokeAppGrant",
+			Handler:    _ProtosClientApi_RevokeAppGrant_Handler,
+		},
+		{
+			MethodName: "ListPersonas",
+			Handler:    _ProtosClientApi_ListPersonas_Handler,
+		},
+		{
+			MethodName: "CreatePersona",
+			Handler:    _ProtosClientApi_CreatePersona_Handler,
+		},
+		{
+			MethodName: "UpdatePersonaAutonomy",
+			Handler:    _ProtosClientApi_UpdatePersonaAutonomy_Handler,
+		},
+		{
+			MethodName: "ListChatThreads",
+			Handler:    _ProtosClientApi_ListChatThreads_Handler,
+		},
+		{
+			MethodName: "CreateChatThread",
+			Handler:    _ProtosClientApi_CreateChatThread_Handler,
+		},
+		{
+			MethodName: "ListChatMessages",
+			Handler:    _ProtosClientApi_ListChatMessages_Handler,
+		},
+		{
+			MethodName: "SendChatMessage",
+			Handler:    _ProtosClientApi_SendChatMessage_Handler,
+		},
+		{
+			MethodName: "ResolveChatApproval",
+			Handler:    _ProtosClientApi_ResolveChatApproval_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

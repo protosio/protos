@@ -12,9 +12,56 @@ import (
 	pbApic "github.com/protosio/protos/apic/proto"
 )
 
-// machinesView shows each machine as a card with its state, sync health and
-// apps, beside an inspector with its lifecycle actions and details.
+// machinesView unifies Machines, Cloud Accounts (Providers), and Mesh & Exit
+// under a single Compute & State destination.
 func machinesView(cx *core.Scope, m *Model) core.Node {
+	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(0), MinHeight: core.Pt(0)}, Children: []core.Node{
+		core.View{Style: core.Style{Padding: core.Edges{Top: 14, Left: 20, Right: 20, Bottom: 8}}, Children: []core.Node{
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				tabs := []kv{{"machines", "Machines"}, {"providers", "Cloud Accounts"}}
+				if m.SupportsNetwork() {
+					tabs = append(tabs, kv{"mesh", "Mesh & Exit"})
+				}
+				var right []core.Node
+				switch m.MachinesTab.Get() {
+				case "providers":
+					right = append(right, button(m, "Add provider", ui.ButtonPrimary, nil, func() { m.ProviderOpen.Set(true) }))
+				case "machines":
+					right = append(right, button(m, "Add machine", ui.ButtonPrimary, nil, func() { m.DeployOpen.Set(true) }))
+				}
+				return toolbarRow([]core.Node{
+					segmented(tabs, m.MachinesTab, nil, func(v string) {
+						switch v {
+						case "providers":
+							m.Run(m.refreshProvisioners)
+						case "mesh":
+							if m.SupportsNetwork() {
+								m.Run(m.refreshNetworkFor("", true, m.NetworkEnabled()))
+							}
+						default:
+							m.Run(m.refreshInstances)
+						}
+					}),
+				}, right...)
+			}),
+		}},
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			switch m.MachinesTab.Get() {
+			case "providers":
+				return provisionersView(cx, m)
+			case "mesh":
+				if m.SupportsNetwork() {
+					return networkView(cx, m)
+				}
+			}
+			return machinesGridView(cx, m)
+		}),
+		deploySheet(m),
+		providerSheet(m),
+	}}
+}
+
+func machinesGridView(cx *core.Scope, m *Model) core.Node {
 	detailOf := sig[*pbApic.CloudInstance](cx, nil)
 	loadingFor := core.NewSignal(cx, "")
 
@@ -141,12 +188,12 @@ func machinesView(cx *core.Scope, m *Model) core.Node {
 	})
 
 	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(0), MinHeight: core.Pt(0)}, Children: []core.Node{
-		core.View{Style: core.Style{Padding: core.Edges{Top: 14, Left: 20, Right: 20, Bottom: 8}}, Children: []core.Node{
-			toolbarRow([]core.Node{caption(cx, func() string { return machineSummary(m.Instances.Get()) })},
-				button(m, "Add machine", ui.ButtonPrimary, nil, func() { m.DeployOpen.Set(true) })),
+		core.Show{When: func() bool { return len(m.Instances.Get()) > 0 }, Then: func(cx *core.Scope) core.Node {
+			return core.View{Style: core.Style{Padding: core.Edges{Left: 20, Right: 20, Bottom: 6}}, Children: []core.Node{
+				caption(cx, func() string { return machineSummary(m.Instances.Get()) }),
+			}}
 		}},
 		split(cx, scrollBody(0, core.View{TestID: "instances", Children: []core.Node{grid}}), inspector, 380),
-		deploySheet(m),
 	}}
 }
 
@@ -399,7 +446,8 @@ func deploySheet(m *Model) core.Node {
 					core.Show{When: func() bool { return !hasOptions(fields()["cloud_name"]) }, Then: func(cx *core.Scope) core.Node {
 						return button(m, "Add a provider", ui.ButtonOutline, nil, func() {
 							m.DeployOpen.Set(false)
-							m.Select(SectionProviders)
+							m.MachinesTab.Set("providers")
+							m.Select(SectionMachines)
 							m.ProviderOpen.Set(true)
 						})
 					}},

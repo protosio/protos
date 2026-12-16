@@ -2,9 +2,12 @@ module github.com/protosio/protos/clients/macos-nsgo
 
 go 1.27.3
 
+toolchain go1.27.4
+
 require (
 	github.com/nsgo-dev/nsgo v0.3.0
 	github.com/protosio/protos v0.0.0
+	google.golang.org/protobuf v1.36.12
 )
 
 require (
@@ -60,6 +63,7 @@ require (
 	github.com/bokwoon95/sq v0.5.1 // indirect
 	github.com/bramvdbogaerde/go-scp v1.6.0 // indirect
 	github.com/campoy/embedmd v1.0.0 // indirect
+	github.com/cedar-policy/cedar-go v1.6.1 // indirect
 	github.com/cenkalti/backoff v2.2.1+incompatible // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
@@ -88,13 +92,13 @@ require (
 	github.com/dennwc/ioctl v1.0.1 // indirect
 	github.com/distribution/reference v0.6.0 // indirect
 	github.com/dolthub/aws-sdk-go-ini-parser v0.0.0-20250305001723-2821c37f6c12 // indirect
-	github.com/dolthub/eventsapi_schema v0.0.0-20260715220557-d9b4a1c6b4d4 // indirect
-	github.com/dolthub/file-locks v0.1.1 // indirect
+	github.com/dolthub/eventsapi_schema v0.0.0-20261119125135-6b30707d614f // indirect
+	github.com/dolthub/file-locks v0.1.2 // indirect
 	github.com/dolthub/flatbuffers/v23 v23.3.3-dh.2 // indirect
 	github.com/dolthub/go-icu-regex v0.0.0-20260610153742-72563bc7ca83 // indirect
 	github.com/dolthub/gozstd v0.0.0-20240423170813-23a2903bca63 // indirect
-	github.com/dolthub/jsonpath v0.0.2-0.20260807003725-336cd89c1c76 // indirect
-	github.com/dolthub/vitess v0.0.0-20261007222241-441dd42e89d4 // indirect
+	github.com/dolthub/jsonpath v0.0.2-0.20261106005357-131d88a5ca62 // indirect
+	github.com/dolthub/vitess v0.0.0-20261210235744-666984e1c6e4 // indirect
 	github.com/dunglas/httpsfv v1.1.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
@@ -110,8 +114,8 @@ require (
 	github.com/gabriel-vasile/mimetype v1.4.13 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect
 	github.com/gdamore/tcell/v3 v3.6.0 // indirect
-	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
-	github.com/go-logr/logr v1.4.3 // indirect
+	github.com/go-jose/go-jose/v4 v4.1.6 // indirect
+	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/go-playground/locales v0.14.1 // indirect
@@ -145,7 +149,7 @@ require (
 	github.com/jsimonetti/rtnetlink v1.4.2 // indirect
 	github.com/juju/gnuflag v1.0.0 // indirect
 	github.com/kch42/buzhash v0.0.0-20160816060738-9bdec3dec7c6 // indirect
-	github.com/klauspost/compress v1.18.6 // indirect
+	github.com/klauspost/compress v1.18.7 // indirect
 	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
 	github.com/koron/go-ssdp v0.9.0 // indirect
 	github.com/kylelemons/godebug v1.1.0 // indirect
@@ -194,9 +198,9 @@ require (
 	github.com/multiformats/go-varint v0.1.0 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/nsgo-dev/goja v0.1.0-nsgo.2.0.20261122032045-fee2b34506fc // indirect
-	github.com/nustiueudinastea/dolt/go v0.0.0-20261126100845-54be7d808ae4 // indirect
-	github.com/nustiueudinastea/go-mysql-server v0.0.0-20261126064646-b409ffb1e79c // indirect
-	github.com/nustiueudinastea/swarmion v0.0.0-20261126135845-c113bd97570c // indirect
+	github.com/nustiueudinastea/dolt/go v0.0.0-20261211082857-076542e180a8 // indirect
+	github.com/nustiueudinastea/go-mysql-server v0.0.0-20261211082505-dd2514532f80 // indirect
+	github.com/nustiueudinastea/swarmion v0.0.0 // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/opencontainers/runtime-spec v1.3.0 // indirect
@@ -254,17 +258,19 @@ require (
 	github.com/youmark/pkcs8 v0.0.0-20240726163527-a2c0da244d78 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
+	github.com/zeebo/blake3 v0.2.5-0.20261020032212-28a397d2ee4c // indirect
 	github.com/zeebo/xxh3 v1.1.0 // indirect
 	go.opencensus.io v0.24.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/contrib/detectors/gcp v1.44.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.68.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.68.0 // indirect
-	go.opentelemetry.io/otel v1.44.0 // indirect
-	go.opentelemetry.io/otel/metric v1.44.0 // indirect
+	go.opentelemetry.io/otel v1.47.0 // indirect
+	go.opentelemetry.io/otel/log v1.47.0 // indirect
+	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/sdk v1.44.0 // indirect
 	go.opentelemetry.io/otel/sdk/metric v1.44.0 // indirect
-	go.opentelemetry.io/otel/trace v1.44.0 // indirect
+	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.uber.org/dig v1.19.0 // indirect
 	go.uber.org/fx v1.24.0 // indirect
 	go.uber.org/mock v0.6.0 // indirect
@@ -294,22 +300,24 @@ require (
 	google.golang.org/genproto/googleapis/api v0.0.0-20260526163538-3dc84a4a5aaa // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa // indirect
 	google.golang.org/grpc v1.83.2 // indirect
-	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/go-jose/go-jose.v2 v2.6.3 // indirect
 	gopkg.in/src-d/go-errors.v1 v1.0.0 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	lukechampine.com/blake3 v1.4.1 // indirect
 	rsc.io/qr v0.2.0 // indirect
+	swarmfs v0.0.0 // indirect
 )
 
 // The core is linked from this checkout. Its own replace directives do not
 // apply to a consuming module, so they are repeated here.
 replace (
+	github.com/nustiueudinastea/swarmion => ../../../swarmion
 	github.com/protosio/protos => ../../core
 	github.com/protosio/protos/network/modules/ipc => ../../core/network/modules/ipc
 	github.com/protosio/protos/network/modules/networkextension => ../../core/network/modules/networkextension
 	github.com/protosio/protos/network/modules/wireguard => ../../core/network/modules/wireguard
+	swarmfs => ../../../swarmfs
 )
 
 tool github.com/nsgo-dev/nsgo/cmd/nsgo

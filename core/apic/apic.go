@@ -12,7 +12,9 @@ import (
 
 	pbApic "github.com/protosio/protos/apic/proto"
 	"github.com/protosio/protos/internal/app"
+	"github.com/protosio/protos/internal/chat"
 	"github.com/protosio/protos/internal/db"
+	"github.com/protosio/protos/internal/files"
 	"github.com/protosio/protos/internal/invitations"
 	"github.com/protosio/protos/internal/network"
 	networkmodule "github.com/protosio/protos/internal/network/module"
@@ -20,6 +22,7 @@ import (
 	"github.com/protosio/protos/internal/pcrypto"
 	"github.com/protosio/protos/internal/provisioners"
 	"github.com/protosio/protos/internal/release"
+	"github.com/protosio/protos/internal/spaces"
 	"github.com/protosio/protos/internal/tasks"
 	"github.com/protosio/protos/internal/user"
 	"github.com/protosio/protos/internal/util"
@@ -54,6 +57,9 @@ type Services struct {
 	ProvisionerManager *provisioners.Manager
 	P2PManager         *p2p.P2P
 	TaskManager        *tasks.Manager
+	FilesManager       *files.Manager
+	SpacesManager      *spaces.Manager
+	ChatManager        *chat.Manager
 	Invites            *invitations.Manager
 	CanProvision       bool
 	WorkDir            string

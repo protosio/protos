@@ -16,54 +16,61 @@ import (
 	pbApic "github.com/protosio/protos/apic/proto"
 )
 
-// Section is a sidebar destination. The main places come first, then the
-// operator plumbing under System.
+// Section is a sidebar destination. Everyday spaces come first, followed by
+// Compute & State, and finally operator plumbing tucked inside System Inspector.
 type Section string
 
 const (
 	SectionHome        Section = "home"
+	SectionChat        Section = "chat"
 	SectionApps        Section = "apps"
-	SectionMachines    Section = "machines"
+	SectionFiles       Section = "files"
 	SectionPeople      Section = "people"
-	SectionNetwork     Section = "network"
+	SectionMachines    Section = "machines"
+	SectionContinuity  Section = "continuity"
+	SectionHistory     Section = "history"
 	SectionActivity    Section = "activity"
-	SectionSync        Section = "sync"
-	SectionProviders   Section = "providers"
 	SectionReleases    Section = "releases"
 	SectionDiagnostics Section = "diagnostics"
 )
 
-// mainSections are the everyday places; systemSections the plumbing.
 var (
-	mainSections   = []Section{SectionHome, SectionApps, SectionMachines, SectionPeople, SectionNetwork}
-	systemSections = []Section{SectionActivity, SectionSync, SectionProviders, SectionReleases, SectionDiagnostics}
-	allSections    = append(slices.Clone(mainSections), systemSections...)
+	mainSections      = []Section{SectionHome, SectionChat, SectionApps, SectionFiles, SectionPeople}
+	computeSections   = []Section{SectionMachines, SectionContinuity, SectionHistory}
+	inspectorSections = []Section{SectionActivity, SectionReleases, SectionDiagnostics}
+	allSections       = append(append(slices.Clone(mainSections), computeSections...), inspectorSections...)
 )
 
 func (s Section) Label() string {
 	switch s {
 	case SectionHome:
 		return "Home"
+	case SectionChat:
+		return "Chat & Agents"
 	case SectionApps:
 		return "Apps"
-	case SectionMachines:
-		return "Machines"
+	case SectionFiles:
+		return "Files"
 	case SectionPeople:
-		return "People"
-	case SectionNetwork:
-		return "Network"
+		return "People & Personas"
+	case SectionMachines:
+		return "Machines & Mesh"
+	case SectionContinuity:
+		return "Continuity"
+	case SectionHistory:
+		return "History"
 	case SectionActivity:
 		return "Activity"
-	case SectionSync:
-		return "Sync"
-	case SectionProviders:
-		return "Providers"
 	case SectionReleases:
 		return "Releases"
 	case SectionDiagnostics:
 		return "Diagnostics"
 	}
 	return string(s)
+}
+
+func (s Section) IsInspector() bool {
+	return slices.Contains(inspectorSections, s)
 }
 
 type DaemonStatus int
@@ -76,8 +83,7 @@ const (
 
 func sig[T any](cx *core.Scope, v T) *core.Signal[T] { return core.NewSignalFunc(cx, v, nil) }
 
-// Model is the client state, ported from the Flutter AppModel. Every API call
-// runs on a goroutine and posts its result back to the graph.
+// Model is the thin client state backed entirely by core APIC RPCs.
 type Model struct {
 	cx  *core.Scope
 	ctx context.Context
@@ -89,15 +95,18 @@ type Model struct {
 	DaemonError *core.Signal[string]
 	Section     *core.Signal[Section]
 	Busy        *core.Signal[int]
-	// Toasts reports results and errors; pending counts running operations
-	// by the action (button) that started them.
-	Toasts  *ui.Toaster
-	pending *core.Signal[map[string]int]
-	// pressing is the action whose press handler is running, so Run can
-	// attribute the operation it starts to that button.
-	pressing  action
-	NeedsInit *core.Signal[bool]
+	Toasts      *ui.Toaster
+	pending     *core.Signal[map[string]int]
+	pressing    action
+	NeedsInit   *core.Signal[bool]
 
+	// Meta OS Space & Inspector state.
+	Spaces          *core.Signal[[]*pbApic.Space]
+	ActiveSpaceID   *core.Signal[string] // "" = All Spaces
+	CreateSpaceOpen *core.Signal[bool]
+	InspectorOpen   *core.Signal[bool]
+
+	// Core identity, devices, people, machines, apps, tasks.
 	UserInfo       *core.Signal[*pbApic.GetUserInfoResponse]
 	DeviceInvite   *core.Signal[*pbApic.StartDeviceInviteResponse]
 	Organisations  *core.Signal[[]*pbApic.Organisation]
@@ -106,6 +115,8 @@ type Model struct {
 	People         *core.Signal[[]*pbApic.Person]
 	SSHKey         *core.Signal[*pbApic.GetLocalSSHKeyResponse]
 	Apps           *core.Signal[[]*pbApic.App]
+	AppCatalog     *core.Signal[[]*pbApic.AppCatalogItem]
+	AppGrants      *core.Signal[[]*pbApic.AppGrant]
 	SupportedProvs *core.Signal[[]*pbApic.ProvisionerType]
 	Provisioners   *core.Signal[[]*pbApic.Provisioner]
 	Instances      *core.Signal[[]*pbApic.CloudInstance]
@@ -120,32 +131,43 @@ type Model struct {
 	RuntimeState   *core.Signal[*pbApic.RuntimeState]
 	RuntimePeers   *core.Signal[[]*pbApic.RuntimePeerStatus]
 	LocalCommits   *core.Signal[[]*pbApic.Commit]
+	CommitGraph    *core.Signal[*pbApic.CommitGraph]
 	SystemStatus   *core.Signal[*pbApic.SystemStatus]
 	DeployOptions  *core.Signal[*pbApic.GetInstanceDeployOptionsResponse]
 	OutputText     *core.Signal[string]
 
-	// Selection and open sheets live here so the command palette can reach
-	// them from anywhere.
-	Overview *core.Signal[*pbApic.Overview]
-	// syncTab opens Sync on a tab (from the palette).
-	syncTab string
-	// showMain brings the main window forward (from the menu bar).
-	showMain func()
-	// prefs are this Mac's app settings; the tray sets them up.
-	prefs            *appPrefs
-	SelectedApp      *core.Signal[string]
-	SelectedMachine  *core.Signal[string]
-	InstallOpen      *core.Signal[bool]
-	DeployOpen       *core.Signal[bool]
-	PaletteOpen      *core.Signal[bool]
-	ProviderOpen     *core.Signal[bool]
-	watchCancel      context.CancelFunc
-	taskWatchCancel  context.CancelFunc
-	liveTimer        *time.Timer
-	pendingTables    map[string]struct{}
-	pendingRuntime   bool
+	// SwarmFS files, Continuity, Personas & Durable Chat.
+	SpaceFiles       *core.Signal[[]*pbApic.SpaceFileEntry]
+	CurrentFilesPath *core.Signal[string]
+	SelectedFilePath *core.Signal[string]
+	StorageSummary   *core.Signal[*pbApic.StorageSummary]
+	Continuity       *core.Signal[*pbApic.ContinuityStatus]
+	Personas         *core.Signal[[]*pbApic.Persona]
+	ChatThreads      *core.Signal[[]*pbApic.ChatThread]
+	SelectedThreadID *core.Signal[string]
+	ChatMessages     *core.Signal[[]*pbApic.ChatMessage]
+
+	// Cross-view selection & tabs.
+	Overview        *core.Signal[*pbApic.Overview]
+	HistoryTab      *core.Signal[string] // "dag" | "sql"
+	HistoryAsOf     *core.Signal[string] // commit hash or "" for HEAD
+	MachinesTab     *core.Signal[string] // "machines" | "providers" | "mesh"
+	AppsTab         *core.Signal[string] // "installed" | "catalog" | "custom"
+	showMain        func()
+	prefs           *appPrefs
+	SelectedApp     *core.Signal[string]
+	SelectedMachine *core.Signal[string]
+	InstallOpen     *core.Signal[bool]
+	DeployOpen      *core.Signal[bool]
+	PaletteOpen     *core.Signal[bool]
+	ProviderOpen    *core.Signal[bool]
+	watchCancel     context.CancelFunc
+	taskWatchCancel context.CancelFunc
+	liveTimer       *time.Timer
+	pendingTables   map[string]struct{}
+	pendingRuntime  bool
 	pendingHeartbeat bool
-	probeStop        chan struct{}
+	probeStop       chan struct{}
 }
 
 // imageEntry is one provisioner image keyed as the core returns it.
@@ -156,48 +178,68 @@ type imageEntry struct {
 
 func NewModel(cx *core.Scope, ctx context.Context) *Model {
 	return &Model{
-		cx:              cx,
-		ctx:             ctx,
-		Daemon:          sig(cx, DaemonStarting),
-		DaemonError:     sig(cx, ""),
-		Section:         sig(cx, SectionHome),
-		Busy:            sig(cx, 0),
-		Toasts:          ui.NewToaster(cx),
-		pending:         sig(cx, map[string]int{}),
-		Overview:        sig[*pbApic.Overview](cx, nil),
-		SelectedApp:     sig(cx, ""),
-		SelectedMachine: sig(cx, ""),
-		InstallOpen:     sig(cx, false),
-		DeployOpen:      sig(cx, false),
-		PaletteOpen:     sig(cx, false),
-		ProviderOpen:    sig(cx, false),
-		NeedsInit:       sig(cx, false),
-		UserInfo:        sig[*pbApic.GetUserInfoResponse](cx, nil),
-		DeviceInvite:    sig[*pbApic.StartDeviceInviteResponse](cx, nil),
-		Organisations:   sig[[]*pbApic.Organisation](cx, nil),
-		Nearby:          sig[[]*pbApic.NearbyOrganisation](cx, nil),
-		Devices:         sig[[]*pbApic.UserDevice](cx, nil),
-		People:          sig[[]*pbApic.Person](cx, nil),
-		SSHKey:          sig[*pbApic.GetLocalSSHKeyResponse](cx, nil),
-		Apps:            sig[[]*pbApic.App](cx, nil),
-		SupportedProvs:  sig[[]*pbApic.ProvisionerType](cx, nil),
-		Provisioners:    sig[[]*pbApic.Provisioner](cx, nil),
-		Instances:       sig[[]*pbApic.CloudInstance](cx, nil),
-		Tasks:           sig[[]*pbApic.Task](cx, nil),
-		SelectedTaskID:  sig(cx, ""),
-		TaskEvents:      sig[[]*pbApic.TaskEvent](cx, nil),
-		TaskLiveUpdate:  sig[*pbApic.TaskProgressUpdate](cx, nil),
-		NetworkState:    sig[*pbApic.NetworkState](cx, nil),
-		ExitRoutes:      sig[[]*pbApic.ExitRoute](cx, nil),
-		Releases:        sig[[]*pbApic.Release](cx, nil),
-		ProvImages:      sig[[]imageEntry](cx, nil),
-		RuntimeState:    sig[*pbApic.RuntimeState](cx, nil),
-		RuntimePeers:    sig[[]*pbApic.RuntimePeerStatus](cx, nil),
-		LocalCommits:    sig[[]*pbApic.Commit](cx, nil),
-		SystemStatus:    sig[*pbApic.SystemStatus](cx, nil),
-		DeployOptions:   sig[*pbApic.GetInstanceDeployOptionsResponse](cx, nil),
-		OutputText:      sig(cx, ""),
-		pendingTables:   map[string]struct{}{},
+		cx:               cx,
+		ctx:              ctx,
+		Daemon:           sig(cx, DaemonStarting),
+		DaemonError:      sig(cx, ""),
+		Section:          sig(cx, SectionHome),
+		Busy:             sig(cx, 0),
+		Toasts:           ui.NewToaster(cx),
+		pending:          sig(cx, map[string]int{}),
+		Spaces:           sig[[]*pbApic.Space](cx, nil),
+		ActiveSpaceID:    sig(cx, "__default__"),
+		CreateSpaceOpen:  sig(cx, false),
+		InspectorOpen:    sig(cx, false),
+		Overview:         sig[*pbApic.Overview](cx, nil),
+		HistoryTab:       sig(cx, "dag"),
+		HistoryAsOf:      sig(cx, ""),
+		MachinesTab:      sig(cx, "machines"),
+		AppsTab:          sig(cx, "installed"),
+		SelectedApp:      sig(cx, ""),
+		SelectedMachine:  sig(cx, ""),
+		InstallOpen:      sig(cx, false),
+		DeployOpen:       sig(cx, false),
+		PaletteOpen:      sig(cx, false),
+		ProviderOpen:     sig(cx, false),
+		NeedsInit:        sig(cx, false),
+		UserInfo:         sig[*pbApic.GetUserInfoResponse](cx, nil),
+		DeviceInvite:     sig[*pbApic.StartDeviceInviteResponse](cx, nil),
+		Organisations:    sig[[]*pbApic.Organisation](cx, nil),
+		Nearby:           sig[[]*pbApic.NearbyOrganisation](cx, nil),
+		Devices:          sig[[]*pbApic.UserDevice](cx, nil),
+		People:           sig[[]*pbApic.Person](cx, nil),
+		SSHKey:           sig[*pbApic.GetLocalSSHKeyResponse](cx, nil),
+		Apps:             sig[[]*pbApic.App](cx, nil),
+		AppCatalog:       sig[[]*pbApic.AppCatalogItem](cx, nil),
+		AppGrants:        sig[[]*pbApic.AppGrant](cx, nil),
+		SupportedProvs:   sig[[]*pbApic.ProvisionerType](cx, nil),
+		Provisioners:     sig[[]*pbApic.Provisioner](cx, nil),
+		Instances:        sig[[]*pbApic.CloudInstance](cx, nil),
+		Tasks:            sig[[]*pbApic.Task](cx, nil),
+		SelectedTaskID:   sig(cx, ""),
+		TaskEvents:       sig[[]*pbApic.TaskEvent](cx, nil),
+		TaskLiveUpdate:   sig[*pbApic.TaskProgressUpdate](cx, nil),
+		NetworkState:     sig[*pbApic.NetworkState](cx, nil),
+		ExitRoutes:       sig[[]*pbApic.ExitRoute](cx, nil),
+		Releases:         sig[[]*pbApic.Release](cx, nil),
+		ProvImages:       sig[[]imageEntry](cx, nil),
+		RuntimeState:     sig[*pbApic.RuntimeState](cx, nil),
+		RuntimePeers:     sig[[]*pbApic.RuntimePeerStatus](cx, nil),
+		LocalCommits:     sig[[]*pbApic.Commit](cx, nil),
+		CommitGraph:      sig[*pbApic.CommitGraph](cx, nil),
+		SystemStatus:     sig[*pbApic.SystemStatus](cx, nil),
+		DeployOptions:    sig[*pbApic.GetInstanceDeployOptionsResponse](cx, nil),
+		OutputText:       sig(cx, ""),
+		SpaceFiles:       sig[[]*pbApic.SpaceFileEntry](cx, nil),
+		CurrentFilesPath: sig(cx, ""),
+		SelectedFilePath: sig(cx, ""),
+		StorageSummary:   sig[*pbApic.StorageSummary](cx, nil),
+		Continuity:       sig[*pbApic.ContinuityStatus](cx, nil),
+		Personas:         sig[[]*pbApic.Persona](cx, nil),
+		ChatThreads:      sig[[]*pbApic.ChatThread](cx, nil),
+		SelectedThreadID: sig(cx, ""),
+		ChatMessages:     sig[[]*pbApic.ChatMessage](cx, nil),
+		pendingTables:    map[string]struct{}{},
 	}
 }
 
@@ -213,16 +255,106 @@ func (m *Model) API() pbApic.ProtosClientApiClient {
 
 func (m *Model) post(fn func()) { m.cx.Post(fn) }
 
-// IsBusy reports whether any operation is running.
-func (m *Model) IsBusy() bool { return m.Busy.Get() > 0 }
+// readOnGraph safely reads reactive signals from a background goroutine by
+// hopping onto the NSGo UI graph thread.
+func (m *Model) readOnGraph(ctx context.Context, fn func()) bool {
+	done := make(chan struct{})
+	m.post(func() {
+		fn()
+		close(done)
+	})
+	select {
+	case <-done:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
 
+func (m *Model) IsBusy() bool  { return m.Busy.Get() > 0 }
 func (m *Model) Running() bool { return m.Daemon.Get() == DaemonRunning }
 
-// action names the control that started an operation.
+// ActiveSpace returns the selected Space or nil when viewing All Spaces.
+func (m *Model) ActiveSpace() *pbApic.Space {
+	id := strings.TrimSpace(m.ActiveSpaceID.Get())
+	if id == "" {
+		return nil
+	}
+	list := m.Spaces.Get()
+	if id == "__default__" && len(list) > 0 {
+		return list[0]
+	}
+	for _, sp := range list {
+		if sp.GetId() == id {
+			return sp
+		}
+	}
+	return nil
+}
+
+// EffectiveSpaceID returns the active Space ID or falls back to the first known Space
+// for operations that require a concrete Space (such as SwarmFS Files or creating a Thread).
+func (m *Model) EffectiveSpaceID() string {
+	if sp := m.ActiveSpace(); sp != nil {
+		return sp.GetId()
+	}
+	if list := m.Spaces.Get(); len(list) > 0 {
+		return list[0].GetId()
+	}
+	return ""
+}
+
+// VisibleApps returns apps filtered by the active Space (or all apps when viewing All Spaces).
+func (m *Model) VisibleApps() []*pbApic.App {
+	spaceID := strings.TrimSpace(m.ActiveSpaceID.Get())
+	all := m.Apps.Get()
+	if spaceID == "" {
+		return all
+	}
+	defaultID := ""
+	if list := m.Spaces.Get(); len(list) > 0 {
+		defaultID = list[0].GetId()
+	}
+	if spaceID == "__default__" {
+		spaceID = defaultID
+	}
+	var out []*pbApic.App
+	for _, a := range all {
+		sid := strings.TrimSpace(a.GetSpaceId())
+		if sid == "" {
+			sid = defaultID
+		}
+		if sid == spaceID || spaceID == "" {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// SelectSpace switches the active Space filter and refreshes Space-scoped views.
+func (m *Model) SelectSpace(spaceID string) {
+	spaceID = strings.TrimSpace(spaceID)
+	if m.ActiveSpaceID.Get() == spaceID {
+		return
+	}
+	m.ActiveSpaceID.Set(spaceID)
+	m.CurrentFilesPath.Set("")
+	m.SelectedFilePath.Set("")
+	m.SelectedThreadID.Set("")
+	if !m.Running() {
+		return
+	}
+	m.Run(func(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+		_ = m.refreshFiles(ctx, api)
+		_ = m.refreshContinuity(ctx, api)
+		_ = m.refreshPersonas(ctx, api)
+		_ = m.refreshChat(ctx, api)
+		return nil
+	})
+}
+
 type action struct{ Key, Label string }
 
-// Press runs onPress as the action a, so the operations it starts with Run
-// show as busy on that control and report their result under its label.
 func (m *Model) Press(a action, onPress func()) {
 	prev := m.pressing
 	m.pressing = a
@@ -230,7 +362,6 @@ func (m *Model) Press(a action, onPress func()) {
 	onPress()
 }
 
-// Pending reports whether an operation started by the action key runs.
 func (m *Model) Pending(key string) bool { return m.pending.Get()[key] > 0 }
 
 func (m *Model) addPending(key string, delta int) {
@@ -249,9 +380,6 @@ func (m *Model) addPending(key string, delta int) {
 	})
 }
 
-// Run executes op off the graph. It is busy on the control that started it
-// (only that control waits), reports an error in a toast and, for actions
-// that change something, confirms success in a toast. Call it on the graph.
 func (m *Model) Run(op func(ctx context.Context, api pbApic.ProtosClientApiClient) error) {
 	started := m.pressing
 	m.Busy.Update(func(n int) int { return n + 1 })
@@ -282,15 +410,11 @@ func (m *Model) Run(op func(ctx context.Context, api pbApic.ProtosClientApiClien
 	}()
 }
 
-// ShowError reports a failure in the error toast, which stays until it is
-// dismissed and offers to copy its text. A newer error replaces it.
 func (m *Model) ShowError(title, detail string) {
 	m.Toasts.Show(ui.ToastContent{ID: "message", Type: ui.ToastError, Title: title, Description: detail,
 		Duration: -1, Action: "Copy", OnAction: func() { m.cx.SetClipboard(strings.TrimSpace(title + "\n" + detail)) }})
 }
 
-// ShowFailure reports a failed call with the core's explanation: what went
-// wrong in a few words, then what to do. Copy takes the full diagnostic text.
 func (m *Model) ShowFailure(title string, err error) {
 	f := describe(err)
 	if title == "" {
@@ -313,8 +437,6 @@ func failureTitle(label string) string {
 	return "Couldn't " + strings.ToLower(label)
 }
 
-// successTitle is the confirmation for actions that change something;
-// reads and navigation confirm nothing.
 func successTitle(label string) string {
 	return map[string]string{
 		"Create": "Created", "Add": "Added", "Start": "Started", "Stop": "Stopped", "Remove": "Removed",
@@ -323,10 +445,15 @@ func successTitle(label string) string {
 		"Invite user": "Invite started", "Invite device": "Invite started",
 		"Start Host Agent": "Host Agent started", "Stop Host Agent": "Host Agent stopped",
 		"Join organisation": "Joined the organisation", "Create organisation": "Organisation created",
+		"Create Space": "Space created", "Create Snapshot": "Verified snapshot created",
+		"Create checkpoint": "Certified epoch checkpoint created",
+		"Create Persona": "Persona created", "Install": "App installed",
+		"Install from Catalog": "App installed", "Save file": "File saved in SwarmFS",
+		"Create folder": "Folder created", "Create note": "Note saved in SwarmFS",
+		"Grant access": "Access granted", "Approve": "Action approved", "Deny": "Action denied",
 	}[label]
 }
 
-// network capability, from the last system status.
 func (m *Model) networkRuntime() *pbApic.NetworkRuntimeStatus {
 	if status := m.SystemStatus.Get(); status != nil {
 		return status.GetNetwork()
@@ -346,13 +473,13 @@ func (m *Model) NetworkEnabled() bool {
 
 func (m *Model) SupportsHostAgent() bool { return m.SystemStatus.Get().GetHostAgentSupported() }
 
-// Select changes the visible section, with the Flutter rules.
+// Select changes the visible section and loads its data.
 func (m *Model) Select(section Section) {
 	if m.NeedsInit.Get() && section != SectionPeople {
 		return
 	}
-	if section == SectionNetwork && !m.SupportsNetwork() {
-		return
+	if section.IsInspector() && !m.InspectorOpen.Get() {
+		m.InspectorOpen.Set(true)
 	}
 	if m.Section.Get() == section {
 		return
@@ -364,8 +491,29 @@ func (m *Model) Select(section Section) {
 	switch section {
 	case SectionHome:
 		m.Run(m.refreshHome)
-	case SectionSync:
-		m.Run(m.refreshDvc)
+	case SectionChat:
+		m.Run(m.refreshChat)
+	case SectionApps:
+		m.Run(func(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+			_ = m.refreshApps(ctx, api)
+			return m.refreshCatalog(ctx, api)
+		})
+	case SectionFiles:
+		m.Run(m.refreshFiles)
+	case SectionPeople:
+		m.Run(func(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+			_ = m.refreshOverview(ctx, api)
+			return m.refreshPersonas(ctx, api)
+		})
+	case SectionMachines:
+		m.Run(func(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+			_ = m.refreshInstances(ctx, api)
+			return m.refreshProvisioners(ctx, api)
+		})
+	case SectionContinuity:
+		m.Run(m.refreshContinuity)
+	case SectionHistory:
+		m.Run(m.refreshHistory)
 	case SectionDiagnostics:
 		m.Run(m.refreshStatus)
 	case SectionActivity:
@@ -373,7 +521,6 @@ func (m *Model) Select(section Section) {
 	}
 }
 
-// Start opens the core and loads the first state.
 func (m *Model) Start() {
 	m.Busy.Update(func(n int) int { return n + 1 })
 	go func() {
@@ -406,7 +553,6 @@ func (m *Model) Start() {
 	}()
 }
 
-// Stop closes the core, as the app quits.
 func (m *Model) Stop() error {
 	m.stopChangeWatcher()
 	m.stopTaskWatcher()
@@ -417,7 +563,6 @@ func (m *Model) Stop() error {
 	return s.stop()
 }
 
-// optional ignores a failed read, as the Flutter refreshAll does.
 func optional[T any](v T, err error) T {
 	if err != nil {
 		var zero T
@@ -430,10 +575,12 @@ func (m *Model) refreshAll(ctx context.Context, api pbApic.ProtosClientApiClient
 	status := optional(api.GetSystemStatus(ctx, &pbApic.GetSystemStatusRequest{}))
 	user := optional(api.GetUserInfo(ctx, &pbApic.GetUserInfoRequest{}))
 	orgs := optional(api.ListOrganisations(ctx, &pbApic.ListOrganisationsRequest{}))
+	spacesResp := optional(api.ListSpaces(ctx, &pbApic.ListSpacesRequest{}))
 	devices := optional(api.GetUserDevices(ctx, &pbApic.GetUserDevicesRequest{}))
 	people := optional(api.ListPeople(ctx, &pbApic.ListPeopleRequest{}))
 	key := optional(api.GetLocalSSHKey(ctx, &pbApic.GetLocalSSHKeyRequest{}))
 	apps := optional(api.GetApps(ctx, &pbApic.GetAppsRequest{}))
+	catalogResp := optional(api.ListAppCatalog(ctx, &pbApic.ListAppCatalogRequest{}))
 	types := optional(api.GetSupportedProvisioners(ctx, &pbApic.GetSupportedProvisionersRequest{}))
 	provs := optional(api.GetProvisioners(ctx, &pbApic.GetProvisionersRequest{}))
 	instances := optional(api.GetInstances(ctx, &pbApic.GetInstancesRequest{}))
@@ -452,15 +599,51 @@ func (m *Model) refreshAll(ctx context.Context, api pbApic.ProtosClientApiClient
 	runtime := optional(api.GetRuntimeState(ctx, &pbApic.GetRuntimeStateRequest{}))
 	commits := optional(api.GetLocalCommits(ctx, &pbApic.GetLocalCommitsRequest{}))
 	overview := optional(api.GetOverview(ctx, &pbApic.GetOverviewRequest{}))
+
+	var spaceID string
+	m.readOnGraph(ctx, func() { spaceID = m.EffectiveSpaceID() })
+	if spacesResp != nil && len(spacesResp.GetSpaces()) > 0 {
+		found := false
+		for _, sp := range spacesResp.GetSpaces() {
+			if sp.GetId() == spaceID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			spaceID = spacesResp.GetSpaces()[0].GetId()
+		}
+	}
+	filesResp := optional(api.ListSpaceFiles(ctx, &pbApic.ListSpaceFilesRequest{SpaceId: spaceID, Path: ""}))
+	storageResp := optional(api.GetStorageSummary(ctx, &pbApic.GetStorageSummaryRequest{SpaceId: spaceID}))
+	continuityResp := optional(api.GetContinuityStatus(ctx, &pbApic.GetContinuityStatusRequest{SpaceId: spaceID}))
+	personasResp := optional(api.ListPersonas(ctx, &pbApic.ListPersonasRequest{SpaceId: ""}))
+	threadsResp := optional(api.ListChatThreads(ctx, &pbApic.ListChatThreadsRequest{SpaceId: ""}))
+	var messagesResp *pbApic.ListChatMessagesResponse
+	var initialThreadID string
+	if threadsResp != nil && len(threadsResp.GetThreads()) > 0 {
+		initialThreadID = threadsResp.GetThreads()[0].GetId()
+		messagesResp = optional(api.ListChatMessages(ctx, &pbApic.ListChatMessagesRequest{ThreadId: initialThreadID}))
+	}
+
 	m.post(func() {
 		m.Overview.Set(overview.GetOverview())
 		m.SystemStatus.Set(sys)
 		m.UserInfo.Set(user)
 		m.Organisations.Set(orgs.GetOrganisations())
+		if spacesResp != nil {
+			m.Spaces.Set(spacesResp.GetSpaces())
+			if m.ActiveSpaceID.Get() == "__default__" && len(spacesResp.GetSpaces()) > 0 {
+				m.ActiveSpaceID.Set(spacesResp.GetSpaces()[0].GetId())
+			}
+		}
 		m.Devices.Set(devices.GetDevices())
 		m.People.Set(people.GetPeople())
 		m.SSHKey.Set(key)
 		m.Apps.Set(apps.GetApps())
+		if catalogResp != nil {
+			m.AppCatalog.Set(catalogResp.GetItems())
+		}
 		m.SupportedProvs.Set(types.GetProvisionerTypes())
 		m.Provisioners.Set(provs.GetProvisioners())
 		m.Instances.Set(instances.GetInstances())
@@ -469,8 +652,176 @@ func (m *Model) refreshAll(ctx context.Context, api pbApic.ProtosClientApiClient
 		m.ExitRoutes.Set(routes.GetRoutes())
 		m.setRuntimeState(runtime.GetState())
 		m.LocalCommits.Set(commits.GetCommits())
+		m.CommitGraph.Set(commits.GetGraph())
+		if filesResp != nil {
+			m.SpaceFiles.Set(filesResp.GetEntries())
+		}
+		if storageResp != nil {
+			m.StorageSummary.Set(storageResp.GetSummary())
+		}
+		if continuityResp != nil {
+			m.Continuity.Set(continuityResp.GetStatus())
+		}
+		if personasResp != nil {
+			m.Personas.Set(personasResp.GetPersonas())
+		}
+		if threadsResp != nil {
+			m.ChatThreads.Set(threadsResp.GetThreads())
+			if m.SelectedThreadID.Get() == "" && initialThreadID != "" {
+				m.SelectedThreadID.Set(initialThreadID)
+			}
+		}
+		if messagesResp != nil && (m.SelectedThreadID.Get() == "" || m.SelectedThreadID.Get() == initialThreadID) {
+			m.ChatMessages.Set(messagesResp.GetMessages())
+		}
 	})
 	return nil
+}
+
+func (m *Model) refreshSpaces(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+	resp, err := api.ListSpaces(ctx, &pbApic.ListSpacesRequest{})
+	if err != nil {
+		return err
+	}
+	m.post(func() { m.Spaces.Set(resp.GetSpaces()) })
+	return nil
+}
+
+func (m *Model) refreshFiles(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+	var spaceID, curPath string
+	if !m.readOnGraph(ctx, func() {
+		spaceID = m.EffectiveSpaceID()
+		curPath = m.CurrentFilesPath.Get()
+	}) {
+		return ctx.Err()
+	}
+	entriesResp, err := api.ListSpaceFiles(ctx, &pbApic.ListSpaceFilesRequest{SpaceId: spaceID, Path: curPath})
+	if err != nil {
+		return err
+	}
+	summaryResp := optional(api.GetStorageSummary(ctx, &pbApic.GetStorageSummaryRequest{SpaceId: spaceID}))
+	m.post(func() {
+		m.SpaceFiles.Set(entriesResp.GetEntries())
+		if summaryResp != nil {
+			m.StorageSummary.Set(summaryResp.GetSummary())
+		}
+	})
+	return nil
+}
+
+func (m *Model) refreshContinuity(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+	var spaceID string
+	if !m.readOnGraph(ctx, func() { spaceID = m.EffectiveSpaceID() }) {
+		return ctx.Err()
+	}
+	resp, err := api.GetContinuityStatus(ctx, &pbApic.GetContinuityStatusRequest{SpaceId: spaceID})
+	if err != nil {
+		return err
+	}
+	m.post(func() { m.Continuity.Set(resp.GetStatus()) })
+	return nil
+}
+
+func (m *Model) refreshCatalog(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+	resp, err := api.ListAppCatalog(ctx, &pbApic.ListAppCatalogRequest{})
+	if err != nil {
+		return err
+	}
+	m.post(func() { m.AppCatalog.Set(resp.GetItems()) })
+	return nil
+}
+
+func (m *Model) refreshAppGrants(appID string) func(context.Context, pbApic.ProtosClientApiClient) error {
+	return func(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+		resp, err := api.ListAppGrants(ctx, &pbApic.ListAppGrantsRequest{AppId: appID})
+		if err != nil {
+			return err
+		}
+		m.post(func() { m.AppGrants.Set(resp.GetGrants()) })
+		return nil
+	}
+}
+
+func (m *Model) refreshPersonas(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+	var spaceID string
+	if !m.readOnGraph(ctx, func() {
+		spaceID = m.ActiveSpaceID.Get()
+		if spaceID == "__default__" {
+			spaceID = m.EffectiveSpaceID()
+		}
+	}) {
+		return ctx.Err()
+	}
+	resp, err := api.ListPersonas(ctx, &pbApic.ListPersonasRequest{SpaceId: spaceID})
+	if err != nil {
+		return err
+	}
+	m.post(func() { m.Personas.Set(resp.GetPersonas()) })
+	return nil
+}
+
+func (m *Model) refreshChat(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+	var spaceID, selected string
+	if !m.readOnGraph(ctx, func() {
+		spaceID = m.ActiveSpaceID.Get()
+		if spaceID == "__default__" {
+			spaceID = m.EffectiveSpaceID()
+		}
+		selected = m.SelectedThreadID.Get()
+	}) {
+		return ctx.Err()
+	}
+	threadsResp, err := api.ListChatThreads(ctx, &pbApic.ListChatThreadsRequest{SpaceId: spaceID})
+	if err != nil {
+		return err
+	}
+	threads := threadsResp.GetThreads()
+	found := false
+	for _, th := range threads {
+		if th.GetId() == selected {
+			found = true
+			break
+		}
+	}
+	if !found {
+		if len(threads) > 0 {
+			selected = threads[0].GetId()
+		} else {
+			selected = ""
+		}
+	}
+	var msgs []*pbApic.ChatMessage
+	if selected != "" {
+		if msgResp, err := api.ListChatMessages(ctx, &pbApic.ListChatMessagesRequest{ThreadId: selected}); err == nil {
+			msgs = msgResp.GetMessages()
+		}
+	}
+	m.post(func() {
+		m.ChatThreads.Set(threads)
+		m.SelectedThreadID.Set(selected)
+		m.ChatMessages.Set(msgs)
+	})
+	return nil
+}
+
+func (m *Model) SelectThread(threadID string) {
+	m.SelectedThreadID.Set(threadID)
+	if threadID == "" {
+		m.ChatMessages.Set(nil)
+		return
+	}
+	m.Run(func(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+		resp, err := api.ListChatMessages(ctx, &pbApic.ListChatMessagesRequest{ThreadId: threadID})
+		if err != nil {
+			return err
+		}
+		m.post(func() {
+			if m.SelectedThreadID.Get() == threadID {
+				m.ChatMessages.Set(resp.GetMessages())
+			}
+		})
+		return nil
+	})
 }
 
 func (m *Model) refreshOverview(ctx context.Context, api pbApic.ProtosClientApiClient) error {
@@ -489,19 +840,25 @@ func (m *Model) refreshOverview(ctx context.Context, api pbApic.ProtosClientApiC
 	return nil
 }
 
-// refreshHome reads the core's overview and the lists Home links into.
 func (m *Model) refreshHome(ctx context.Context, api pbApic.ProtosClientApiClient) error {
 	resp, err := api.GetOverview(ctx, &pbApic.GetOverviewRequest{})
 	if err != nil {
 		return err
 	}
 	tasks := optional(api.GetTasks(ctx, &pbApic.GetTasksRequest{MaxResults: 200}))
+	spacesResp := optional(api.ListSpaces(ctx, &pbApic.ListSpacesRequest{}))
 	m.post(func() {
 		o := resp.GetOverview()
 		m.Overview.Set(o)
 		m.Apps.Set(o.GetApps())
 		if tasks != nil {
 			m.setTasks(tasks.GetTasks())
+		}
+		if spacesResp != nil {
+			m.Spaces.Set(spacesResp.GetSpaces())
+			if m.ActiveSpaceID.Get() == "__default__" && len(spacesResp.GetSpaces()) > 0 {
+				m.ActiveSpaceID.Set(spacesResp.GetSpaces()[0].GetId())
+			}
 		}
 	})
 	return nil
@@ -535,7 +892,6 @@ func (m *Model) refreshInstances(ctx context.Context, api pbApic.ProtosClientApi
 	return nil
 }
 
-// refreshNetworkFor loads the network view, optionally of another instance.
 func (m *Model) refreshNetworkFor(instance string, supported, enabled bool) func(context.Context, pbApic.ProtosClientApiClient) error {
 	return func(ctx context.Context, api pbApic.ProtosClientApiClient) error {
 		if !supported || !enabled {
@@ -598,8 +954,6 @@ func (m *Model) loadTaskDetail(ctx context.Context, api pbApic.ProtosClientApiCl
 	return nil
 }
 
-// followTask offers to watch a task the core started for an action, in a
-// toast that opens it under Activity.
 func (m *Model) followTask(id, title string) {
 	if strings.TrimSpace(id) == "" {
 		return
@@ -611,7 +965,6 @@ func (m *Model) followTask(id, title string) {
 		}})
 }
 
-// SelectTask shows a task's detail and follows its live progress.
 func (m *Model) SelectTask(id string) {
 	m.stopTaskWatcher()
 	id = strings.TrimSpace(id)
@@ -630,7 +983,6 @@ func (m *Model) SelectTask(id string) {
 	})
 }
 
-// SelectedTask is the selected task's latest record.
 func (m *Model) SelectedTask() *pbApic.Task {
 	id := m.SelectedTaskID.Get()
 	for _, task := range m.Tasks.Get() {
@@ -684,7 +1036,7 @@ func (m *Model) refreshDeployOptions(provisioner, location string, then func(*pb
 	}
 }
 
-func (m *Model) refreshDvc(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+func (m *Model) refreshHistory(ctx context.Context, api pbApic.ProtosClientApiClient) error {
 	runtime, err := api.GetRuntimeState(ctx, &pbApic.GetRuntimeStateRequest{})
 	if err != nil {
 		return err
@@ -696,6 +1048,7 @@ func (m *Model) refreshDvc(ctx context.Context, api pbApic.ProtosClientApiClient
 	m.post(func() {
 		m.setRuntimeState(runtime.GetState())
 		m.LocalCommits.Set(commits.GetCommits())
+		m.CommitGraph.Set(commits.GetGraph())
 	})
 	return nil
 }
@@ -747,7 +1100,6 @@ func (m *Model) enterInitialization() {
 	m.startInitializationProbe()
 }
 
-// LeaveInitialization loads everything once the core has a user.
 func (m *Model) LeaveInitialization() {
 	m.NeedsInit.Set(false)
 	m.Section.Set(SectionHome)
@@ -756,7 +1108,6 @@ func (m *Model) LeaveInitialization() {
 	m.startChangeWatcher()
 }
 
-// CheckInitialization leaves initialization once a user exists.
 func (m *Model) CheckInitialization(ctx context.Context, api pbApic.ProtosClientApiClient) error {
 	user, err := api.GetUserInfo(ctx, &pbApic.GetUserInfoRequest{})
 	if err != nil {
@@ -815,10 +1166,13 @@ func (m *Model) stopInitializationProbe() {
 
 func (m *Model) clearLoadedData() {
 	m.stopTaskWatcher()
+	m.Spaces.Set(nil)
 	m.UserInfo.Set(nil)
 	m.Devices.Set(nil)
 	m.SSHKey.Set(nil)
 	m.Apps.Set(nil)
+	m.AppCatalog.Set(nil)
+	m.AppGrants.Set(nil)
 	m.SupportedProvs.Set(nil)
 	m.Provisioners.Set(nil)
 	m.Instances.Set(nil)
@@ -832,14 +1186,23 @@ func (m *Model) clearLoadedData() {
 	m.ProvImages.Set(nil)
 	m.setRuntimeState(nil)
 	m.LocalCommits.Set(nil)
+	m.CommitGraph.Set(nil)
 	m.SystemStatus.Set(nil)
 	m.DeployOptions.Set(nil)
 	m.OutputText.Set("")
 	m.Overview.Set(nil)
+	m.SpaceFiles.Set(nil)
+	m.CurrentFilesPath.Set("")
+	m.SelectedFilePath.Set("")
+	m.StorageSummary.Set(nil)
+	m.Continuity.Set(nil)
+	m.Personas.Set(nil)
+	m.ChatThreads.Set(nil)
+	m.SelectedThreadID.Set("")
+	m.ChatMessages.Set(nil)
 }
 
-// Live refresh: WatchChanges with a 3 s heartbeat, debounced by 500 ms, and
-// refreshing only the visible section, with the Flutter client's rules.
+// Live refresh: WatchChanges with a 3 s heartbeat, debounced by 500 ms.
 
 func (m *Model) startChangeWatcher() {
 	if m.NeedsInit.Get() || m.watchCancel != nil {
@@ -891,7 +1254,7 @@ func (m *Model) scheduleLiveRefresh(change *pbApic.WatchChangesResponse) {
 	}
 	heartbeat := change.GetReason() == "heartbeat"
 	section := m.Section.Get()
-	if heartbeat && section != SectionSync && section != SectionDiagnostics && section != SectionActivity {
+	if heartbeat && section != SectionHistory && section != SectionDiagnostics && section != SectionActivity && section != SectionContinuity {
 		return
 	}
 	for _, table := range change.GetTableNames() {
@@ -916,46 +1279,68 @@ func (m *Model) performLiveRefresh() {
 	dataOnly := heartbeat || (runtimeChanged && len(tables) == 0)
 	_, tasksChanged := tables["tasks"]
 	_, eventsChanged := tables["task_events"]
+	_, spacesChanged := tables["spaces"]
+
 	var refresh func(context.Context, pbApic.ProtosClientApiClient) error
 	switch m.Section.Get() {
 	case SectionHome:
 		if !heartbeat {
 			refresh = m.refreshHome
 		}
+	case SectionChat:
+		if !dataOnly {
+			refresh = m.refreshChat
+		}
 	case SectionPeople:
 		if !dataOnly {
-			refresh = m.refreshOverview
+			refresh = func(ctx context.Context, api pbApic.ProtosClientApiClient) error {
+				_ = m.refreshOverview(ctx, api)
+				return m.refreshPersonas(ctx, api)
+			}
 		}
 	case SectionApps:
 		if !dataOnly {
 			refresh = m.refreshApps
 		}
-	case SectionProviders:
+	case SectionFiles:
 		if !dataOnly {
-			refresh = m.refreshProvisioners
+			refresh = m.refreshFiles
 		}
 	case SectionMachines:
 		if !dataOnly {
-			refresh = m.refreshInstances
+			switch m.MachinesTab.Get() {
+			case "providers":
+				refresh = m.refreshProvisioners
+			case "mesh":
+				if m.SupportsNetwork() {
+					refresh = m.refreshNetworkFor("", true, m.NetworkEnabled())
+				}
+			default:
+				refresh = m.refreshInstances
+			}
+		}
+	case SectionContinuity:
+		if heartbeat || runtimeChanged || len(tables) > 0 {
+			refresh = m.refreshContinuity
+		}
+	case SectionHistory:
+		if heartbeat || runtimeChanged || len(tables) > 0 {
+			refresh = m.refreshHistory
 		}
 	case SectionActivity:
 		if heartbeat || runtimeChanged || tasksChanged || eventsChanged {
 			refresh = m.refreshTasks
-		}
-	case SectionNetwork:
-		if !heartbeat && m.SupportsNetwork() {
-			refresh = m.refreshNetworkFor("", true, m.NetworkEnabled())
-		}
-	case SectionSync:
-		if heartbeat || runtimeChanged || len(tables) > 0 {
-			refresh = m.refreshDvc
 		}
 	case SectionDiagnostics:
 		if heartbeat || runtimeChanged || len(tables) > 0 {
 			refresh = m.refreshStatus
 		}
 	}
-	// The overview feeds the menu bar and the sidebar on every page.
+
+	if spacesChanged {
+		api := m.API()
+		go func() { _ = m.refreshSpaces(m.ctx, api) }()
+	}
 	if !heartbeat && m.Section.Get() != SectionHome {
 		api := m.API()
 		go func() {
@@ -964,7 +1349,6 @@ func (m *Model) performLiveRefresh() {
 			}
 		}()
 	}
-	// Running tasks feed the Activity count and the toolbar on every page.
 	if (tasksChanged || runtimeChanged) && m.Section.Get() != SectionHome && m.Section.Get() != SectionActivity {
 		api := m.API()
 		go func() { _ = m.refreshTasks(m.ctx, api) }()
@@ -972,8 +1356,6 @@ func (m *Model) performLiveRefresh() {
 	if refresh == nil {
 		return
 	}
-	// Live refreshes do not show the busy spinner, as in Flutter's
-	// unawaited background refresh; errors still reach the message bar.
 	api := m.API()
 	go func() {
 		if err := refresh(m.ctx, api); err != nil && m.ctx.Err() == nil {

@@ -1450,6 +1450,10 @@ type App struct {
 	Reachability  string                 `protobuf:"bytes,13,opt,name=reachability,proto3" json:"reachability,omitempty"`
 	WebPort       int32                  `protobuf:"varint,14,opt,name=web_port,json=webPort,proto3" json:"web_port,omitempty"`
 	Phase         string                 `protobuf:"bytes,15,opt,name=phase,proto3" json:"phase,omitempty"`
+	SpaceId       string                 `protobuf:"bytes,16,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	AppMode       string                 `protobuf:"bytes,17,opt,name=app_mode,json=appMode,proto3" json:"app_mode,omitempty"`
+	CatalogId     string                 `protobuf:"bytes,18,opt,name=catalog_id,json=catalogId,proto3" json:"catalog_id,omitempty"`
+	ManifestCue   string                 `protobuf:"bytes,19,opt,name=manifest_cue,json=manifestCue,proto3" json:"manifest_cue,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1589,6 +1593,34 @@ func (x *App) GetPhase() string {
 	return ""
 }
 
+func (x *App) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *App) GetAppMode() string {
+	if x != nil {
+		return x.AppMode
+	}
+	return ""
+}
+
+func (x *App) GetCatalogId() string {
+	if x != nil {
+		return x.CatalogId
+	}
+	return ""
+}
+
+func (x *App) GetManifestCue() string {
+	if x != nil {
+		return x.ManifestCue
+	}
+	return ""
+}
+
 type GetAppsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1676,6 +1708,10 @@ type CreateAppRequest struct {
 	InstanceId    string                 `protobuf:"bytes,3,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
 	Persistence   bool                   `protobuf:"varint,4,opt,name=persistence,proto3" json:"persistence,omitempty"`
 	WebPort       int32                  `protobuf:"varint,5,opt,name=web_port,json=webPort,proto3" json:"web_port,omitempty"`
+	SpaceId       string                 `protobuf:"bytes,6,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	AppMode       string                 `protobuf:"bytes,7,opt,name=app_mode,json=appMode,proto3" json:"app_mode,omitempty"`
+	CatalogId     string                 `protobuf:"bytes,8,opt,name=catalog_id,json=catalogId,proto3" json:"catalog_id,omitempty"`
+	ManifestCue   string                 `protobuf:"bytes,9,opt,name=manifest_cue,json=manifestCue,proto3" json:"manifest_cue,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1743,6 +1779,34 @@ func (x *CreateAppRequest) GetWebPort() int32 {
 		return x.WebPort
 	}
 	return 0
+}
+
+func (x *CreateAppRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *CreateAppRequest) GetAppMode() string {
+	if x != nil {
+		return x.AppMode
+	}
+	return ""
+}
+
+func (x *CreateAppRequest) GetCatalogId() string {
+	if x != nil {
+		return x.CatalogId
+	}
+	return ""
+}
+
+func (x *CreateAppRequest) GetManifestCue() string {
+	if x != nil {
+		return x.ManifestCue
+	}
+	return ""
 }
 
 type CreateAppResponse struct {
@@ -8764,22 +8828,27 @@ func (x *OverviewMachine) GetApps() []string {
 }
 
 type Overview struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	OrganisationName string                 `protobuf:"bytes,1,opt,name=organisation_name,json=organisationName,proto3" json:"organisation_name,omitempty"`
-	Machines         []*OverviewMachine     `protobuf:"bytes,2,rep,name=machines,proto3" json:"machines,omitempty"`
-	Apps             []*App                 `protobuf:"bytes,3,rep,name=apps,proto3" json:"apps,omitempty"`
-	DevicesTotal     int32                  `protobuf:"varint,4,opt,name=devices_total,json=devicesTotal,proto3" json:"devices_total,omitempty"`
-	TasksRunning     int32                  `protobuf:"varint,5,opt,name=tasks_running,json=tasksRunning,proto3" json:"tasks_running,omitempty"`
-	ExitRouteMachine string                 `protobuf:"bytes,6,opt,name=exit_route_machine,json=exitRouteMachine,proto3" json:"exit_route_machine,omitempty"`
-	NetworkUp        bool                   `protobuf:"varint,7,opt,name=network_up,json=networkUp,proto3" json:"network_up,omitempty"`
-	NetworkMessage   string                 `protobuf:"bytes,8,opt,name=network_message,json=networkMessage,proto3" json:"network_message,omitempty"`
-	PeersRouted      int32                  `protobuf:"varint,9,opt,name=peers_routed,json=peersRouted,proto3" json:"peers_routed,omitempty"`
-	PeersTotal       int32                  `protobuf:"varint,10,opt,name=peers_total,json=peersTotal,proto3" json:"peers_total,omitempty"`
-	HeadCommit       string                 `protobuf:"bytes,11,opt,name=head_commit,json=headCommit,proto3" json:"head_commit,omitempty"`
-	PeopleTotal      int32                  `protobuf:"varint,12,opt,name=people_total,json=peopleTotal,proto3" json:"people_total,omitempty"`
-	DevicesOnline    int32                  `protobuf:"varint,13,opt,name=devices_online,json=devicesOnline,proto3" json:"devices_online,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	OrganisationName   string                 `protobuf:"bytes,1,opt,name=organisation_name,json=organisationName,proto3" json:"organisation_name,omitempty"`
+	Machines           []*OverviewMachine     `protobuf:"bytes,2,rep,name=machines,proto3" json:"machines,omitempty"`
+	Apps               []*App                 `protobuf:"bytes,3,rep,name=apps,proto3" json:"apps,omitempty"`
+	DevicesTotal       int32                  `protobuf:"varint,4,opt,name=devices_total,json=devicesTotal,proto3" json:"devices_total,omitempty"`
+	TasksRunning       int32                  `protobuf:"varint,5,opt,name=tasks_running,json=tasksRunning,proto3" json:"tasks_running,omitempty"`
+	ExitRouteMachine   string                 `protobuf:"bytes,6,opt,name=exit_route_machine,json=exitRouteMachine,proto3" json:"exit_route_machine,omitempty"`
+	NetworkUp          bool                   `protobuf:"varint,7,opt,name=network_up,json=networkUp,proto3" json:"network_up,omitempty"`
+	NetworkMessage     string                 `protobuf:"bytes,8,opt,name=network_message,json=networkMessage,proto3" json:"network_message,omitempty"`
+	PeersRouted        int32                  `protobuf:"varint,9,opt,name=peers_routed,json=peersRouted,proto3" json:"peers_routed,omitempty"`
+	PeersTotal         int32                  `protobuf:"varint,10,opt,name=peers_total,json=peersTotal,proto3" json:"peers_total,omitempty"`
+	HeadCommit         string                 `protobuf:"bytes,11,opt,name=head_commit,json=headCommit,proto3" json:"head_commit,omitempty"`
+	PeopleTotal        int32                  `protobuf:"varint,12,opt,name=people_total,json=peopleTotal,proto3" json:"people_total,omitempty"`
+	DevicesOnline      int32                  `protobuf:"varint,13,opt,name=devices_online,json=devicesOnline,proto3" json:"devices_online,omitempty"`
+	EpochSeq           uint64                 `protobuf:"varint,14,opt,name=epoch_seq,json=epochSeq,proto3" json:"epoch_seq,omitempty"`
+	ResilienceScore    int32                  `protobuf:"varint,15,opt,name=resilience_score,json=resilienceScore,proto3" json:"resilience_score,omitempty"`
+	ResilienceHeadline string                 `protobuf:"bytes,16,opt,name=resilience_headline,json=resilienceHeadline,proto3" json:"resilience_headline,omitempty"`
+	SwarmfsBytes       int64                  `protobuf:"varint,17,opt,name=swarmfs_bytes,json=swarmfsBytes,proto3" json:"swarmfs_bytes,omitempty"`
+	PendingApprovals   int32                  `protobuf:"varint,18,opt,name=pending_approvals,json=pendingApprovals,proto3" json:"pending_approvals,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *Overview) Reset() {
@@ -8899,6 +8968,41 @@ func (x *Overview) GetPeopleTotal() int32 {
 func (x *Overview) GetDevicesOnline() int32 {
 	if x != nil {
 		return x.DevicesOnline
+	}
+	return 0
+}
+
+func (x *Overview) GetEpochSeq() uint64 {
+	if x != nil {
+		return x.EpochSeq
+	}
+	return 0
+}
+
+func (x *Overview) GetResilienceScore() int32 {
+	if x != nil {
+		return x.ResilienceScore
+	}
+	return 0
+}
+
+func (x *Overview) GetResilienceHeadline() string {
+	if x != nil {
+		return x.ResilienceHeadline
+	}
+	return ""
+}
+
+func (x *Overview) GetSwarmfsBytes() int64 {
+	if x != nil {
+		return x.SwarmfsBytes
+	}
+	return 0
+}
+
+func (x *Overview) GetPendingApprovals() int32 {
+	if x != nil {
+		return x.PendingApprovals
 	}
 	return 0
 }
@@ -9204,16 +9308,22 @@ func (x *StopHostAgentResponse) GetStatus() *HostAgentConnectionStatus {
 }
 
 type Commit struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Hash          string                 `protobuf:"bytes,1,opt,name=hash,proto3" json:"hash,omitempty"`
-	Committer     string                 `protobuf:"bytes,2,opt,name=committer,proto3" json:"committer,omitempty"`
-	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	States        []string               `protobuf:"bytes,4,rep,name=states,proto3" json:"states,omitempty"`
-	DateUnix      int64                  `protobuf:"varint,5,opt,name=date_unix,json=dateUnix,proto3" json:"date_unix,omitempty"`
-	ParentHashes  []string               `protobuf:"bytes,6,rep,name=parent_hashes,json=parentHashes,proto3" json:"parent_hashes,omitempty"`
-	Refs          []string               `protobuf:"bytes,7,rep,name=refs,proto3" json:"refs,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Hash            string                 `protobuf:"bytes,1,opt,name=hash,proto3" json:"hash,omitempty"`
+	Committer       string                 `protobuf:"bytes,2,opt,name=committer,proto3" json:"committer,omitempty"`
+	Message         string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	States          []string               `protobuf:"bytes,4,rep,name=states,proto3" json:"states,omitempty"`
+	DateUnix        int64                  `protobuf:"varint,5,opt,name=date_unix,json=dateUnix,proto3" json:"date_unix,omitempty"`
+	ParentHashes    []string               `protobuf:"bytes,6,rep,name=parent_hashes,json=parentHashes,proto3" json:"parent_hashes,omitempty"`
+	Refs            []string               `protobuf:"bytes,7,rep,name=refs,proto3" json:"refs,omitempty"`
+	RootHash        string                 `protobuf:"bytes,8,opt,name=root_hash,json=rootHash,proto3" json:"root_hash,omitempty"`
+	EpochSeq        uint64                 `protobuf:"varint,9,opt,name=epoch_seq,json=epochSeq,proto3" json:"epoch_seq,omitempty"`
+	EpochId         string                 `protobuf:"bytes,10,opt,name=epoch_id,json=epochId,proto3" json:"epoch_id,omitempty"`
+	WriteId         string                 `protobuf:"bytes,11,opt,name=write_id,json=writeId,proto3" json:"write_id,omitempty"`
+	AuthorId        string                 `protobuf:"bytes,12,opt,name=author_id,json=authorId,proto3" json:"author_id,omitempty"`
+	ReplicatedPeers int32                  `protobuf:"varint,13,opt,name=replicated_peers,json=replicatedPeers,proto3" json:"replicated_peers,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Commit) Reset() {
@@ -9293,6 +9403,48 @@ func (x *Commit) GetRefs() []string {
 		return x.Refs
 	}
 	return nil
+}
+
+func (x *Commit) GetRootHash() string {
+	if x != nil {
+		return x.RootHash
+	}
+	return ""
+}
+
+func (x *Commit) GetEpochSeq() uint64 {
+	if x != nil {
+		return x.EpochSeq
+	}
+	return 0
+}
+
+func (x *Commit) GetEpochId() string {
+	if x != nil {
+		return x.EpochId
+	}
+	return ""
+}
+
+func (x *Commit) GetWriteId() string {
+	if x != nil {
+		return x.WriteId
+	}
+	return ""
+}
+
+func (x *Commit) GetAuthorId() string {
+	if x != nil {
+		return x.AuthorId
+	}
+	return ""
+}
+
+func (x *Commit) GetReplicatedPeers() int32 {
+	if x != nil {
+		return x.ReplicatedPeers
+	}
+	return 0
 }
 
 type CommitGraphRelation struct {
@@ -10407,6 +10559,7 @@ type ExecuteSqlRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Sql           string                 `protobuf:"bytes,1,opt,name=sql,proto3" json:"sql,omitempty"`
 	MaxRows       int32                  `protobuf:"varint,2,opt,name=max_rows,json=maxRows,proto3" json:"max_rows,omitempty"`
+	AsOfCommit    string                 `protobuf:"bytes,3,opt,name=as_of_commit,json=asOfCommit,proto3" json:"as_of_commit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10455,6 +10608,13 @@ func (x *ExecuteSqlRequest) GetMaxRows() int32 {
 	return 0
 }
 
+func (x *ExecuteSqlRequest) GetAsOfCommit() string {
+	if x != nil {
+		return x.AsOfCommit
+	}
+	return ""
+}
+
 type ExecuteSqlResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Columns       []string               `protobuf:"bytes,1,rep,name=columns,proto3" json:"columns,omitempty"`
@@ -10462,6 +10622,7 @@ type ExecuteSqlResponse struct {
 	RowsAffected  int64                  `protobuf:"varint,3,opt,name=rows_affected,json=rowsAffected,proto3" json:"rows_affected,omitempty"`
 	Truncated     bool                   `protobuf:"varint,4,opt,name=truncated,proto3" json:"truncated,omitempty"`
 	Message       string                 `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	AsOfCommit    string                 `protobuf:"bytes,6,opt,name=as_of_commit,json=asOfCommit,proto3" json:"as_of_commit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10531,6 +10692,3885 @@ func (x *ExecuteSqlResponse) GetMessage() string {
 	return ""
 }
 
+func (x *ExecuteSqlResponse) GetAsOfCommit() string {
+	if x != nil {
+		return x.AsOfCommit
+	}
+	return ""
+}
+
+type CreateEpochCheckpointRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateEpochCheckpointRequest) Reset() {
+	*x = CreateEpochCheckpointRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[166]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateEpochCheckpointRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateEpochCheckpointRequest) ProtoMessage() {}
+
+func (x *CreateEpochCheckpointRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[166]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateEpochCheckpointRequest.ProtoReflect.Descriptor instead.
+func (*CreateEpochCheckpointRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{166}
+}
+
+type CreateEpochCheckpointResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EpochSeq      uint64                 `protobuf:"varint,1,opt,name=epoch_seq,json=epochSeq,proto3" json:"epoch_seq,omitempty"`
+	EpochId       string                 `protobuf:"bytes,2,opt,name=epoch_id,json=epochId,proto3" json:"epoch_id,omitempty"`
+	GenesisCommit string                 `protobuf:"bytes,3,opt,name=genesis_commit,json=genesisCommit,proto3" json:"genesis_commit,omitempty"`
+	GenesisRoot   string                 `protobuf:"bytes,4,opt,name=genesis_root,json=genesisRoot,proto3" json:"genesis_root,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateEpochCheckpointResponse) Reset() {
+	*x = CreateEpochCheckpointResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[167]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateEpochCheckpointResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateEpochCheckpointResponse) ProtoMessage() {}
+
+func (x *CreateEpochCheckpointResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[167]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateEpochCheckpointResponse.ProtoReflect.Descriptor instead.
+func (*CreateEpochCheckpointResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{167}
+}
+
+func (x *CreateEpochCheckpointResponse) GetEpochSeq() uint64 {
+	if x != nil {
+		return x.EpochSeq
+	}
+	return 0
+}
+
+func (x *CreateEpochCheckpointResponse) GetEpochId() string {
+	if x != nil {
+		return x.EpochId
+	}
+	return ""
+}
+
+func (x *CreateEpochCheckpointResponse) GetGenesisCommit() string {
+	if x != nil {
+		return x.GenesisCommit
+	}
+	return ""
+}
+
+func (x *CreateEpochCheckpointResponse) GetGenesisRoot() string {
+	if x != nil {
+		return x.GenesisRoot
+	}
+	return ""
+}
+
+type Space struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name             string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Kind             string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Color            string                 `protobuf:"bytes,4,opt,name=color,proto3" json:"color,omitempty"`
+	SwarmfsScope     string                 `protobuf:"bytes,5,opt,name=swarmfs_scope,json=swarmfsScope,proto3" json:"swarmfs_scope,omitempty"`
+	SwarmfsNamespace string                 `protobuf:"bytes,6,opt,name=swarmfs_namespace,json=swarmfsNamespace,proto3" json:"swarmfs_namespace,omitempty"`
+	Description      string                 `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	CreatedAt        string                 `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *Space) Reset() {
+	*x = Space{}
+	mi := &file_apic_proto_apic_proto_msgTypes[168]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Space) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Space) ProtoMessage() {}
+
+func (x *Space) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[168]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Space.ProtoReflect.Descriptor instead.
+func (*Space) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{168}
+}
+
+func (x *Space) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Space) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Space) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Space) GetColor() string {
+	if x != nil {
+		return x.Color
+	}
+	return ""
+}
+
+func (x *Space) GetSwarmfsScope() string {
+	if x != nil {
+		return x.SwarmfsScope
+	}
+	return ""
+}
+
+func (x *Space) GetSwarmfsNamespace() string {
+	if x != nil {
+		return x.SwarmfsNamespace
+	}
+	return ""
+}
+
+func (x *Space) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *Space) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListSpacesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSpacesRequest) Reset() {
+	*x = ListSpacesRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[169]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSpacesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSpacesRequest) ProtoMessage() {}
+
+func (x *ListSpacesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[169]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSpacesRequest.ProtoReflect.Descriptor instead.
+func (*ListSpacesRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{169}
+}
+
+type ListSpacesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Spaces        []*Space               `protobuf:"bytes,1,rep,name=spaces,proto3" json:"spaces,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSpacesResponse) Reset() {
+	*x = ListSpacesResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[170]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSpacesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSpacesResponse) ProtoMessage() {}
+
+func (x *ListSpacesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[170]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSpacesResponse.ProtoReflect.Descriptor instead.
+func (*ListSpacesResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{170}
+}
+
+func (x *ListSpacesResponse) GetSpaces() []*Space {
+	if x != nil {
+		return x.Spaces
+	}
+	return nil
+}
+
+type CreateSpaceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Color         string                 `protobuf:"bytes,3,opt,name=color,proto3" json:"color,omitempty"`
+	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateSpaceRequest) Reset() {
+	*x = CreateSpaceRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[171]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateSpaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateSpaceRequest) ProtoMessage() {}
+
+func (x *CreateSpaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[171]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateSpaceRequest.ProtoReflect.Descriptor instead.
+func (*CreateSpaceRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{171}
+}
+
+func (x *CreateSpaceRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateSpaceRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CreateSpaceRequest) GetColor() string {
+	if x != nil {
+		return x.Color
+	}
+	return ""
+}
+
+func (x *CreateSpaceRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+type CreateSpaceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Space         *Space                 `protobuf:"bytes,1,opt,name=space,proto3" json:"space,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateSpaceResponse) Reset() {
+	*x = CreateSpaceResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[172]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateSpaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateSpaceResponse) ProtoMessage() {}
+
+func (x *CreateSpaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[172]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateSpaceResponse.ProtoReflect.Descriptor instead.
+func (*CreateSpaceResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{172}
+}
+
+func (x *CreateSpaceResponse) GetSpace() *Space {
+	if x != nil {
+		return x.Space
+	}
+	return nil
+}
+
+type SpaceFileEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	IsDir         bool                   `protobuf:"varint,4,opt,name=is_dir,json=isDir,proto3" json:"is_dir,omitempty"`
+	SizeBytes     uint64                 `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	ModTimeUnix   int64                  `protobuf:"varint,6,opt,name=mod_time_unix,json=modTimeUnix,proto3" json:"mod_time_unix,omitempty"`
+	LogicalHash   string                 `protobuf:"bytes,7,opt,name=logical_hash,json=logicalHash,proto3" json:"logical_hash,omitempty"`
+	PinnedOffline bool                   `protobuf:"varint,8,opt,name=pinned_offline,json=pinnedOffline,proto3" json:"pinned_offline,omitempty"`
+	SyncState     string                 `protobuf:"bytes,9,opt,name=sync_state,json=syncState,proto3" json:"sync_state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SpaceFileEntry) Reset() {
+	*x = SpaceFileEntry{}
+	mi := &file_apic_proto_apic_proto_msgTypes[173]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SpaceFileEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SpaceFileEntry) ProtoMessage() {}
+
+func (x *SpaceFileEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[173]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SpaceFileEntry.ProtoReflect.Descriptor instead.
+func (*SpaceFileEntry) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{173}
+}
+
+func (x *SpaceFileEntry) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *SpaceFileEntry) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SpaceFileEntry) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SpaceFileEntry) GetIsDir() bool {
+	if x != nil {
+		return x.IsDir
+	}
+	return false
+}
+
+func (x *SpaceFileEntry) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *SpaceFileEntry) GetModTimeUnix() int64 {
+	if x != nil {
+		return x.ModTimeUnix
+	}
+	return 0
+}
+
+func (x *SpaceFileEntry) GetLogicalHash() string {
+	if x != nil {
+		return x.LogicalHash
+	}
+	return ""
+}
+
+func (x *SpaceFileEntry) GetPinnedOffline() bool {
+	if x != nil {
+		return x.PinnedOffline
+	}
+	return false
+}
+
+func (x *SpaceFileEntry) GetSyncState() string {
+	if x != nil {
+		return x.SyncState
+	}
+	return ""
+}
+
+type ListSpaceFilesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSpaceFilesRequest) Reset() {
+	*x = ListSpaceFilesRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[174]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSpaceFilesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSpaceFilesRequest) ProtoMessage() {}
+
+func (x *ListSpaceFilesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[174]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSpaceFilesRequest.ProtoReflect.Descriptor instead.
+func (*ListSpaceFilesRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{174}
+}
+
+func (x *ListSpaceFilesRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *ListSpaceFilesRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ListSpaceFilesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Entries       []*SpaceFileEntry      `protobuf:"bytes,3,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSpaceFilesResponse) Reset() {
+	*x = ListSpaceFilesResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[175]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSpaceFilesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSpaceFilesResponse) ProtoMessage() {}
+
+func (x *ListSpaceFilesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[175]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSpaceFilesResponse.ProtoReflect.Descriptor instead.
+func (*ListSpaceFilesResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{175}
+}
+
+func (x *ListSpaceFilesResponse) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *ListSpaceFilesResponse) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ListSpaceFilesResponse) GetEntries() []*SpaceFileEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+type ReadSpaceFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadSpaceFileRequest) Reset() {
+	*x = ReadSpaceFileRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[176]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadSpaceFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadSpaceFileRequest) ProtoMessage() {}
+
+func (x *ReadSpaceFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[176]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadSpaceFileRequest.ProtoReflect.Descriptor instead.
+func (*ReadSpaceFileRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{176}
+}
+
+func (x *ReadSpaceFileRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *ReadSpaceFileRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ReadSpaceFileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Content       []byte                 `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	SizeBytes     uint64                 `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	LogicalHash   string                 `protobuf:"bytes,5,opt,name=logical_hash,json=logicalHash,proto3" json:"logical_hash,omitempty"`
+	CommitHash    string                 `protobuf:"bytes,6,opt,name=commit_hash,json=commitHash,proto3" json:"commit_hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadSpaceFileResponse) Reset() {
+	*x = ReadSpaceFileResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[177]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadSpaceFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadSpaceFileResponse) ProtoMessage() {}
+
+func (x *ReadSpaceFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[177]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadSpaceFileResponse.ProtoReflect.Descriptor instead.
+func (*ReadSpaceFileResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{177}
+}
+
+func (x *ReadSpaceFileResponse) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *ReadSpaceFileResponse) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ReadSpaceFileResponse) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ReadSpaceFileResponse) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *ReadSpaceFileResponse) GetLogicalHash() string {
+	if x != nil {
+		return x.LogicalHash
+	}
+	return ""
+}
+
+func (x *ReadSpaceFileResponse) GetCommitHash() string {
+	if x != nil {
+		return x.CommitHash
+	}
+	return ""
+}
+
+type WriteSpaceFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Content       []byte                 `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	Message       string                 `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WriteSpaceFileRequest) Reset() {
+	*x = WriteSpaceFileRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[178]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WriteSpaceFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WriteSpaceFileRequest) ProtoMessage() {}
+
+func (x *WriteSpaceFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[178]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WriteSpaceFileRequest.ProtoReflect.Descriptor instead.
+func (*WriteSpaceFileRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{178}
+}
+
+func (x *WriteSpaceFileRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *WriteSpaceFileRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *WriteSpaceFileRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *WriteSpaceFileRequest) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type WriteSpaceFileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	SizeBytes     uint64                 `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	LogicalHash   string                 `protobuf:"bytes,4,opt,name=logical_hash,json=logicalHash,proto3" json:"logical_hash,omitempty"`
+	CommitHash    string                 `protobuf:"bytes,5,opt,name=commit_hash,json=commitHash,proto3" json:"commit_hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WriteSpaceFileResponse) Reset() {
+	*x = WriteSpaceFileResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[179]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WriteSpaceFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WriteSpaceFileResponse) ProtoMessage() {}
+
+func (x *WriteSpaceFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[179]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WriteSpaceFileResponse.ProtoReflect.Descriptor instead.
+func (*WriteSpaceFileResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{179}
+}
+
+func (x *WriteSpaceFileResponse) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *WriteSpaceFileResponse) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *WriteSpaceFileResponse) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *WriteSpaceFileResponse) GetLogicalHash() string {
+	if x != nil {
+		return x.LogicalHash
+	}
+	return ""
+}
+
+func (x *WriteSpaceFileResponse) GetCommitHash() string {
+	if x != nil {
+		return x.CommitHash
+	}
+	return ""
+}
+
+type CreateSpaceFolderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateSpaceFolderRequest) Reset() {
+	*x = CreateSpaceFolderRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[180]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateSpaceFolderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateSpaceFolderRequest) ProtoMessage() {}
+
+func (x *CreateSpaceFolderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[180]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateSpaceFolderRequest.ProtoReflect.Descriptor instead.
+func (*CreateSpaceFolderRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{180}
+}
+
+func (x *CreateSpaceFolderRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *CreateSpaceFolderRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type CreateSpaceFolderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateSpaceFolderResponse) Reset() {
+	*x = CreateSpaceFolderResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[181]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateSpaceFolderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateSpaceFolderResponse) ProtoMessage() {}
+
+func (x *CreateSpaceFolderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[181]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateSpaceFolderResponse.ProtoReflect.Descriptor instead.
+func (*CreateSpaceFolderResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{181}
+}
+
+type DeleteSpaceFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteSpaceFileRequest) Reset() {
+	*x = DeleteSpaceFileRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[182]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteSpaceFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteSpaceFileRequest) ProtoMessage() {}
+
+func (x *DeleteSpaceFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[182]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteSpaceFileRequest.ProtoReflect.Descriptor instead.
+func (*DeleteSpaceFileRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{182}
+}
+
+func (x *DeleteSpaceFileRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *DeleteSpaceFileRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type DeleteSpaceFileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteSpaceFileResponse) Reset() {
+	*x = DeleteSpaceFileResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[183]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteSpaceFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteSpaceFileResponse) ProtoMessage() {}
+
+func (x *DeleteSpaceFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[183]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteSpaceFileResponse.ProtoReflect.Descriptor instead.
+func (*DeleteSpaceFileResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{183}
+}
+
+type SetFilePinPolicyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Pinned        bool                   `protobuf:"varint,3,opt,name=pinned,proto3" json:"pinned,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetFilePinPolicyRequest) Reset() {
+	*x = SetFilePinPolicyRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[184]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetFilePinPolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetFilePinPolicyRequest) ProtoMessage() {}
+
+func (x *SetFilePinPolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[184]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetFilePinPolicyRequest.ProtoReflect.Descriptor instead.
+func (*SetFilePinPolicyRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{184}
+}
+
+func (x *SetFilePinPolicyRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *SetFilePinPolicyRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SetFilePinPolicyRequest) GetPinned() bool {
+	if x != nil {
+		return x.Pinned
+	}
+	return false
+}
+
+type SetFilePinPolicyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetFilePinPolicyResponse) Reset() {
+	*x = SetFilePinPolicyResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[185]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetFilePinPolicyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetFilePinPolicyResponse) ProtoMessage() {}
+
+func (x *SetFilePinPolicyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[185]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetFilePinPolicyResponse.ProtoReflect.Descriptor instead.
+func (*SetFilePinPolicyResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{185}
+}
+
+type CreateFileShareLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateFileShareLinkRequest) Reset() {
+	*x = CreateFileShareLinkRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[186]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateFileShareLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateFileShareLinkRequest) ProtoMessage() {}
+
+func (x *CreateFileShareLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[186]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateFileShareLinkRequest.ProtoReflect.Descriptor instead.
+func (*CreateFileShareLinkRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{186}
+}
+
+func (x *CreateFileShareLinkRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *CreateFileShareLinkRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type CreateFileShareLinkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CapabilityUri string                 `protobuf:"bytes,1,opt,name=capability_uri,json=capabilityUri,proto3" json:"capability_uri,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateFileShareLinkResponse) Reset() {
+	*x = CreateFileShareLinkResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[187]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateFileShareLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateFileShareLinkResponse) ProtoMessage() {}
+
+func (x *CreateFileShareLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[187]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateFileShareLinkResponse.ProtoReflect.Descriptor instead.
+func (*CreateFileShareLinkResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{187}
+}
+
+func (x *CreateFileShareLinkResponse) GetCapabilityUri() string {
+	if x != nil {
+		return x.CapabilityUri
+	}
+	return ""
+}
+
+type StorageSummary struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId        string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Scope          string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
+	Namespace      string                 `protobuf:"bytes,3,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	HeadCommit     string                 `protobuf:"bytes,4,opt,name=head_commit,json=headCommit,proto3" json:"head_commit,omitempty"`
+	TreeRoot       string                 `protobuf:"bytes,5,opt,name=tree_root,json=treeRoot,proto3" json:"tree_root,omitempty"`
+	BlobStoreBytes int64                  `protobuf:"varint,6,opt,name=blob_store_bytes,json=blobStoreBytes,proto3" json:"blob_store_bytes,omitempty"`
+	MountedSpaces  int32                  `protobuf:"varint,7,opt,name=mounted_spaces,json=mountedSpaces,proto3" json:"mounted_spaces,omitempty"`
+	PinnedPaths    int32                  `protobuf:"varint,8,opt,name=pinned_paths,json=pinnedPaths,proto3" json:"pinned_paths,omitempty"`
+	Reads          uint64                 `protobuf:"varint,9,opt,name=reads,proto3" json:"reads,omitempty"`
+	Writes         uint64                 `protobuf:"varint,10,opt,name=writes,proto3" json:"writes,omitempty"`
+	Cipher         string                 `protobuf:"bytes,11,opt,name=cipher,proto3" json:"cipher,omitempty"`
+	Healthy        bool                   `protobuf:"varint,12,opt,name=healthy,proto3" json:"healthy,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *StorageSummary) Reset() {
+	*x = StorageSummary{}
+	mi := &file_apic_proto_apic_proto_msgTypes[188]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StorageSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StorageSummary) ProtoMessage() {}
+
+func (x *StorageSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[188]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StorageSummary.ProtoReflect.Descriptor instead.
+func (*StorageSummary) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{188}
+}
+
+func (x *StorageSummary) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *StorageSummary) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *StorageSummary) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *StorageSummary) GetHeadCommit() string {
+	if x != nil {
+		return x.HeadCommit
+	}
+	return ""
+}
+
+func (x *StorageSummary) GetTreeRoot() string {
+	if x != nil {
+		return x.TreeRoot
+	}
+	return ""
+}
+
+func (x *StorageSummary) GetBlobStoreBytes() int64 {
+	if x != nil {
+		return x.BlobStoreBytes
+	}
+	return 0
+}
+
+func (x *StorageSummary) GetMountedSpaces() int32 {
+	if x != nil {
+		return x.MountedSpaces
+	}
+	return 0
+}
+
+func (x *StorageSummary) GetPinnedPaths() int32 {
+	if x != nil {
+		return x.PinnedPaths
+	}
+	return 0
+}
+
+func (x *StorageSummary) GetReads() uint64 {
+	if x != nil {
+		return x.Reads
+	}
+	return 0
+}
+
+func (x *StorageSummary) GetWrites() uint64 {
+	if x != nil {
+		return x.Writes
+	}
+	return 0
+}
+
+func (x *StorageSummary) GetCipher() string {
+	if x != nil {
+		return x.Cipher
+	}
+	return ""
+}
+
+func (x *StorageSummary) GetHealthy() bool {
+	if x != nil {
+		return x.Healthy
+	}
+	return false
+}
+
+type GetStorageSummaryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStorageSummaryRequest) Reset() {
+	*x = GetStorageSummaryRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[189]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStorageSummaryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStorageSummaryRequest) ProtoMessage() {}
+
+func (x *GetStorageSummaryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[189]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStorageSummaryRequest.ProtoReflect.Descriptor instead.
+func (*GetStorageSummaryRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{189}
+}
+
+func (x *GetStorageSummaryRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+type GetStorageSummaryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Summary       *StorageSummary        `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStorageSummaryResponse) Reset() {
+	*x = GetStorageSummaryResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[190]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStorageSummaryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStorageSummaryResponse) ProtoMessage() {}
+
+func (x *GetStorageSummaryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[190]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStorageSummaryResponse.ProtoReflect.Descriptor instead.
+func (*GetStorageSummaryResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{190}
+}
+
+func (x *GetStorageSummaryResponse) GetSummary() *StorageSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+type ContinuityCopy struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Location      string                 `protobuf:"bytes,3,opt,name=location,proto3" json:"location,omitempty"`
+	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	Detail        string                 `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
+	LastCheck     string                 `protobuf:"bytes,6,opt,name=last_check,json=lastCheck,proto3" json:"last_check,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContinuityCopy) Reset() {
+	*x = ContinuityCopy{}
+	mi := &file_apic_proto_apic_proto_msgTypes[191]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContinuityCopy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContinuityCopy) ProtoMessage() {}
+
+func (x *ContinuityCopy) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[191]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContinuityCopy.ProtoReflect.Descriptor instead.
+func (*ContinuityCopy) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{191}
+}
+
+func (x *ContinuityCopy) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ContinuityCopy) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ContinuityCopy) GetLocation() string {
+	if x != nil {
+		return x.Location
+	}
+	return ""
+}
+
+func (x *ContinuityCopy) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ContinuityCopy) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *ContinuityCopy) GetLastCheck() string {
+	if x != nil {
+		return x.LastCheck
+	}
+	return ""
+}
+
+type ContinuitySnapshot struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	SpaceId       string                 `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	TargetKind    string                 `protobuf:"bytes,3,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
+	Label         string                 `protobuf:"bytes,4,opt,name=label,proto3" json:"label,omitempty"`
+	CommitHash    string                 `protobuf:"bytes,5,opt,name=commit_hash,json=commitHash,proto3" json:"commit_hash,omitempty"`
+	RootHash      string                 `protobuf:"bytes,6,opt,name=root_hash,json=rootHash,proto3" json:"root_hash,omitempty"`
+	SwarmfsRef    string                 `protobuf:"bytes,7,opt,name=swarmfs_ref,json=swarmfsRef,proto3" json:"swarmfs_ref,omitempty"`
+	SizeBytes     int64                  `protobuf:"varint,8,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	VerifiedAt    string                 `protobuf:"bytes,9,opt,name=verified_at,json=verifiedAt,proto3" json:"verified_at,omitempty"`
+	Status        string                 `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContinuitySnapshot) Reset() {
+	*x = ContinuitySnapshot{}
+	mi := &file_apic_proto_apic_proto_msgTypes[192]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContinuitySnapshot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContinuitySnapshot) ProtoMessage() {}
+
+func (x *ContinuitySnapshot) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[192]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContinuitySnapshot.ProtoReflect.Descriptor instead.
+func (*ContinuitySnapshot) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{192}
+}
+
+func (x *ContinuitySnapshot) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ContinuitySnapshot) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *ContinuitySnapshot) GetTargetKind() string {
+	if x != nil {
+		return x.TargetKind
+	}
+	return ""
+}
+
+func (x *ContinuitySnapshot) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ContinuitySnapshot) GetCommitHash() string {
+	if x != nil {
+		return x.CommitHash
+	}
+	return ""
+}
+
+func (x *ContinuitySnapshot) GetRootHash() string {
+	if x != nil {
+		return x.RootHash
+	}
+	return ""
+}
+
+func (x *ContinuitySnapshot) GetSwarmfsRef() string {
+	if x != nil {
+		return x.SwarmfsRef
+	}
+	return ""
+}
+
+func (x *ContinuitySnapshot) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *ContinuitySnapshot) GetVerifiedAt() string {
+	if x != nil {
+		return x.VerifiedAt
+	}
+	return ""
+}
+
+func (x *ContinuitySnapshot) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ContinuitySnapshot) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ContinuityStatus struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId            string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	SpaceName          string                 `protobuf:"bytes,2,opt,name=space_name,json=spaceName,proto3" json:"space_name,omitempty"`
+	ResilienceScore    int32                  `protobuf:"varint,3,opt,name=resilience_score,json=resilienceScore,proto3" json:"resilience_score,omitempty"`
+	Headline           string                 `protobuf:"bytes,4,opt,name=headline,proto3" json:"headline,omitempty"`
+	Summary            string                 `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
+	EpochSeq           uint64                 `protobuf:"varint,6,opt,name=epoch_seq,json=epochSeq,proto3" json:"epoch_seq,omitempty"`
+	EpochId            string                 `protobuf:"bytes,7,opt,name=epoch_id,json=epochId,proto3" json:"epoch_id,omitempty"`
+	ArchivedEpochs     int32                  `protobuf:"varint,8,opt,name=archived_epochs,json=archivedEpochs,proto3" json:"archived_epochs,omitempty"`
+	HeadCommit         string                 `protobuf:"bytes,9,opt,name=head_commit,json=headCommit,proto3" json:"head_commit,omitempty"`
+	SwarmfsBytes       int64                  `protobuf:"varint,10,opt,name=swarmfs_bytes,json=swarmfsBytes,proto3" json:"swarmfs_bytes,omitempty"`
+	SwarmfsHealthy     bool                   `protobuf:"varint,11,opt,name=swarmfs_healthy,json=swarmfsHealthy,proto3" json:"swarmfs_healthy,omitempty"`
+	SwarmfsCipher      string                 `protobuf:"bytes,12,opt,name=swarmfs_cipher,json=swarmfsCipher,proto3" json:"swarmfs_cipher,omitempty"`
+	VaultSealedSecrets int32                  `protobuf:"varint,13,opt,name=vault_sealed_secrets,json=vaultSealedSecrets,proto3" json:"vault_sealed_secrets,omitempty"`
+	CedarMembers       int32                  `protobuf:"varint,14,opt,name=cedar_members,json=cedarMembers,proto3" json:"cedar_members,omitempty"`
+	CedarPolicies      int32                  `protobuf:"varint,15,opt,name=cedar_policies,json=cedarPolicies,proto3" json:"cedar_policies,omitempty"`
+	ResponsivePeers    int32                  `protobuf:"varint,16,opt,name=responsive_peers,json=responsivePeers,proto3" json:"responsive_peers,omitempty"`
+	Copies             []*ContinuityCopy      `protobuf:"bytes,17,rep,name=copies,proto3" json:"copies,omitempty"`
+	Snapshots          []*ContinuitySnapshot  `protobuf:"bytes,18,rep,name=snapshots,proto3" json:"snapshots,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ContinuityStatus) Reset() {
+	*x = ContinuityStatus{}
+	mi := &file_apic_proto_apic_proto_msgTypes[193]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContinuityStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContinuityStatus) ProtoMessage() {}
+
+func (x *ContinuityStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[193]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContinuityStatus.ProtoReflect.Descriptor instead.
+func (*ContinuityStatus) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{193}
+}
+
+func (x *ContinuityStatus) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *ContinuityStatus) GetSpaceName() string {
+	if x != nil {
+		return x.SpaceName
+	}
+	return ""
+}
+
+func (x *ContinuityStatus) GetResilienceScore() int32 {
+	if x != nil {
+		return x.ResilienceScore
+	}
+	return 0
+}
+
+func (x *ContinuityStatus) GetHeadline() string {
+	if x != nil {
+		return x.Headline
+	}
+	return ""
+}
+
+func (x *ContinuityStatus) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *ContinuityStatus) GetEpochSeq() uint64 {
+	if x != nil {
+		return x.EpochSeq
+	}
+	return 0
+}
+
+func (x *ContinuityStatus) GetEpochId() string {
+	if x != nil {
+		return x.EpochId
+	}
+	return ""
+}
+
+func (x *ContinuityStatus) GetArchivedEpochs() int32 {
+	if x != nil {
+		return x.ArchivedEpochs
+	}
+	return 0
+}
+
+func (x *ContinuityStatus) GetHeadCommit() string {
+	if x != nil {
+		return x.HeadCommit
+	}
+	return ""
+}
+
+func (x *ContinuityStatus) GetSwarmfsBytes() int64 {
+	if x != nil {
+		return x.SwarmfsBytes
+	}
+	return 0
+}
+
+func (x *ContinuityStatus) GetSwarmfsHealthy() bool {
+	if x != nil {
+		return x.SwarmfsHealthy
+	}
+	return false
+}
+
+func (x *ContinuityStatus) GetSwarmfsCipher() string {
+	if x != nil {
+		return x.SwarmfsCipher
+	}
+	return ""
+}
+
+func (x *ContinuityStatus) GetVaultSealedSecrets() int32 {
+	if x != nil {
+		return x.VaultSealedSecrets
+	}
+	return 0
+}
+
+func (x *ContinuityStatus) GetCedarMembers() int32 {
+	if x != nil {
+		return x.CedarMembers
+	}
+	return 0
+}
+
+func (x *ContinuityStatus) GetCedarPolicies() int32 {
+	if x != nil {
+		return x.CedarPolicies
+	}
+	return 0
+}
+
+func (x *ContinuityStatus) GetResponsivePeers() int32 {
+	if x != nil {
+		return x.ResponsivePeers
+	}
+	return 0
+}
+
+func (x *ContinuityStatus) GetCopies() []*ContinuityCopy {
+	if x != nil {
+		return x.Copies
+	}
+	return nil
+}
+
+func (x *ContinuityStatus) GetSnapshots() []*ContinuitySnapshot {
+	if x != nil {
+		return x.Snapshots
+	}
+	return nil
+}
+
+type GetContinuityStatusRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContinuityStatusRequest) Reset() {
+	*x = GetContinuityStatusRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[194]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContinuityStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContinuityStatusRequest) ProtoMessage() {}
+
+func (x *GetContinuityStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[194]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContinuityStatusRequest.ProtoReflect.Descriptor instead.
+func (*GetContinuityStatusRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{194}
+}
+
+func (x *GetContinuityStatusRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+type GetContinuityStatusResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *ContinuityStatus      `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContinuityStatusResponse) Reset() {
+	*x = GetContinuityStatusResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[195]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContinuityStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContinuityStatusResponse) ProtoMessage() {}
+
+func (x *GetContinuityStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[195]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContinuityStatusResponse.ProtoReflect.Descriptor instead.
+func (*GetContinuityStatusResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{195}
+}
+
+func (x *GetContinuityStatusResponse) GetStatus() *ContinuityStatus {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+type CreateContinuitySnapshotRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateContinuitySnapshotRequest) Reset() {
+	*x = CreateContinuitySnapshotRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[196]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateContinuitySnapshotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateContinuitySnapshotRequest) ProtoMessage() {}
+
+func (x *CreateContinuitySnapshotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[196]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateContinuitySnapshotRequest.ProtoReflect.Descriptor instead.
+func (*CreateContinuitySnapshotRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{196}
+}
+
+func (x *CreateContinuitySnapshotRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *CreateContinuitySnapshotRequest) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+type CreateContinuitySnapshotResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Snapshot      *ContinuitySnapshot    `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateContinuitySnapshotResponse) Reset() {
+	*x = CreateContinuitySnapshotResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[197]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateContinuitySnapshotResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateContinuitySnapshotResponse) ProtoMessage() {}
+
+func (x *CreateContinuitySnapshotResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[197]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateContinuitySnapshotResponse.ProtoReflect.Descriptor instead.
+func (*CreateContinuitySnapshotResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{197}
+}
+
+func (x *CreateContinuitySnapshotResponse) GetSnapshot() *ContinuitySnapshot {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
+type AppCatalogItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Category      string                 `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"`
+	Mode          string                 `protobuf:"bytes,4,opt,name=mode,proto3" json:"mode,omitempty"`
+	Summary       string                 `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
+	InstallerRef  string                 `protobuf:"bytes,6,opt,name=installer_ref,json=installerRef,proto3" json:"installer_ref,omitempty"`
+	WebPort       int32                  `protobuf:"varint,7,opt,name=web_port,json=webPort,proto3" json:"web_port,omitempty"`
+	Persistence   bool                   `protobuf:"varint,8,opt,name=persistence,proto3" json:"persistence,omitempty"`
+	Permissions   []string               `protobuf:"bytes,9,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	ManifestCue   string                 `protobuf:"bytes,10,opt,name=manifest_cue,json=manifestCue,proto3" json:"manifest_cue,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppCatalogItem) Reset() {
+	*x = AppCatalogItem{}
+	mi := &file_apic_proto_apic_proto_msgTypes[198]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppCatalogItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppCatalogItem) ProtoMessage() {}
+
+func (x *AppCatalogItem) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[198]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppCatalogItem.ProtoReflect.Descriptor instead.
+func (*AppCatalogItem) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{198}
+}
+
+func (x *AppCatalogItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AppCatalogItem) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AppCatalogItem) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *AppCatalogItem) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *AppCatalogItem) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *AppCatalogItem) GetInstallerRef() string {
+	if x != nil {
+		return x.InstallerRef
+	}
+	return ""
+}
+
+func (x *AppCatalogItem) GetWebPort() int32 {
+	if x != nil {
+		return x.WebPort
+	}
+	return 0
+}
+
+func (x *AppCatalogItem) GetPersistence() bool {
+	if x != nil {
+		return x.Persistence
+	}
+	return false
+}
+
+func (x *AppCatalogItem) GetPermissions() []string {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
+}
+
+func (x *AppCatalogItem) GetManifestCue() string {
+	if x != nil {
+		return x.ManifestCue
+	}
+	return ""
+}
+
+type ListAppCatalogRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAppCatalogRequest) Reset() {
+	*x = ListAppCatalogRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[199]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAppCatalogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAppCatalogRequest) ProtoMessage() {}
+
+func (x *ListAppCatalogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[199]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAppCatalogRequest.ProtoReflect.Descriptor instead.
+func (*ListAppCatalogRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{199}
+}
+
+type ListAppCatalogResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*AppCatalogItem      `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAppCatalogResponse) Reset() {
+	*x = ListAppCatalogResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[200]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAppCatalogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAppCatalogResponse) ProtoMessage() {}
+
+func (x *ListAppCatalogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[200]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAppCatalogResponse.ProtoReflect.Descriptor instead.
+func (*ListAppCatalogResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{200}
+}
+
+func (x *ListAppCatalogResponse) GetItems() []*AppCatalogItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type AppGrant struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	AppId         string                 `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	SpaceId       string                 `protobuf:"bytes,3,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	SubjectKind   string                 `protobuf:"bytes,4,opt,name=subject_kind,json=subjectKind,proto3" json:"subject_kind,omitempty"`
+	SubjectId     string                 `protobuf:"bytes,5,opt,name=subject_id,json=subjectId,proto3" json:"subject_id,omitempty"`
+	Capability    string                 `protobuf:"bytes,6,opt,name=capability,proto3" json:"capability,omitempty"`
+	GrantedBy     string                 `protobuf:"bytes,7,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppGrant) Reset() {
+	*x = AppGrant{}
+	mi := &file_apic_proto_apic_proto_msgTypes[201]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppGrant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppGrant) ProtoMessage() {}
+
+func (x *AppGrant) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[201]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppGrant.ProtoReflect.Descriptor instead.
+func (*AppGrant) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{201}
+}
+
+func (x *AppGrant) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AppGrant) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *AppGrant) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *AppGrant) GetSubjectKind() string {
+	if x != nil {
+		return x.SubjectKind
+	}
+	return ""
+}
+
+func (x *AppGrant) GetSubjectId() string {
+	if x != nil {
+		return x.SubjectId
+	}
+	return ""
+}
+
+func (x *AppGrant) GetCapability() string {
+	if x != nil {
+		return x.Capability
+	}
+	return ""
+}
+
+func (x *AppGrant) GetGrantedBy() string {
+	if x != nil {
+		return x.GrantedBy
+	}
+	return ""
+}
+
+func (x *AppGrant) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListAppGrantsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAppGrantsRequest) Reset() {
+	*x = ListAppGrantsRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[202]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAppGrantsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAppGrantsRequest) ProtoMessage() {}
+
+func (x *ListAppGrantsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[202]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAppGrantsRequest.ProtoReflect.Descriptor instead.
+func (*ListAppGrantsRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{202}
+}
+
+func (x *ListAppGrantsRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+type ListAppGrantsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Grants        []*AppGrant            `protobuf:"bytes,1,rep,name=grants,proto3" json:"grants,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAppGrantsResponse) Reset() {
+	*x = ListAppGrantsResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[203]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAppGrantsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAppGrantsResponse) ProtoMessage() {}
+
+func (x *ListAppGrantsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[203]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAppGrantsResponse.ProtoReflect.Descriptor instead.
+func (*ListAppGrantsResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{203}
+}
+
+func (x *ListAppGrantsResponse) GetGrants() []*AppGrant {
+	if x != nil {
+		return x.Grants
+	}
+	return nil
+}
+
+type SetAppGrantRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	SpaceId       string                 `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	SubjectKind   string                 `protobuf:"bytes,3,opt,name=subject_kind,json=subjectKind,proto3" json:"subject_kind,omitempty"`
+	SubjectId     string                 `protobuf:"bytes,4,opt,name=subject_id,json=subjectId,proto3" json:"subject_id,omitempty"`
+	Capability    string                 `protobuf:"bytes,5,opt,name=capability,proto3" json:"capability,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAppGrantRequest) Reset() {
+	*x = SetAppGrantRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[204]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAppGrantRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAppGrantRequest) ProtoMessage() {}
+
+func (x *SetAppGrantRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[204]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAppGrantRequest.ProtoReflect.Descriptor instead.
+func (*SetAppGrantRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{204}
+}
+
+func (x *SetAppGrantRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *SetAppGrantRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *SetAppGrantRequest) GetSubjectKind() string {
+	if x != nil {
+		return x.SubjectKind
+	}
+	return ""
+}
+
+func (x *SetAppGrantRequest) GetSubjectId() string {
+	if x != nil {
+		return x.SubjectId
+	}
+	return ""
+}
+
+func (x *SetAppGrantRequest) GetCapability() string {
+	if x != nil {
+		return x.Capability
+	}
+	return ""
+}
+
+type SetAppGrantResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Grant         *AppGrant              `protobuf:"bytes,1,opt,name=grant,proto3" json:"grant,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAppGrantResponse) Reset() {
+	*x = SetAppGrantResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[205]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAppGrantResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAppGrantResponse) ProtoMessage() {}
+
+func (x *SetAppGrantResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[205]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAppGrantResponse.ProtoReflect.Descriptor instead.
+func (*SetAppGrantResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{205}
+}
+
+func (x *SetAppGrantResponse) GetGrant() *AppGrant {
+	if x != nil {
+		return x.Grant
+	}
+	return nil
+}
+
+type RevokeAppGrantRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GrantId       string                 `protobuf:"bytes,1,opt,name=grant_id,json=grantId,proto3" json:"grant_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAppGrantRequest) Reset() {
+	*x = RevokeAppGrantRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[206]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAppGrantRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAppGrantRequest) ProtoMessage() {}
+
+func (x *RevokeAppGrantRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[206]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAppGrantRequest.ProtoReflect.Descriptor instead.
+func (*RevokeAppGrantRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{206}
+}
+
+func (x *RevokeAppGrantRequest) GetGrantId() string {
+	if x != nil {
+		return x.GrantId
+	}
+	return ""
+}
+
+type RevokeAppGrantResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAppGrantResponse) Reset() {
+	*x = RevokeAppGrantResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[207]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAppGrantResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAppGrantResponse) ProtoMessage() {}
+
+func (x *RevokeAppGrantResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[207]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAppGrantResponse.ProtoReflect.Descriptor instead.
+func (*RevokeAppGrantResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{207}
+}
+
+type Persona struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	SpaceId       string                 `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	Description   string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	HostMachineId string                 `protobuf:"bytes,6,opt,name=host_machine_id,json=hostMachineId,proto3" json:"host_machine_id,omitempty"`
+	AutonomyTier  string                 `protobuf:"bytes,7,opt,name=autonomy_tier,json=autonomyTier,proto3" json:"autonomy_tier,omitempty"`
+	PublicKey     string                 `protobuf:"bytes,8,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	Status        string                 `protobuf:"bytes,9,opt,name=status,proto3" json:"status,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Persona) Reset() {
+	*x = Persona{}
+	mi := &file_apic_proto_apic_proto_msgTypes[208]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Persona) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Persona) ProtoMessage() {}
+
+func (x *Persona) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[208]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Persona.ProtoReflect.Descriptor instead.
+func (*Persona) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{208}
+}
+
+func (x *Persona) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Persona) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *Persona) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Persona) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *Persona) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *Persona) GetHostMachineId() string {
+	if x != nil {
+		return x.HostMachineId
+	}
+	return ""
+}
+
+func (x *Persona) GetAutonomyTier() string {
+	if x != nil {
+		return x.AutonomyTier
+	}
+	return ""
+}
+
+func (x *Persona) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
+func (x *Persona) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *Persona) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListPersonasRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPersonasRequest) Reset() {
+	*x = ListPersonasRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[209]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPersonasRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPersonasRequest) ProtoMessage() {}
+
+func (x *ListPersonasRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[209]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPersonasRequest.ProtoReflect.Descriptor instead.
+func (*ListPersonasRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{209}
+}
+
+func (x *ListPersonasRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+type ListPersonasResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Personas      []*Persona             `protobuf:"bytes,1,rep,name=personas,proto3" json:"personas,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPersonasResponse) Reset() {
+	*x = ListPersonasResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[210]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPersonasResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPersonasResponse) ProtoMessage() {}
+
+func (x *ListPersonasResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[210]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPersonasResponse.ProtoReflect.Descriptor instead.
+func (*ListPersonasResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{210}
+}
+
+func (x *ListPersonasResponse) GetPersonas() []*Persona {
+	if x != nil {
+		return x.Personas
+	}
+	return nil
+}
+
+type CreatePersonaRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Role          string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	AutonomyTier  string                 `protobuf:"bytes,5,opt,name=autonomy_tier,json=autonomyTier,proto3" json:"autonomy_tier,omitempty"`
+	HostMachineId string                 `protobuf:"bytes,6,opt,name=host_machine_id,json=hostMachineId,proto3" json:"host_machine_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePersonaRequest) Reset() {
+	*x = CreatePersonaRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[211]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePersonaRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePersonaRequest) ProtoMessage() {}
+
+func (x *CreatePersonaRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[211]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePersonaRequest.ProtoReflect.Descriptor instead.
+func (*CreatePersonaRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{211}
+}
+
+func (x *CreatePersonaRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *CreatePersonaRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreatePersonaRequest) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *CreatePersonaRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *CreatePersonaRequest) GetAutonomyTier() string {
+	if x != nil {
+		return x.AutonomyTier
+	}
+	return ""
+}
+
+func (x *CreatePersonaRequest) GetHostMachineId() string {
+	if x != nil {
+		return x.HostMachineId
+	}
+	return ""
+}
+
+type CreatePersonaResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Persona       *Persona               `protobuf:"bytes,1,opt,name=persona,proto3" json:"persona,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePersonaResponse) Reset() {
+	*x = CreatePersonaResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[212]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePersonaResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePersonaResponse) ProtoMessage() {}
+
+func (x *CreatePersonaResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[212]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePersonaResponse.ProtoReflect.Descriptor instead.
+func (*CreatePersonaResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{212}
+}
+
+func (x *CreatePersonaResponse) GetPersona() *Persona {
+	if x != nil {
+		return x.Persona
+	}
+	return nil
+}
+
+type UpdatePersonaAutonomyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PersonaId     string                 `protobuf:"bytes,1,opt,name=persona_id,json=personaId,proto3" json:"persona_id,omitempty"`
+	AutonomyTier  string                 `protobuf:"bytes,2,opt,name=autonomy_tier,json=autonomyTier,proto3" json:"autonomy_tier,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePersonaAutonomyRequest) Reset() {
+	*x = UpdatePersonaAutonomyRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[213]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePersonaAutonomyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePersonaAutonomyRequest) ProtoMessage() {}
+
+func (x *UpdatePersonaAutonomyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[213]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePersonaAutonomyRequest.ProtoReflect.Descriptor instead.
+func (*UpdatePersonaAutonomyRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{213}
+}
+
+func (x *UpdatePersonaAutonomyRequest) GetPersonaId() string {
+	if x != nil {
+		return x.PersonaId
+	}
+	return ""
+}
+
+func (x *UpdatePersonaAutonomyRequest) GetAutonomyTier() string {
+	if x != nil {
+		return x.AutonomyTier
+	}
+	return ""
+}
+
+type UpdatePersonaAutonomyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Persona       *Persona               `protobuf:"bytes,1,opt,name=persona,proto3" json:"persona,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePersonaAutonomyResponse) Reset() {
+	*x = UpdatePersonaAutonomyResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[214]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePersonaAutonomyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePersonaAutonomyResponse) ProtoMessage() {}
+
+func (x *UpdatePersonaAutonomyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[214]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePersonaAutonomyResponse.ProtoReflect.Descriptor instead.
+func (*UpdatePersonaAutonomyResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{214}
+}
+
+func (x *UpdatePersonaAutonomyResponse) GetPersona() *Persona {
+	if x != nil {
+		return x.Persona
+	}
+	return nil
+}
+
+type ChatThread struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	SpaceId       string                 `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Kind          string                 `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	PersonaId     string                 `protobuf:"bytes,5,opt,name=persona_id,json=personaId,proto3" json:"persona_id,omitempty"`
+	Pinned        bool                   `protobuf:"varint,6,opt,name=pinned,proto3" json:"pinned,omitempty"`
+	UpdatedAt     string                 `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatThread) Reset() {
+	*x = ChatThread{}
+	mi := &file_apic_proto_apic_proto_msgTypes[215]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatThread) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatThread) ProtoMessage() {}
+
+func (x *ChatThread) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[215]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatThread.ProtoReflect.Descriptor instead.
+func (*ChatThread) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{215}
+}
+
+func (x *ChatThread) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ChatThread) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *ChatThread) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ChatThread) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ChatThread) GetPersonaId() string {
+	if x != nil {
+		return x.PersonaId
+	}
+	return ""
+}
+
+func (x *ChatThread) GetPinned() bool {
+	if x != nil {
+		return x.Pinned
+	}
+	return false
+}
+
+func (x *ChatThread) GetUpdatedAt() string {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return ""
+}
+
+func (x *ChatThread) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ChatTraceEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tool          string                 `protobuf:"bytes,1,opt,name=tool,proto3" json:"tool,omitempty"`
+	Detail        string                 `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatTraceEntry) Reset() {
+	*x = ChatTraceEntry{}
+	mi := &file_apic_proto_apic_proto_msgTypes[216]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatTraceEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatTraceEntry) ProtoMessage() {}
+
+func (x *ChatTraceEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[216]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatTraceEntry.ProtoReflect.Descriptor instead.
+func (*ChatTraceEntry) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{216}
+}
+
+func (x *ChatTraceEntry) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *ChatTraceEntry) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *ChatTraceEntry) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+type ChatMessage struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ThreadId        string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	SpaceId         string                 `protobuf:"bytes,3,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	AuthorKind      string                 `protobuf:"bytes,4,opt,name=author_kind,json=authorKind,proto3" json:"author_kind,omitempty"`
+	AuthorId        string                 `protobuf:"bytes,5,opt,name=author_id,json=authorId,proto3" json:"author_id,omitempty"`
+	AuthorName      string                 `protobuf:"bytes,6,opt,name=author_name,json=authorName,proto3" json:"author_name,omitempty"`
+	AuthorDevice    string                 `protobuf:"bytes,7,opt,name=author_device,json=authorDevice,proto3" json:"author_device,omitempty"`
+	Summary         string                 `protobuf:"bytes,8,opt,name=summary,proto3" json:"summary,omitempty"`
+	PlanSteps       []string               `protobuf:"bytes,9,rep,name=plan_steps,json=planSteps,proto3" json:"plan_steps,omitempty"`
+	Trace           []*ChatTraceEntry      `protobuf:"bytes,10,rep,name=trace,proto3" json:"trace,omitempty"`
+	ApprovalStatus  string                 `protobuf:"bytes,11,opt,name=approval_status,json=approvalStatus,proto3" json:"approval_status,omitempty"`
+	ApprovalTitle   string                 `protobuf:"bytes,12,opt,name=approval_title,json=approvalTitle,proto3" json:"approval_title,omitempty"`
+	WriteEventId    string                 `protobuf:"bytes,13,opt,name=write_event_id,json=writeEventId,proto3" json:"write_event_id,omitempty"`
+	ReplicatedPeers int32                  `protobuf:"varint,14,opt,name=replicated_peers,json=replicatedPeers,proto3" json:"replicated_peers,omitempty"`
+	CreatedAt       string                 `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ChatMessage) Reset() {
+	*x = ChatMessage{}
+	mi := &file_apic_proto_apic_proto_msgTypes[217]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatMessage) ProtoMessage() {}
+
+func (x *ChatMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[217]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatMessage.ProtoReflect.Descriptor instead.
+func (*ChatMessage) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{217}
+}
+
+func (x *ChatMessage) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetAuthorKind() string {
+	if x != nil {
+		return x.AuthorKind
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetAuthorId() string {
+	if x != nil {
+		return x.AuthorId
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetAuthorName() string {
+	if x != nil {
+		return x.AuthorName
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetAuthorDevice() string {
+	if x != nil {
+		return x.AuthorDevice
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetPlanSteps() []string {
+	if x != nil {
+		return x.PlanSteps
+	}
+	return nil
+}
+
+func (x *ChatMessage) GetTrace() []*ChatTraceEntry {
+	if x != nil {
+		return x.Trace
+	}
+	return nil
+}
+
+func (x *ChatMessage) GetApprovalStatus() string {
+	if x != nil {
+		return x.ApprovalStatus
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetApprovalTitle() string {
+	if x != nil {
+		return x.ApprovalTitle
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetWriteEventId() string {
+	if x != nil {
+		return x.WriteEventId
+	}
+	return ""
+}
+
+func (x *ChatMessage) GetReplicatedPeers() int32 {
+	if x != nil {
+		return x.ReplicatedPeers
+	}
+	return 0
+}
+
+func (x *ChatMessage) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListChatThreadsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChatThreadsRequest) Reset() {
+	*x = ListChatThreadsRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[218]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChatThreadsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChatThreadsRequest) ProtoMessage() {}
+
+func (x *ListChatThreadsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[218]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChatThreadsRequest.ProtoReflect.Descriptor instead.
+func (*ListChatThreadsRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{218}
+}
+
+func (x *ListChatThreadsRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+type ListChatThreadsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Threads       []*ChatThread          `protobuf:"bytes,1,rep,name=threads,proto3" json:"threads,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChatThreadsResponse) Reset() {
+	*x = ListChatThreadsResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[219]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChatThreadsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChatThreadsResponse) ProtoMessage() {}
+
+func (x *ListChatThreadsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[219]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChatThreadsResponse.ProtoReflect.Descriptor instead.
+func (*ListChatThreadsResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{219}
+}
+
+func (x *ListChatThreadsResponse) GetThreads() []*ChatThread {
+	if x != nil {
+		return x.Threads
+	}
+	return nil
+}
+
+type CreateChatThreadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	PersonaId     string                 `protobuf:"bytes,4,opt,name=persona_id,json=personaId,proto3" json:"persona_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateChatThreadRequest) Reset() {
+	*x = CreateChatThreadRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[220]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateChatThreadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateChatThreadRequest) ProtoMessage() {}
+
+func (x *CreateChatThreadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[220]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateChatThreadRequest.ProtoReflect.Descriptor instead.
+func (*CreateChatThreadRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{220}
+}
+
+func (x *CreateChatThreadRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *CreateChatThreadRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *CreateChatThreadRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CreateChatThreadRequest) GetPersonaId() string {
+	if x != nil {
+		return x.PersonaId
+	}
+	return ""
+}
+
+type CreateChatThreadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Thread        *ChatThread            `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateChatThreadResponse) Reset() {
+	*x = CreateChatThreadResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[221]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateChatThreadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateChatThreadResponse) ProtoMessage() {}
+
+func (x *CreateChatThreadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[221]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateChatThreadResponse.ProtoReflect.Descriptor instead.
+func (*CreateChatThreadResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{221}
+}
+
+func (x *CreateChatThreadResponse) GetThread() *ChatThread {
+	if x != nil {
+		return x.Thread
+	}
+	return nil
+}
+
+type ListChatMessagesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ThreadId      string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChatMessagesRequest) Reset() {
+	*x = ListChatMessagesRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[222]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChatMessagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChatMessagesRequest) ProtoMessage() {}
+
+func (x *ListChatMessagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[222]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChatMessagesRequest.ProtoReflect.Descriptor instead.
+func (*ListChatMessagesRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{222}
+}
+
+func (x *ListChatMessagesRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+type ListChatMessagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Messages      []*ChatMessage         `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChatMessagesResponse) Reset() {
+	*x = ListChatMessagesResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[223]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChatMessagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChatMessagesResponse) ProtoMessage() {}
+
+func (x *ListChatMessagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[223]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChatMessagesResponse.ProtoReflect.Descriptor instead.
+func (*ListChatMessagesResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{223}
+}
+
+func (x *ListChatMessagesResponse) GetMessages() []*ChatMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
+type SendChatMessageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ThreadId      string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendChatMessageRequest) Reset() {
+	*x = SendChatMessageRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[224]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendChatMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendChatMessageRequest) ProtoMessage() {}
+
+func (x *SendChatMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[224]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendChatMessageRequest.ProtoReflect.Descriptor instead.
+func (*SendChatMessageRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{224}
+}
+
+func (x *SendChatMessageRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *SendChatMessageRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type SendChatMessageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserMessage   *ChatMessage           `protobuf:"bytes,1,opt,name=user_message,json=userMessage,proto3" json:"user_message,omitempty"`
+	ReplyMessage  *ChatMessage           `protobuf:"bytes,2,opt,name=reply_message,json=replyMessage,proto3" json:"reply_message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendChatMessageResponse) Reset() {
+	*x = SendChatMessageResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[225]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendChatMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendChatMessageResponse) ProtoMessage() {}
+
+func (x *SendChatMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[225]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendChatMessageResponse.ProtoReflect.Descriptor instead.
+func (*SendChatMessageResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{225}
+}
+
+func (x *SendChatMessageResponse) GetUserMessage() *ChatMessage {
+	if x != nil {
+		return x.UserMessage
+	}
+	return nil
+}
+
+func (x *SendChatMessageResponse) GetReplyMessage() *ChatMessage {
+	if x != nil {
+		return x.ReplyMessage
+	}
+	return nil
+}
+
+type ResolveChatApprovalRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MessageId     string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Approve       bool                   `protobuf:"varint,2,opt,name=approve,proto3" json:"approve,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveChatApprovalRequest) Reset() {
+	*x = ResolveChatApprovalRequest{}
+	mi := &file_apic_proto_apic_proto_msgTypes[226]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveChatApprovalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveChatApprovalRequest) ProtoMessage() {}
+
+func (x *ResolveChatApprovalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[226]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveChatApprovalRequest.ProtoReflect.Descriptor instead.
+func (*ResolveChatApprovalRequest) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{226}
+}
+
+func (x *ResolveChatApprovalRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *ResolveChatApprovalRequest) GetApprove() bool {
+	if x != nil {
+		return x.Approve
+	}
+	return false
+}
+
+type ResolveChatApprovalResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OutcomeMessage *ChatMessage           `protobuf:"bytes,1,opt,name=outcome_message,json=outcomeMessage,proto3" json:"outcome_message,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ResolveChatApprovalResponse) Reset() {
+	*x = ResolveChatApprovalResponse{}
+	mi := &file_apic_proto_apic_proto_msgTypes[227]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveChatApprovalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveChatApprovalResponse) ProtoMessage() {}
+
+func (x *ResolveChatApprovalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_apic_proto_apic_proto_msgTypes[227]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveChatApprovalResponse.ProtoReflect.Descriptor instead.
+func (*ResolveChatApprovalResponse) Descriptor() ([]byte, []int) {
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{227}
+}
+
+func (x *ResolveChatApprovalResponse) GetOutcomeMessage() *ChatMessage {
+	if x != nil {
+		return x.OutcomeMessage
+	}
+	return nil
+}
+
 type WriteConfirmation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Strongest observed boundary: no_change, local_accepted, or other_peer_available.
@@ -10555,7 +14595,7 @@ type WriteConfirmation struct {
 
 func (x *WriteConfirmation) Reset() {
 	*x = WriteConfirmation{}
-	mi := &file_apic_proto_apic_proto_msgTypes[166]
+	mi := &file_apic_proto_apic_proto_msgTypes[228]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10567,7 +14607,7 @@ func (x *WriteConfirmation) String() string {
 func (*WriteConfirmation) ProtoMessage() {}
 
 func (x *WriteConfirmation) ProtoReflect() protoreflect.Message {
-	mi := &file_apic_proto_apic_proto_msgTypes[166]
+	mi := &file_apic_proto_apic_proto_msgTypes[228]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10580,7 +14620,7 @@ func (x *WriteConfirmation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteConfirmation.ProtoReflect.Descriptor instead.
 func (*WriteConfirmation) Descriptor() ([]byte, []int) {
-	return file_apic_proto_apic_proto_rawDescGZIP(), []int{166}
+	return file_apic_proto_apic_proto_rawDescGZIP(), []int{228}
 }
 
 func (x *WriteConfirmation) GetStage() string {
@@ -10751,7 +14791,7 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x15GetLocalSSHKeyRequest\"J\n" +
 	"\x16GetLocalSSHKeyResponse\x12\x16\n" +
 	"\x06public\x18\x01 \x01(\tR\x06public\x12\x18\n" +
-	"\aprivate\x18\x02 \x01(\tR\aprivate\"\xa3\x03\n" +
+	"\aprivate\x18\x02 \x01(\tR\aprivate\"\x9b\x04\n" +
 	"\x03App\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -10768,17 +14808,27 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\treachable\x18\f \x01(\bR\treachable\x12\"\n" +
 	"\freachability\x18\r \x01(\tR\freachability\x12\x19\n" +
 	"\bweb_port\x18\x0e \x01(\x05R\awebPort\x12\x14\n" +
-	"\x05phase\x18\x0f \x01(\tR\x05phase\"\x10\n" +
+	"\x05phase\x18\x0f \x01(\tR\x05phase\x12\x19\n" +
+	"\bspace_id\x18\x10 \x01(\tR\aspaceId\x12\x19\n" +
+	"\bapp_mode\x18\x11 \x01(\tR\aappMode\x12\x1d\n" +
+	"\n" +
+	"catalog_id\x18\x12 \x01(\tR\tcatalogId\x12!\n" +
+	"\fmanifest_cue\x18\x13 \x01(\tR\vmanifestCue\"\x10\n" +
 	"\x0eGetAppsRequest\"0\n" +
 	"\x0fGetAppsResponse\x12\x1d\n" +
-	"\x04apps\x18\x01 \x03(\v2\t.apic.AppR\x04apps\"\xa7\x01\n" +
+	"\x04apps\x18\x01 \x03(\v2\t.apic.AppR\x04apps\"\x9f\x02\n" +
 	"\x10CreateAppRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\finstaller_id\x18\x02 \x01(\tR\vinstallerId\x12\x1f\n" +
 	"\vinstance_id\x18\x03 \x01(\tR\n" +
 	"instanceId\x12 \n" +
 	"\vpersistence\x18\x04 \x01(\bR\vpersistence\x12\x19\n" +
-	"\bweb_port\x18\x05 \x01(\x05R\awebPort\"`\n" +
+	"\bweb_port\x18\x05 \x01(\x05R\awebPort\x12\x19\n" +
+	"\bspace_id\x18\x06 \x01(\tR\aspaceId\x12\x19\n" +
+	"\bapp_mode\x18\a \x01(\tR\aappMode\x12\x1d\n" +
+	"\n" +
+	"catalog_id\x18\b \x01(\tR\tcatalogId\x12!\n" +
+	"\fmanifest_cue\x18\t \x01(\tR\vmanifestCue\"`\n" +
 	"\x11CreateAppResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
 	"\fconfirmation\x18\x02 \x01(\v2\x17.apic.WriteConfirmationR\fconfirmation\"%\n" +
@@ -11359,7 +15409,7 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\ris_exit_route\x18\n" +
 	" \x01(\bR\visExitRoute\x12\x14\n" +
 	"\x05local\x18\v \x01(\bR\x05local\x12\x12\n" +
-	"\x04apps\x18\f \x03(\tR\x04apps\"\xf8\x03\n" +
+	"\x04apps\x18\f \x03(\tR\x04apps\"\xc3\x05\n" +
 	"\bOverview\x12+\n" +
 	"\x11organisation_name\x18\x01 \x01(\tR\x10organisationName\x121\n" +
 	"\bmachines\x18\x02 \x03(\v2\x15.apic.OverviewMachineR\bmachines\x12\x1d\n" +
@@ -11377,7 +15427,12 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\vhead_commit\x18\v \x01(\tR\n" +
 	"headCommit\x12!\n" +
 	"\fpeople_total\x18\f \x01(\x05R\vpeopleTotal\x12%\n" +
-	"\x0edevices_online\x18\r \x01(\x05R\rdevicesOnline\"K\n" +
+	"\x0edevices_online\x18\r \x01(\x05R\rdevicesOnline\x12\x1b\n" +
+	"\tepoch_seq\x18\x0e \x01(\x04R\bepochSeq\x12)\n" +
+	"\x10resilience_score\x18\x0f \x01(\x05R\x0fresilienceScore\x12/\n" +
+	"\x13resilience_headline\x18\x10 \x01(\tR\x12resilienceHeadline\x12#\n" +
+	"\rswarmfs_bytes\x18\x11 \x01(\x03R\fswarmfsBytes\x12+\n" +
+	"\x11pending_approvals\x18\x12 \x01(\x05R\x10pendingApprovals\"K\n" +
 	"\vErrorDetail\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -11390,7 +15445,7 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x06status\x18\x01 \x01(\v2\x1f.apic.HostAgentConnectionStatusR\x06status\"\x16\n" +
 	"\x14StopHostAgentRequest\"P\n" +
 	"\x15StopHostAgentResponse\x127\n" +
-	"\x06status\x18\x01 \x01(\v2\x1f.apic.HostAgentConnectionStatusR\x06status\"\xc2\x01\n" +
+	"\x06status\x18\x01 \x01(\v2\x1f.apic.HostAgentConnectionStatusR\x06status\"\xfa\x02\n" +
 	"\x06Commit\x12\x12\n" +
 	"\x04hash\x18\x01 \x01(\tR\x04hash\x12\x1c\n" +
 	"\tcommitter\x18\x02 \x01(\tR\tcommitter\x12\x18\n" +
@@ -11398,7 +15453,14 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x06states\x18\x04 \x03(\tR\x06states\x12\x1b\n" +
 	"\tdate_unix\x18\x05 \x01(\x03R\bdateUnix\x12#\n" +
 	"\rparent_hashes\x18\x06 \x03(\tR\fparentHashes\x12\x12\n" +
-	"\x04refs\x18\a \x03(\tR\x04refs\"\xa5\x01\n" +
+	"\x04refs\x18\a \x03(\tR\x04refs\x12\x1b\n" +
+	"\troot_hash\x18\b \x01(\tR\brootHash\x12\x1b\n" +
+	"\tepoch_seq\x18\t \x01(\x04R\bepochSeq\x12\x19\n" +
+	"\bepoch_id\x18\n" +
+	" \x01(\tR\aepochId\x12\x19\n" +
+	"\bwrite_id\x18\v \x01(\tR\awriteId\x12\x1b\n" +
+	"\tauthor_id\x18\f \x01(\tR\bauthorId\x12)\n" +
+	"\x10replicated_peers\x18\r \x01(\x05R\x0freplicatedPeers\"\xa5\x01\n" +
 	"\x13CommitGraphRelation\x12\x1f\n" +
 	"\vparent_hash\x18\x01 \x01(\tR\n" +
 	"parentHash\x12\x1d\n" +
@@ -11489,16 +15551,331 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x12\x17\n" +
 	"\ais_null\x18\x02 \x01(\bR\x06isNull\"-\n" +
 	"\x06SqlRow\x12#\n" +
-	"\x05cells\x18\x01 \x03(\v2\r.apic.SqlCellR\x05cells\"@\n" +
+	"\x05cells\x18\x01 \x03(\v2\r.apic.SqlCellR\x05cells\"b\n" +
 	"\x11ExecuteSqlRequest\x12\x10\n" +
 	"\x03sql\x18\x01 \x01(\tR\x03sql\x12\x19\n" +
-	"\bmax_rows\x18\x02 \x01(\x05R\amaxRows\"\xad\x01\n" +
+	"\bmax_rows\x18\x02 \x01(\x05R\amaxRows\x12 \n" +
+	"\fas_of_commit\x18\x03 \x01(\tR\n" +
+	"asOfCommit\"\xcf\x01\n" +
 	"\x12ExecuteSqlResponse\x12\x18\n" +
 	"\acolumns\x18\x01 \x03(\tR\acolumns\x12 \n" +
 	"\x04rows\x18\x02 \x03(\v2\f.apic.SqlRowR\x04rows\x12#\n" +
 	"\rrows_affected\x18\x03 \x01(\x03R\frowsAffected\x12\x1c\n" +
 	"\ttruncated\x18\x04 \x01(\bR\ttruncated\x12\x18\n" +
-	"\amessage\x18\x05 \x01(\tR\amessage\"\xbe\x03\n" +
+	"\amessage\x18\x05 \x01(\tR\amessage\x12 \n" +
+	"\fas_of_commit\x18\x06 \x01(\tR\n" +
+	"asOfCommit\"\x1e\n" +
+	"\x1cCreateEpochCheckpointRequest\"\xa1\x01\n" +
+	"\x1dCreateEpochCheckpointResponse\x12\x1b\n" +
+	"\tepoch_seq\x18\x01 \x01(\x04R\bepochSeq\x12\x19\n" +
+	"\bepoch_id\x18\x02 \x01(\tR\aepochId\x12%\n" +
+	"\x0egenesis_commit\x18\x03 \x01(\tR\rgenesisCommit\x12!\n" +
+	"\fgenesis_root\x18\x04 \x01(\tR\vgenesisRoot\"\xe8\x01\n" +
+	"\x05Space\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05color\x18\x04 \x01(\tR\x05color\x12#\n" +
+	"\rswarmfs_scope\x18\x05 \x01(\tR\fswarmfsScope\x12+\n" +
+	"\x11swarmfs_namespace\x18\x06 \x01(\tR\x10swarmfsNamespace\x12 \n" +
+	"\vdescription\x18\a \x01(\tR\vdescription\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\b \x01(\tR\tcreatedAt\"\x13\n" +
+	"\x11ListSpacesRequest\"9\n" +
+	"\x12ListSpacesResponse\x12#\n" +
+	"\x06spaces\x18\x01 \x03(\v2\v.apic.SpaceR\x06spaces\"t\n" +
+	"\x12CreateSpaceRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05color\x18\x03 \x01(\tR\x05color\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\"8\n" +
+	"\x13CreateSpaceResponse\x12!\n" +
+	"\x05space\x18\x01 \x01(\v2\v.apic.SpaceR\x05space\"\x96\x02\n" +
+	"\x0eSpaceFileEntry\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x15\n" +
+	"\x06is_dir\x18\x04 \x01(\bR\x05isDir\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x05 \x01(\x04R\tsizeBytes\x12\"\n" +
+	"\rmod_time_unix\x18\x06 \x01(\x03R\vmodTimeUnix\x12!\n" +
+	"\flogical_hash\x18\a \x01(\tR\vlogicalHash\x12%\n" +
+	"\x0epinned_offline\x18\b \x01(\bR\rpinnedOffline\x12\x1d\n" +
+	"\n" +
+	"sync_state\x18\t \x01(\tR\tsyncState\"F\n" +
+	"\x15ListSpaceFilesRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"w\n" +
+	"\x16ListSpaceFilesResponse\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12.\n" +
+	"\aentries\x18\x03 \x03(\v2\x14.apic.SpaceFileEntryR\aentries\"E\n" +
+	"\x14ReadSpaceFileRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\xc3\x01\n" +
+	"\x15ReadSpaceFileResponse\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x18\n" +
+	"\acontent\x18\x03 \x01(\fR\acontent\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x04 \x01(\x04R\tsizeBytes\x12!\n" +
+	"\flogical_hash\x18\x05 \x01(\tR\vlogicalHash\x12\x1f\n" +
+	"\vcommit_hash\x18\x06 \x01(\tR\n" +
+	"commitHash\"z\n" +
+	"\x15WriteSpaceFileRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x18\n" +
+	"\acontent\x18\x03 \x01(\fR\acontent\x12\x18\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"\xaa\x01\n" +
+	"\x16WriteSpaceFileResponse\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x03 \x01(\x04R\tsizeBytes\x12!\n" +
+	"\flogical_hash\x18\x04 \x01(\tR\vlogicalHash\x12\x1f\n" +
+	"\vcommit_hash\x18\x05 \x01(\tR\n" +
+	"commitHash\"I\n" +
+	"\x18CreateSpaceFolderRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\x1b\n" +
+	"\x19CreateSpaceFolderResponse\"G\n" +
+	"\x16DeleteSpaceFileRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\x19\n" +
+	"\x17DeleteSpaceFileResponse\"`\n" +
+	"\x17SetFilePinPolicyRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x16\n" +
+	"\x06pinned\x18\x03 \x01(\bR\x06pinned\"\x1a\n" +
+	"\x18SetFilePinPolicyResponse\"K\n" +
+	"\x1aCreateFileShareLinkRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"D\n" +
+	"\x1bCreateFileShareLinkResponse\x12%\n" +
+	"\x0ecapability_uri\x18\x01 \x01(\tR\rcapabilityUri\"\xf1\x02\n" +
+	"\x0eStorageSummary\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x14\n" +
+	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1c\n" +
+	"\tnamespace\x18\x03 \x01(\tR\tnamespace\x12\x1f\n" +
+	"\vhead_commit\x18\x04 \x01(\tR\n" +
+	"headCommit\x12\x1b\n" +
+	"\ttree_root\x18\x05 \x01(\tR\btreeRoot\x12(\n" +
+	"\x10blob_store_bytes\x18\x06 \x01(\x03R\x0eblobStoreBytes\x12%\n" +
+	"\x0emounted_spaces\x18\a \x01(\x05R\rmountedSpaces\x12!\n" +
+	"\fpinned_paths\x18\b \x01(\x05R\vpinnedPaths\x12\x14\n" +
+	"\x05reads\x18\t \x01(\x04R\x05reads\x12\x16\n" +
+	"\x06writes\x18\n" +
+	" \x01(\x04R\x06writes\x12\x16\n" +
+	"\x06cipher\x18\v \x01(\tR\x06cipher\x12\x18\n" +
+	"\ahealthy\x18\f \x01(\bR\ahealthy\"5\n" +
+	"\x18GetStorageSummaryRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"K\n" +
+	"\x19GetStorageSummaryResponse\x12.\n" +
+	"\asummary\x18\x01 \x01(\v2\x14.apic.StorageSummaryR\asummary\"\xa3\x01\n" +
+	"\x0eContinuityCopy\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1a\n" +
+	"\blocation\x18\x03 \x01(\tR\blocation\x12\x16\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\x12\x16\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail\x12\x1d\n" +
+	"\n" +
+	"last_check\x18\x06 \x01(\tR\tlastCheck\"\xcc\x02\n" +
+	"\x12ContinuitySnapshot\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1f\n" +
+	"\vtarget_kind\x18\x03 \x01(\tR\n" +
+	"targetKind\x12\x14\n" +
+	"\x05label\x18\x04 \x01(\tR\x05label\x12\x1f\n" +
+	"\vcommit_hash\x18\x05 \x01(\tR\n" +
+	"commitHash\x12\x1b\n" +
+	"\troot_hash\x18\x06 \x01(\tR\brootHash\x12\x1f\n" +
+	"\vswarmfs_ref\x18\a \x01(\tR\n" +
+	"swarmfsRef\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\b \x01(\x03R\tsizeBytes\x12\x1f\n" +
+	"\vverified_at\x18\t \x01(\tR\n" +
+	"verifiedAt\x12\x16\n" +
+	"\x06status\x18\n" +
+	" \x01(\tR\x06status\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\v \x01(\tR\tcreatedAt\"\xb3\x05\n" +
+	"\x10ContinuityStatus\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1d\n" +
+	"\n" +
+	"space_name\x18\x02 \x01(\tR\tspaceName\x12)\n" +
+	"\x10resilience_score\x18\x03 \x01(\x05R\x0fresilienceScore\x12\x1a\n" +
+	"\bheadline\x18\x04 \x01(\tR\bheadline\x12\x18\n" +
+	"\asummary\x18\x05 \x01(\tR\asummary\x12\x1b\n" +
+	"\tepoch_seq\x18\x06 \x01(\x04R\bepochSeq\x12\x19\n" +
+	"\bepoch_id\x18\a \x01(\tR\aepochId\x12'\n" +
+	"\x0farchived_epochs\x18\b \x01(\x05R\x0earchivedEpochs\x12\x1f\n" +
+	"\vhead_commit\x18\t \x01(\tR\n" +
+	"headCommit\x12#\n" +
+	"\rswarmfs_bytes\x18\n" +
+	" \x01(\x03R\fswarmfsBytes\x12'\n" +
+	"\x0fswarmfs_healthy\x18\v \x01(\bR\x0eswarmfsHealthy\x12%\n" +
+	"\x0eswarmfs_cipher\x18\f \x01(\tR\rswarmfsCipher\x120\n" +
+	"\x14vault_sealed_secrets\x18\r \x01(\x05R\x12vaultSealedSecrets\x12#\n" +
+	"\rcedar_members\x18\x0e \x01(\x05R\fcedarMembers\x12%\n" +
+	"\x0ecedar_policies\x18\x0f \x01(\x05R\rcedarPolicies\x12)\n" +
+	"\x10responsive_peers\x18\x10 \x01(\x05R\x0fresponsivePeers\x12,\n" +
+	"\x06copies\x18\x11 \x03(\v2\x14.apic.ContinuityCopyR\x06copies\x126\n" +
+	"\tsnapshots\x18\x12 \x03(\v2\x18.apic.ContinuitySnapshotR\tsnapshots\"7\n" +
+	"\x1aGetContinuityStatusRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"M\n" +
+	"\x1bGetContinuityStatusResponse\x12.\n" +
+	"\x06status\x18\x01 \x01(\v2\x16.apic.ContinuityStatusR\x06status\"R\n" +
+	"\x1fCreateContinuitySnapshotRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\"X\n" +
+	" CreateContinuitySnapshotResponse\x124\n" +
+	"\bsnapshot\x18\x01 \x01(\v2\x18.apic.ContinuitySnapshotR\bsnapshot\"\xa5\x02\n" +
+	"\x0eAppCatalogItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
+	"\bcategory\x18\x03 \x01(\tR\bcategory\x12\x12\n" +
+	"\x04mode\x18\x04 \x01(\tR\x04mode\x12\x18\n" +
+	"\asummary\x18\x05 \x01(\tR\asummary\x12#\n" +
+	"\rinstaller_ref\x18\x06 \x01(\tR\finstallerRef\x12\x19\n" +
+	"\bweb_port\x18\a \x01(\x05R\awebPort\x12 \n" +
+	"\vpersistence\x18\b \x01(\bR\vpersistence\x12 \n" +
+	"\vpermissions\x18\t \x03(\tR\vpermissions\x12!\n" +
+	"\fmanifest_cue\x18\n" +
+	" \x01(\tR\vmanifestCue\"\x17\n" +
+	"\x15ListAppCatalogRequest\"D\n" +
+	"\x16ListAppCatalogResponse\x12*\n" +
+	"\x05items\x18\x01 \x03(\v2\x14.apic.AppCatalogItemR\x05items\"\xec\x01\n" +
+	"\bAppGrant\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
+	"\x06app_id\x18\x02 \x01(\tR\x05appId\x12\x19\n" +
+	"\bspace_id\x18\x03 \x01(\tR\aspaceId\x12!\n" +
+	"\fsubject_kind\x18\x04 \x01(\tR\vsubjectKind\x12\x1d\n" +
+	"\n" +
+	"subject_id\x18\x05 \x01(\tR\tsubjectId\x12\x1e\n" +
+	"\n" +
+	"capability\x18\x06 \x01(\tR\n" +
+	"capability\x12\x1d\n" +
+	"\n" +
+	"granted_by\x18\a \x01(\tR\tgrantedBy\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\b \x01(\tR\tcreatedAt\"-\n" +
+	"\x14ListAppGrantsRequest\x12\x15\n" +
+	"\x06app_id\x18\x01 \x01(\tR\x05appId\"?\n" +
+	"\x15ListAppGrantsResponse\x12&\n" +
+	"\x06grants\x18\x01 \x03(\v2\x0e.apic.AppGrantR\x06grants\"\xa8\x01\n" +
+	"\x12SetAppGrantRequest\x12\x15\n" +
+	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12\x19\n" +
+	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12!\n" +
+	"\fsubject_kind\x18\x03 \x01(\tR\vsubjectKind\x12\x1d\n" +
+	"\n" +
+	"subject_id\x18\x04 \x01(\tR\tsubjectId\x12\x1e\n" +
+	"\n" +
+	"capability\x18\x05 \x01(\tR\n" +
+	"capability\";\n" +
+	"\x13SetAppGrantResponse\x12$\n" +
+	"\x05grant\x18\x01 \x01(\v2\x0e.apic.AppGrantR\x05grant\"2\n" +
+	"\x15RevokeAppGrantRequest\x12\x19\n" +
+	"\bgrant_id\x18\x01 \x01(\tR\agrantId\"\x18\n" +
+	"\x16RevokeAppGrantResponse\"\xa1\x02\n" +
+	"\aPersona\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\x12 \n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription\x12&\n" +
+	"\x0fhost_machine_id\x18\x06 \x01(\tR\rhostMachineId\x12#\n" +
+	"\rautonomy_tier\x18\a \x01(\tR\fautonomyTier\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\b \x01(\tR\tpublicKey\x12\x16\n" +
+	"\x06status\x18\t \x01(\tR\x06status\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\n" +
+	" \x01(\tR\tcreatedAt\"0\n" +
+	"\x13ListPersonasRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"A\n" +
+	"\x14ListPersonasResponse\x12)\n" +
+	"\bpersonas\x18\x01 \x03(\v2\r.apic.PersonaR\bpersonas\"\xc8\x01\n" +
+	"\x14CreatePersonaRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12#\n" +
+	"\rautonomy_tier\x18\x05 \x01(\tR\fautonomyTier\x12&\n" +
+	"\x0fhost_machine_id\x18\x06 \x01(\tR\rhostMachineId\"@\n" +
+	"\x15CreatePersonaResponse\x12'\n" +
+	"\apersona\x18\x01 \x01(\v2\r.apic.PersonaR\apersona\"b\n" +
+	"\x1cUpdatePersonaAutonomyRequest\x12\x1d\n" +
+	"\n" +
+	"persona_id\x18\x01 \x01(\tR\tpersonaId\x12#\n" +
+	"\rautonomy_tier\x18\x02 \x01(\tR\fautonomyTier\"H\n" +
+	"\x1dUpdatePersonaAutonomyResponse\x12'\n" +
+	"\apersona\x18\x01 \x01(\v2\r.apic.PersonaR\apersona\"\xd6\x01\n" +
+	"\n" +
+	"ChatThread\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x1d\n" +
+	"\n" +
+	"persona_id\x18\x05 \x01(\tR\tpersonaId\x12\x16\n" +
+	"\x06pinned\x18\x06 \x01(\bR\x06pinned\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\tR\tupdatedAt\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\b \x01(\tR\tcreatedAt\"T\n" +
+	"\x0eChatTraceEntry\x12\x12\n" +
+	"\x04tool\x18\x01 \x01(\tR\x04tool\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\"\xfe\x03\n" +
+	"\vChatMessage\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x19\n" +
+	"\bspace_id\x18\x03 \x01(\tR\aspaceId\x12\x1f\n" +
+	"\vauthor_kind\x18\x04 \x01(\tR\n" +
+	"authorKind\x12\x1b\n" +
+	"\tauthor_id\x18\x05 \x01(\tR\bauthorId\x12\x1f\n" +
+	"\vauthor_name\x18\x06 \x01(\tR\n" +
+	"authorName\x12#\n" +
+	"\rauthor_device\x18\a \x01(\tR\fauthorDevice\x12\x18\n" +
+	"\asummary\x18\b \x01(\tR\asummary\x12\x1d\n" +
+	"\n" +
+	"plan_steps\x18\t \x03(\tR\tplanSteps\x12*\n" +
+	"\x05trace\x18\n" +
+	" \x03(\v2\x14.apic.ChatTraceEntryR\x05trace\x12'\n" +
+	"\x0fapproval_status\x18\v \x01(\tR\x0eapprovalStatus\x12%\n" +
+	"\x0eapproval_title\x18\f \x01(\tR\rapprovalTitle\x12$\n" +
+	"\x0ewrite_event_id\x18\r \x01(\tR\fwriteEventId\x12)\n" +
+	"\x10replicated_peers\x18\x0e \x01(\x05R\x0freplicatedPeers\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x0f \x01(\tR\tcreatedAt\"3\n" +
+	"\x16ListChatThreadsRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"E\n" +
+	"\x17ListChatThreadsResponse\x12*\n" +
+	"\athreads\x18\x01 \x03(\v2\x10.apic.ChatThreadR\athreads\"}\n" +
+	"\x17CreateChatThreadRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x1d\n" +
+	"\n" +
+	"persona_id\x18\x04 \x01(\tR\tpersonaId\"D\n" +
+	"\x18CreateChatThreadResponse\x12(\n" +
+	"\x06thread\x18\x01 \x01(\v2\x10.apic.ChatThreadR\x06thread\"6\n" +
+	"\x17ListChatMessagesRequest\x12\x1b\n" +
+	"\tthread_id\x18\x01 \x01(\tR\bthreadId\"I\n" +
+	"\x18ListChatMessagesResponse\x12-\n" +
+	"\bmessages\x18\x01 \x03(\v2\x11.apic.ChatMessageR\bmessages\"I\n" +
+	"\x16SendChatMessageRequest\x12\x1b\n" +
+	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\x87\x01\n" +
+	"\x17SendChatMessageResponse\x124\n" +
+	"\fuser_message\x18\x01 \x01(\v2\x11.apic.ChatMessageR\vuserMessage\x126\n" +
+	"\rreply_message\x18\x02 \x01(\v2\x11.apic.ChatMessageR\freplyMessage\"U\n" +
+	"\x1aResolveChatApprovalRequest\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x18\n" +
+	"\aapprove\x18\x02 \x01(\bR\aapprove\"Y\n" +
+	"\x1bResolveChatApprovalResponse\x12:\n" +
+	"\x0foutcome_message\x18\x01 \x01(\v2\x11.apic.ChatMessageR\x0eoutcomeMessage\"\xbe\x03\n" +
 	"\x11WriteConfirmation\x12\x14\n" +
 	"\x05stage\x18\x01 \x01(\tR\x05stage\x12\x19\n" +
 	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12.\n" +
@@ -11511,7 +15888,7 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x19no_current_eligible_peers\x18\t \x01(\bR\x16noCurrentEligiblePeers\x12\x1f\n" +
 	"\vreason_code\x18\n" +
 	" \x01(\tR\n" +
-	"reasonCode2\xc1#\n" +
+	"reasonCode2\xed3\n" +
 	"\x0fProtosClientApi\x12/\n" +
 	"\x04Init\x12\x11.apic.InitRequest\x1a\x12.apic.InitResponse\"\x00\x12M\n" +
 	"\x0eGetUserDevices\x12\x1b.apic.GetUserDevicesRequest\x1a\x1c.apic.GetUserDevicesResponse\"\x00\x12A\n" +
@@ -11572,7 +15949,33 @@ const file_apic_proto_apic_proto_rawDesc = "" +
 	"\x10GetRemoteCommits\x12\x1d.apic.GetRemoteCommitsRequest\x1a\x1e.apic.GetRemoteCommitsResponse\"\x00\x12J\n" +
 	"\rGetCommitDiff\x12\x1a.apic.GetCommitDiffRequest\x1a\x1b.apic.GetCommitDiffResponse\"\x00\x12A\n" +
 	"\n" +
-	"ExecuteSql\x12\x17.apic.ExecuteSqlRequest\x1a\x18.apic.ExecuteSqlResponse\"\x00B0Z.github.com/protosio/protos/internal/apic;protob\x06proto3"
+	"ExecuteSql\x12\x17.apic.ExecuteSqlRequest\x1a\x18.apic.ExecuteSqlResponse\"\x00\x12b\n" +
+	"\x15CreateEpochCheckpoint\x12\".apic.CreateEpochCheckpointRequest\x1a#.apic.CreateEpochCheckpointResponse\"\x00\x12A\n" +
+	"\n" +
+	"ListSpaces\x12\x17.apic.ListSpacesRequest\x1a\x18.apic.ListSpacesResponse\"\x00\x12D\n" +
+	"\vCreateSpace\x12\x18.apic.CreateSpaceRequest\x1a\x19.apic.CreateSpaceResponse\"\x00\x12M\n" +
+	"\x0eListSpaceFiles\x12\x1b.apic.ListSpaceFilesRequest\x1a\x1c.apic.ListSpaceFilesResponse\"\x00\x12J\n" +
+	"\rReadSpaceFile\x12\x1a.apic.ReadSpaceFileRequest\x1a\x1b.apic.ReadSpaceFileResponse\"\x00\x12M\n" +
+	"\x0eWriteSpaceFile\x12\x1b.apic.WriteSpaceFileRequest\x1a\x1c.apic.WriteSpaceFileResponse\"\x00\x12V\n" +
+	"\x11CreateSpaceFolder\x12\x1e.apic.CreateSpaceFolderRequest\x1a\x1f.apic.CreateSpaceFolderResponse\"\x00\x12P\n" +
+	"\x0fDeleteSpaceFile\x12\x1c.apic.DeleteSpaceFileRequest\x1a\x1d.apic.DeleteSpaceFileResponse\"\x00\x12S\n" +
+	"\x10SetFilePinPolicy\x12\x1d.apic.SetFilePinPolicyRequest\x1a\x1e.apic.SetFilePinPolicyResponse\"\x00\x12\\\n" +
+	"\x13CreateFileShareLink\x12 .apic.CreateFileShareLinkRequest\x1a!.apic.CreateFileShareLinkResponse\"\x00\x12V\n" +
+	"\x11GetStorageSummary\x12\x1e.apic.GetStorageSummaryRequest\x1a\x1f.apic.GetStorageSummaryResponse\"\x00\x12\\\n" +
+	"\x13GetContinuityStatus\x12 .apic.GetContinuityStatusRequest\x1a!.apic.GetContinuityStatusResponse\"\x00\x12k\n" +
+	"\x18CreateContinuitySnapshot\x12%.apic.CreateContinuitySnapshotRequest\x1a&.apic.CreateContinuitySnapshotResponse\"\x00\x12M\n" +
+	"\x0eListAppCatalog\x12\x1b.apic.ListAppCatalogRequest\x1a\x1c.apic.ListAppCatalogResponse\"\x00\x12J\n" +
+	"\rListAppGrants\x12\x1a.apic.ListAppGrantsRequest\x1a\x1b.apic.ListAppGrantsResponse\"\x00\x12D\n" +
+	"\vSetAppGrant\x12\x18.apic.SetAppGrantRequest\x1a\x19.apic.SetAppGrantResponse\"\x00\x12M\n" +
+	"\x0eRevokeAppGrant\x12\x1b.apic.RevokeAppGrantRequest\x1a\x1c.apic.RevokeAppGrantResponse\"\x00\x12G\n" +
+	"\fListPersonas\x12\x19.apic.ListPersonasRequest\x1a\x1a.apic.ListPersonasResponse\"\x00\x12J\n" +
+	"\rCreatePersona\x12\x1a.apic.CreatePersonaRequest\x1a\x1b.apic.CreatePersonaResponse\"\x00\x12b\n" +
+	"\x15UpdatePersonaAutonomy\x12\".apic.UpdatePersonaAutonomyRequest\x1a#.apic.UpdatePersonaAutonomyResponse\"\x00\x12P\n" +
+	"\x0fListChatThreads\x12\x1c.apic.ListChatThreadsRequest\x1a\x1d.apic.ListChatThreadsResponse\"\x00\x12S\n" +
+	"\x10CreateChatThread\x12\x1d.apic.CreateChatThreadRequest\x1a\x1e.apic.CreateChatThreadResponse\"\x00\x12S\n" +
+	"\x10ListChatMessages\x12\x1d.apic.ListChatMessagesRequest\x1a\x1e.apic.ListChatMessagesResponse\"\x00\x12P\n" +
+	"\x0fSendChatMessage\x12\x1c.apic.SendChatMessageRequest\x1a\x1d.apic.SendChatMessageResponse\"\x00\x12\\\n" +
+	"\x13ResolveChatApproval\x12 .apic.ResolveChatApprovalRequest\x1a!.apic.ResolveChatApprovalResponse\"\x00B0Z.github.com/protosio/protos/internal/apic;protob\x06proto3"
 
 var (
 	file_apic_proto_apic_proto_rawDescOnce sync.Once
@@ -11586,7 +15989,7 @@ func file_apic_proto_apic_proto_rawDescGZIP() []byte {
 	return file_apic_proto_apic_proto_rawDescData
 }
 
-var file_apic_proto_apic_proto_msgTypes = make([]protoimpl.MessageInfo, 175)
+var file_apic_proto_apic_proto_msgTypes = make([]protoimpl.MessageInfo, 237)
 var file_apic_proto_apic_proto_goTypes = []any{
 	(*InitRequest)(nil),                        // 0: apic.InitRequest
 	(*InitResponse)(nil),                       // 1: apic.InitResponse
@@ -11754,15 +16157,77 @@ var file_apic_proto_apic_proto_goTypes = []any{
 	(*SqlRow)(nil),                             // 163: apic.SqlRow
 	(*ExecuteSqlRequest)(nil),                  // 164: apic.ExecuteSqlRequest
 	(*ExecuteSqlResponse)(nil),                 // 165: apic.ExecuteSqlResponse
-	(*WriteConfirmation)(nil),                  // 166: apic.WriteConfirmation
-	nil,                                        // 167: apic.Provisioner.SupportedMachinesEntry
-	nil,                                        // 168: apic.AddProvisionerRequest.CredentialsEntry
-	nil,                                        // 169: apic.CloudInstance.PeersEntry
-	nil,                                        // 170: apic.RuntimePeerStatus.LastDialErrorsEntry
-	nil,                                        // 171: apic.Release.CloudImagesEntry
-	nil,                                        // 172: apic.GetProvisionerImagesResponse.ImagesEntry
-	nil,                                        // 173: apic.ImageContentDescriptor.AnnotationsEntry
-	nil,                                        // 174: apic.GetInstanceImageResponse.LabelsEntry
+	(*CreateEpochCheckpointRequest)(nil),       // 166: apic.CreateEpochCheckpointRequest
+	(*CreateEpochCheckpointResponse)(nil),      // 167: apic.CreateEpochCheckpointResponse
+	(*Space)(nil),                              // 168: apic.Space
+	(*ListSpacesRequest)(nil),                  // 169: apic.ListSpacesRequest
+	(*ListSpacesResponse)(nil),                 // 170: apic.ListSpacesResponse
+	(*CreateSpaceRequest)(nil),                 // 171: apic.CreateSpaceRequest
+	(*CreateSpaceResponse)(nil),                // 172: apic.CreateSpaceResponse
+	(*SpaceFileEntry)(nil),                     // 173: apic.SpaceFileEntry
+	(*ListSpaceFilesRequest)(nil),              // 174: apic.ListSpaceFilesRequest
+	(*ListSpaceFilesResponse)(nil),             // 175: apic.ListSpaceFilesResponse
+	(*ReadSpaceFileRequest)(nil),               // 176: apic.ReadSpaceFileRequest
+	(*ReadSpaceFileResponse)(nil),              // 177: apic.ReadSpaceFileResponse
+	(*WriteSpaceFileRequest)(nil),              // 178: apic.WriteSpaceFileRequest
+	(*WriteSpaceFileResponse)(nil),             // 179: apic.WriteSpaceFileResponse
+	(*CreateSpaceFolderRequest)(nil),           // 180: apic.CreateSpaceFolderRequest
+	(*CreateSpaceFolderResponse)(nil),          // 181: apic.CreateSpaceFolderResponse
+	(*DeleteSpaceFileRequest)(nil),             // 182: apic.DeleteSpaceFileRequest
+	(*DeleteSpaceFileResponse)(nil),            // 183: apic.DeleteSpaceFileResponse
+	(*SetFilePinPolicyRequest)(nil),            // 184: apic.SetFilePinPolicyRequest
+	(*SetFilePinPolicyResponse)(nil),           // 185: apic.SetFilePinPolicyResponse
+	(*CreateFileShareLinkRequest)(nil),         // 186: apic.CreateFileShareLinkRequest
+	(*CreateFileShareLinkResponse)(nil),        // 187: apic.CreateFileShareLinkResponse
+	(*StorageSummary)(nil),                     // 188: apic.StorageSummary
+	(*GetStorageSummaryRequest)(nil),           // 189: apic.GetStorageSummaryRequest
+	(*GetStorageSummaryResponse)(nil),          // 190: apic.GetStorageSummaryResponse
+	(*ContinuityCopy)(nil),                     // 191: apic.ContinuityCopy
+	(*ContinuitySnapshot)(nil),                 // 192: apic.ContinuitySnapshot
+	(*ContinuityStatus)(nil),                   // 193: apic.ContinuityStatus
+	(*GetContinuityStatusRequest)(nil),         // 194: apic.GetContinuityStatusRequest
+	(*GetContinuityStatusResponse)(nil),        // 195: apic.GetContinuityStatusResponse
+	(*CreateContinuitySnapshotRequest)(nil),    // 196: apic.CreateContinuitySnapshotRequest
+	(*CreateContinuitySnapshotResponse)(nil),   // 197: apic.CreateContinuitySnapshotResponse
+	(*AppCatalogItem)(nil),                     // 198: apic.AppCatalogItem
+	(*ListAppCatalogRequest)(nil),              // 199: apic.ListAppCatalogRequest
+	(*ListAppCatalogResponse)(nil),             // 200: apic.ListAppCatalogResponse
+	(*AppGrant)(nil),                           // 201: apic.AppGrant
+	(*ListAppGrantsRequest)(nil),               // 202: apic.ListAppGrantsRequest
+	(*ListAppGrantsResponse)(nil),              // 203: apic.ListAppGrantsResponse
+	(*SetAppGrantRequest)(nil),                 // 204: apic.SetAppGrantRequest
+	(*SetAppGrantResponse)(nil),                // 205: apic.SetAppGrantResponse
+	(*RevokeAppGrantRequest)(nil),              // 206: apic.RevokeAppGrantRequest
+	(*RevokeAppGrantResponse)(nil),             // 207: apic.RevokeAppGrantResponse
+	(*Persona)(nil),                            // 208: apic.Persona
+	(*ListPersonasRequest)(nil),                // 209: apic.ListPersonasRequest
+	(*ListPersonasResponse)(nil),               // 210: apic.ListPersonasResponse
+	(*CreatePersonaRequest)(nil),               // 211: apic.CreatePersonaRequest
+	(*CreatePersonaResponse)(nil),              // 212: apic.CreatePersonaResponse
+	(*UpdatePersonaAutonomyRequest)(nil),       // 213: apic.UpdatePersonaAutonomyRequest
+	(*UpdatePersonaAutonomyResponse)(nil),      // 214: apic.UpdatePersonaAutonomyResponse
+	(*ChatThread)(nil),                         // 215: apic.ChatThread
+	(*ChatTraceEntry)(nil),                     // 216: apic.ChatTraceEntry
+	(*ChatMessage)(nil),                        // 217: apic.ChatMessage
+	(*ListChatThreadsRequest)(nil),             // 218: apic.ListChatThreadsRequest
+	(*ListChatThreadsResponse)(nil),            // 219: apic.ListChatThreadsResponse
+	(*CreateChatThreadRequest)(nil),            // 220: apic.CreateChatThreadRequest
+	(*CreateChatThreadResponse)(nil),           // 221: apic.CreateChatThreadResponse
+	(*ListChatMessagesRequest)(nil),            // 222: apic.ListChatMessagesRequest
+	(*ListChatMessagesResponse)(nil),           // 223: apic.ListChatMessagesResponse
+	(*SendChatMessageRequest)(nil),             // 224: apic.SendChatMessageRequest
+	(*SendChatMessageResponse)(nil),            // 225: apic.SendChatMessageResponse
+	(*ResolveChatApprovalRequest)(nil),         // 226: apic.ResolveChatApprovalRequest
+	(*ResolveChatApprovalResponse)(nil),        // 227: apic.ResolveChatApprovalResponse
+	(*WriteConfirmation)(nil),                  // 228: apic.WriteConfirmation
+	nil,                                        // 229: apic.Provisioner.SupportedMachinesEntry
+	nil,                                        // 230: apic.AddProvisionerRequest.CredentialsEntry
+	nil,                                        // 231: apic.CloudInstance.PeersEntry
+	nil,                                        // 232: apic.RuntimePeerStatus.LastDialErrorsEntry
+	nil,                                        // 233: apic.Release.CloudImagesEntry
+	nil,                                        // 234: apic.GetProvisionerImagesResponse.ImagesEntry
+	nil,                                        // 235: apic.ImageContentDescriptor.AnnotationsEntry
+	nil,                                        // 236: apic.GetInstanceImageResponse.LabelsEntry
 }
 var file_apic_proto_apic_proto_depIdxs = []int32{
 	2,   // 0: apic.GetUserDevicesResponse.devices:type_name -> apic.UserDevice
@@ -11771,25 +16236,25 @@ var file_apic_proto_apic_proto_depIdxs = []int32{
 	17,  // 3: apic.ListPeopleResponse.people:type_name -> apic.Person
 	14,  // 4: apic.ListNearbyOrganisationsResponse.organisations:type_name -> apic.NearbyOrganisation
 	25,  // 5: apic.GetAppsResponse.apps:type_name -> apic.App
-	166, // 6: apic.CreateAppResponse.confirmation:type_name -> apic.WriteConfirmation
-	166, // 7: apic.StartAppResponse.confirmation:type_name -> apic.WriteConfirmation
-	166, // 8: apic.StopAppResponse.confirmation:type_name -> apic.WriteConfirmation
-	166, // 9: apic.RemoveAppResponse.confirmation:type_name -> apic.WriteConfirmation
+	228, // 6: apic.CreateAppResponse.confirmation:type_name -> apic.WriteConfirmation
+	228, // 7: apic.StartAppResponse.confirmation:type_name -> apic.WriteConfirmation
+	228, // 8: apic.StopAppResponse.confirmation:type_name -> apic.WriteConfirmation
+	228, // 9: apic.RemoveAppResponse.confirmation:type_name -> apic.WriteConfirmation
 	39,  // 10: apic.Provisioner.type:type_name -> apic.ProvisionerType
-	167, // 11: apic.Provisioner.supported_machines:type_name -> apic.Provisioner.SupportedMachinesEntry
+	229, // 11: apic.Provisioner.supported_machines:type_name -> apic.Provisioner.SupportedMachinesEntry
 	39,  // 12: apic.GetSupportedProvisionersResponse.provisioner_types:type_name -> apic.ProvisionerType
 	40,  // 13: apic.GetProvisionersResponse.provisioners:type_name -> apic.Provisioner
 	40,  // 14: apic.GetProvisionerResponse.provisioner:type_name -> apic.Provisioner
-	168, // 15: apic.AddProvisionerRequest.credentials:type_name -> apic.AddProvisionerRequest.CredentialsEntry
-	169, // 16: apic.CloudInstance.peers:type_name -> apic.CloudInstance.PeersEntry
+	230, // 15: apic.AddProvisionerRequest.credentials:type_name -> apic.AddProvisionerRequest.CredentialsEntry
+	231, // 16: apic.CloudInstance.peers:type_name -> apic.CloudInstance.PeersEntry
 	51,  // 17: apic.GetInstancesResponse.instances:type_name -> apic.CloudInstance
 	51,  // 18: apic.GetInstanceResponse.instance:type_name -> apic.CloudInstance
 	56,  // 19: apic.InstanceDeployField.options:type_name -> apic.InstanceDeployFieldOption
 	57,  // 20: apic.GetInstanceDeployOptionsResponse.fields:type_name -> apic.InstanceDeployField
 	51,  // 21: apic.DeployInstanceResponse.instance:type_name -> apic.CloudInstance
-	166, // 22: apic.DeployInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
-	166, // 23: apic.StartInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
-	166, // 24: apic.StopInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
+	228, // 22: apic.DeployInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
+	228, // 23: apic.StartInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
+	228, // 24: apic.StopInstanceResponse.confirmation:type_name -> apic.WriteConfirmation
 	81,  // 25: apic.GetNetworkStateResponse.state:type_name -> apic.NetworkState
 	80,  // 26: apic.SetNetworkEnabledResponse.status:type_name -> apic.NetworkRuntimeStatus
 	81,  // 27: apic.NetworkRuntimeStatus.network_state:type_name -> apic.NetworkState
@@ -11804,25 +16269,25 @@ var file_apic_proto_apic_proto_depIdxs = []int32{
 	90,  // 36: apic.GetExitRoutesResponse.routes:type_name -> apic.ExitRoute
 	94,  // 37: apic.GetMobileTunnelConfigResponse.config:type_name -> apic.MobileTunnelConfig
 	113, // 38: apic.GetRuntimeStateResponse.state:type_name -> apic.RuntimeState
-	166, // 39: apic.Task.confirmation:type_name -> apic.WriteConfirmation
+	228, // 39: apic.Task.confirmation:type_name -> apic.WriteConfirmation
 	100, // 40: apic.GetTasksResponse.tasks:type_name -> apic.Task
 	100, // 41: apic.GetTaskResponse.task:type_name -> apic.Task
 	101, // 42: apic.GetTaskResponse.events:type_name -> apic.TaskEvent
-	166, // 43: apic.TaskProgressUpdate.confirmation:type_name -> apic.WriteConfirmation
+	228, // 43: apic.TaskProgressUpdate.confirmation:type_name -> apic.WriteConfirmation
 	100, // 44: apic.WatchTaskResponse.task:type_name -> apic.Task
 	101, // 45: apic.WatchTaskResponse.events:type_name -> apic.TaskEvent
 	106, // 46: apic.WatchTaskResponse.update:type_name -> apic.TaskProgressUpdate
 	90,  // 47: apic.SetExitRouteResponse.route:type_name -> apic.ExitRoute
-	166, // 48: apic.SetExitRouteResponse.confirmation:type_name -> apic.WriteConfirmation
-	166, // 49: apic.ClearExitRouteResponse.confirmation:type_name -> apic.WriteConfirmation
+	228, // 48: apic.SetExitRouteResponse.confirmation:type_name -> apic.WriteConfirmation
+	228, // 49: apic.ClearExitRouteResponse.confirmation:type_name -> apic.WriteConfirmation
 	114, // 50: apic.RuntimeState.peer_statuses:type_name -> apic.RuntimePeerStatus
 	115, // 51: apic.RuntimeState.compatibility:type_name -> apic.RuntimeCompatibility
-	170, // 52: apic.RuntimePeerStatus.last_dial_errors:type_name -> apic.RuntimePeerStatus.LastDialErrorsEntry
-	171, // 53: apic.Release.cloud_images:type_name -> apic.Release.CloudImagesEntry
+	232, // 52: apic.RuntimePeerStatus.last_dial_errors:type_name -> apic.RuntimePeerStatus.LastDialErrorsEntry
+	233, // 53: apic.Release.cloud_images:type_name -> apic.Release.CloudImagesEntry
 	118, // 54: apic.GetProtosdReleasesResponse.releases:type_name -> apic.Release
-	172, // 55: apic.GetProvisionerImagesResponse.images:type_name -> apic.GetProvisionerImagesResponse.ImagesEntry
-	173, // 56: apic.ImageContentDescriptor.annotations:type_name -> apic.ImageContentDescriptor.AnnotationsEntry
-	174, // 57: apic.GetInstanceImageResponse.labels:type_name -> apic.GetInstanceImageResponse.LabelsEntry
+	234, // 55: apic.GetProvisionerImagesResponse.images:type_name -> apic.GetProvisionerImagesResponse.ImagesEntry
+	235, // 56: apic.ImageContentDescriptor.annotations:type_name -> apic.ImageContentDescriptor.AnnotationsEntry
+	236, // 57: apic.GetInstanceImageResponse.labels:type_name -> apic.GetInstanceImageResponse.LabelsEntry
 	127, // 58: apic.GetInstanceImageResponse.target:type_name -> apic.ImageContentDescriptor
 	127, // 59: apic.GetInstanceImageResponse.descriptors:type_name -> apic.ImageContentDescriptor
 	132, // 60: apic.SystemStatus.endpoints:type_name -> apic.CoreEndpoint
@@ -11850,128 +16315,199 @@ var file_apic_proto_apic_proto_depIdxs = []int32{
 	159, // 82: apic.GetCommitDiffResponse.diff:type_name -> apic.CommitDiff
 	162, // 83: apic.SqlRow.cells:type_name -> apic.SqlCell
 	163, // 84: apic.ExecuteSqlResponse.rows:type_name -> apic.SqlRow
-	38,  // 85: apic.Provisioner.SupportedMachinesEntry.value:type_name -> apic.ProvisionerMachineSpec
-	116, // 86: apic.Release.CloudImagesEntry.value:type_name -> apic.CloudImage
-	117, // 87: apic.GetProvisionerImagesResponse.ImagesEntry.value:type_name -> apic.ProvisionerImage
-	0,   // 88: apic.ProtosClientApi.Init:input_type -> apic.InitRequest
-	3,   // 89: apic.ProtosClientApi.GetUserDevices:input_type -> apic.GetUserDevicesRequest
-	18,  // 90: apic.ProtosClientApi.ListPeople:input_type -> apic.ListPeopleRequest
-	5,   // 91: apic.ProtosClientApi.GetUserInfo:input_type -> apic.GetUserInfoRequest
-	8,   // 92: apic.ProtosClientApi.ListOrganisations:input_type -> apic.ListOrganisationsRequest
-	10,  // 93: apic.ProtosClientApi.StartDeviceInvite:input_type -> apic.StartDeviceInviteRequest
-	12,  // 94: apic.ProtosClientApi.StopDeviceInvite:input_type -> apic.StopDeviceInviteRequest
-	15,  // 95: apic.ProtosClientApi.ListNearbyOrganisations:input_type -> apic.ListNearbyOrganisationsRequest
-	21,  // 96: apic.ProtosClientApi.JoinOrganisation:input_type -> apic.JoinOrganisationRequest
-	23,  // 97: apic.ProtosClientApi.GetLocalSSHKey:input_type -> apic.GetLocalSSHKeyRequest
-	26,  // 98: apic.ProtosClientApi.GetApps:input_type -> apic.GetAppsRequest
-	28,  // 99: apic.ProtosClientApi.CreateApp:input_type -> apic.CreateAppRequest
-	30,  // 100: apic.ProtosClientApi.StartApp:input_type -> apic.StartAppRequest
-	32,  // 101: apic.ProtosClientApi.StopApp:input_type -> apic.StopAppRequest
-	34,  // 102: apic.ProtosClientApi.RemoveApp:input_type -> apic.RemoveAppRequest
-	36,  // 103: apic.ProtosClientApi.GetAppLogs:input_type -> apic.GetAppLogsRequest
-	41,  // 104: apic.ProtosClientApi.GetSupportedProvisioners:input_type -> apic.GetSupportedProvisionersRequest
-	43,  // 105: apic.ProtosClientApi.GetProvisioners:input_type -> apic.GetProvisionersRequest
-	45,  // 106: apic.ProtosClientApi.GetProvisioner:input_type -> apic.GetProvisionerRequest
-	47,  // 107: apic.ProtosClientApi.AddProvisioner:input_type -> apic.AddProvisionerRequest
-	49,  // 108: apic.ProtosClientApi.RemoveProvisioner:input_type -> apic.RemoveProvisionerRequest
-	52,  // 109: apic.ProtosClientApi.GetInstances:input_type -> apic.GetInstancesRequest
-	54,  // 110: apic.ProtosClientApi.GetInstance:input_type -> apic.GetInstanceRequest
-	58,  // 111: apic.ProtosClientApi.GetInstanceDeployOptions:input_type -> apic.GetInstanceDeployOptionsRequest
-	60,  // 112: apic.ProtosClientApi.DeployInstance:input_type -> apic.DeployInstanceRequest
-	62,  // 113: apic.ProtosClientApi.RemoveInstance:input_type -> apic.RemoveInstanceRequest
-	64,  // 114: apic.ProtosClientApi.StartInstance:input_type -> apic.StartInstanceRequest
-	66,  // 115: apic.ProtosClientApi.StopInstance:input_type -> apic.StopInstanceRequest
-	68,  // 116: apic.ProtosClientApi.GetInstanceKey:input_type -> apic.GetInstanceKeyRequest
-	70,  // 117: apic.ProtosClientApi.GetInstanceLogs:input_type -> apic.GetInstanceLogsRequest
-	72,  // 118: apic.ProtosClientApi.InitInstance:input_type -> apic.InitInstanceRequest
-	74,  // 119: apic.ProtosClientApi.UpdateInstance:input_type -> apic.UpdateInstanceRequest
-	76,  // 120: apic.ProtosClientApi.GetNetworkState:input_type -> apic.GetNetworkStateRequest
-	78,  // 121: apic.ProtosClientApi.SetNetworkEnabled:input_type -> apic.SetNetworkEnabledRequest
-	91,  // 122: apic.ProtosClientApi.GetExitRoutes:input_type -> apic.GetExitRoutesRequest
-	93,  // 123: apic.ProtosClientApi.GetMobileTunnelConfig:input_type -> apic.GetMobileTunnelConfigRequest
-	96,  // 124: apic.ProtosClientApi.GetRuntimeState:input_type -> apic.GetRuntimeStateRequest
-	98,  // 125: apic.ProtosClientApi.WatchChanges:input_type -> apic.WatchChangesRequest
-	102, // 126: apic.ProtosClientApi.GetTasks:input_type -> apic.GetTasksRequest
-	104, // 127: apic.ProtosClientApi.GetTask:input_type -> apic.GetTaskRequest
-	107, // 128: apic.ProtosClientApi.WatchTask:input_type -> apic.WatchTaskRequest
-	109, // 129: apic.ProtosClientApi.SetExitRoute:input_type -> apic.SetExitRouteRequest
-	111, // 130: apic.ProtosClientApi.ClearExitRoute:input_type -> apic.ClearExitRouteRequest
-	119, // 131: apic.ProtosClientApi.GetProtosdReleases:input_type -> apic.GetProtosdReleasesRequest
-	121, // 132: apic.ProtosClientApi.GetProvisionerImages:input_type -> apic.GetProvisionerImagesRequest
-	123, // 133: apic.ProtosClientApi.UploadProvisionerImage:input_type -> apic.UploadProvisionerImageRequest
-	125, // 134: apic.ProtosClientApi.RemoveProvisionerImage:input_type -> apic.RemoveProvisionerImageRequest
-	128, // 135: apic.ProtosClientApi.GetInstanceImage:input_type -> apic.GetInstanceImageRequest
-	130, // 136: apic.ProtosClientApi.UploadInstanceImageArchive:input_type -> apic.UploadInstanceImageArchiveRequest
-	135, // 137: apic.ProtosClientApi.GetSystemStatus:input_type -> apic.GetSystemStatusRequest
-	140, // 138: apic.ProtosClientApi.GetOverview:input_type -> apic.GetOverviewRequest
-	142, // 139: apic.ProtosClientApi.StartHostAgent:input_type -> apic.StartHostAgentRequest
-	144, // 140: apic.ProtosClientApi.StopHostAgent:input_type -> apic.StopHostAgentRequest
-	150, // 141: apic.ProtosClientApi.GetLocalCommits:input_type -> apic.GetLocalCommitsRequest
-	152, // 142: apic.ProtosClientApi.GetRemoteCommits:input_type -> apic.GetRemoteCommitsRequest
-	160, // 143: apic.ProtosClientApi.GetCommitDiff:input_type -> apic.GetCommitDiffRequest
-	164, // 144: apic.ProtosClientApi.ExecuteSql:input_type -> apic.ExecuteSqlRequest
-	1,   // 145: apic.ProtosClientApi.Init:output_type -> apic.InitResponse
-	4,   // 146: apic.ProtosClientApi.GetUserDevices:output_type -> apic.GetUserDevicesResponse
-	19,  // 147: apic.ProtosClientApi.ListPeople:output_type -> apic.ListPeopleResponse
-	6,   // 148: apic.ProtosClientApi.GetUserInfo:output_type -> apic.GetUserInfoResponse
-	9,   // 149: apic.ProtosClientApi.ListOrganisations:output_type -> apic.ListOrganisationsResponse
-	11,  // 150: apic.ProtosClientApi.StartDeviceInvite:output_type -> apic.StartDeviceInviteResponse
-	13,  // 151: apic.ProtosClientApi.StopDeviceInvite:output_type -> apic.StopDeviceInviteResponse
-	20,  // 152: apic.ProtosClientApi.ListNearbyOrganisations:output_type -> apic.ListNearbyOrganisationsResponse
-	22,  // 153: apic.ProtosClientApi.JoinOrganisation:output_type -> apic.JoinOrganisationResponse
-	24,  // 154: apic.ProtosClientApi.GetLocalSSHKey:output_type -> apic.GetLocalSSHKeyResponse
-	27,  // 155: apic.ProtosClientApi.GetApps:output_type -> apic.GetAppsResponse
-	29,  // 156: apic.ProtosClientApi.CreateApp:output_type -> apic.CreateAppResponse
-	31,  // 157: apic.ProtosClientApi.StartApp:output_type -> apic.StartAppResponse
-	33,  // 158: apic.ProtosClientApi.StopApp:output_type -> apic.StopAppResponse
-	35,  // 159: apic.ProtosClientApi.RemoveApp:output_type -> apic.RemoveAppResponse
-	37,  // 160: apic.ProtosClientApi.GetAppLogs:output_type -> apic.GetAppLogsResponse
-	42,  // 161: apic.ProtosClientApi.GetSupportedProvisioners:output_type -> apic.GetSupportedProvisionersResponse
-	44,  // 162: apic.ProtosClientApi.GetProvisioners:output_type -> apic.GetProvisionersResponse
-	46,  // 163: apic.ProtosClientApi.GetProvisioner:output_type -> apic.GetProvisionerResponse
-	48,  // 164: apic.ProtosClientApi.AddProvisioner:output_type -> apic.AddProvisionerResponse
-	50,  // 165: apic.ProtosClientApi.RemoveProvisioner:output_type -> apic.RemoveProvisionerResponse
-	53,  // 166: apic.ProtosClientApi.GetInstances:output_type -> apic.GetInstancesResponse
-	55,  // 167: apic.ProtosClientApi.GetInstance:output_type -> apic.GetInstanceResponse
-	59,  // 168: apic.ProtosClientApi.GetInstanceDeployOptions:output_type -> apic.GetInstanceDeployOptionsResponse
-	61,  // 169: apic.ProtosClientApi.DeployInstance:output_type -> apic.DeployInstanceResponse
-	63,  // 170: apic.ProtosClientApi.RemoveInstance:output_type -> apic.RemoveInstanceResponse
-	65,  // 171: apic.ProtosClientApi.StartInstance:output_type -> apic.StartInstanceResponse
-	67,  // 172: apic.ProtosClientApi.StopInstance:output_type -> apic.StopInstanceResponse
-	69,  // 173: apic.ProtosClientApi.GetInstanceKey:output_type -> apic.GetInstanceKeyResponse
-	71,  // 174: apic.ProtosClientApi.GetInstanceLogs:output_type -> apic.GetInstanceLogsResponse
-	73,  // 175: apic.ProtosClientApi.InitInstance:output_type -> apic.InitInstanceResponse
-	75,  // 176: apic.ProtosClientApi.UpdateInstance:output_type -> apic.UpdateInstanceResponse
-	77,  // 177: apic.ProtosClientApi.GetNetworkState:output_type -> apic.GetNetworkStateResponse
-	79,  // 178: apic.ProtosClientApi.SetNetworkEnabled:output_type -> apic.SetNetworkEnabledResponse
-	92,  // 179: apic.ProtosClientApi.GetExitRoutes:output_type -> apic.GetExitRoutesResponse
-	95,  // 180: apic.ProtosClientApi.GetMobileTunnelConfig:output_type -> apic.GetMobileTunnelConfigResponse
-	97,  // 181: apic.ProtosClientApi.GetRuntimeState:output_type -> apic.GetRuntimeStateResponse
-	99,  // 182: apic.ProtosClientApi.WatchChanges:output_type -> apic.WatchChangesResponse
-	103, // 183: apic.ProtosClientApi.GetTasks:output_type -> apic.GetTasksResponse
-	105, // 184: apic.ProtosClientApi.GetTask:output_type -> apic.GetTaskResponse
-	108, // 185: apic.ProtosClientApi.WatchTask:output_type -> apic.WatchTaskResponse
-	110, // 186: apic.ProtosClientApi.SetExitRoute:output_type -> apic.SetExitRouteResponse
-	112, // 187: apic.ProtosClientApi.ClearExitRoute:output_type -> apic.ClearExitRouteResponse
-	120, // 188: apic.ProtosClientApi.GetProtosdReleases:output_type -> apic.GetProtosdReleasesResponse
-	122, // 189: apic.ProtosClientApi.GetProvisionerImages:output_type -> apic.GetProvisionerImagesResponse
-	124, // 190: apic.ProtosClientApi.UploadProvisionerImage:output_type -> apic.UploadProvisionerImageResponse
-	126, // 191: apic.ProtosClientApi.RemoveProvisionerImage:output_type -> apic.RemoveProvisionerImageResponse
-	129, // 192: apic.ProtosClientApi.GetInstanceImage:output_type -> apic.GetInstanceImageResponse
-	131, // 193: apic.ProtosClientApi.UploadInstanceImageArchive:output_type -> apic.UploadInstanceImageArchiveResponse
-	136, // 194: apic.ProtosClientApi.GetSystemStatus:output_type -> apic.GetSystemStatusResponse
-	141, // 195: apic.ProtosClientApi.GetOverview:output_type -> apic.GetOverviewResponse
-	143, // 196: apic.ProtosClientApi.StartHostAgent:output_type -> apic.StartHostAgentResponse
-	145, // 197: apic.ProtosClientApi.StopHostAgent:output_type -> apic.StopHostAgentResponse
-	151, // 198: apic.ProtosClientApi.GetLocalCommits:output_type -> apic.GetLocalCommitsResponse
-	153, // 199: apic.ProtosClientApi.GetRemoteCommits:output_type -> apic.GetRemoteCommitsResponse
-	161, // 200: apic.ProtosClientApi.GetCommitDiff:output_type -> apic.GetCommitDiffResponse
-	165, // 201: apic.ProtosClientApi.ExecuteSql:output_type -> apic.ExecuteSqlResponse
-	145, // [145:202] is the sub-list for method output_type
-	88,  // [88:145] is the sub-list for method input_type
-	88,  // [88:88] is the sub-list for extension type_name
-	88,  // [88:88] is the sub-list for extension extendee
-	0,   // [0:88] is the sub-list for field type_name
+	168, // 85: apic.ListSpacesResponse.spaces:type_name -> apic.Space
+	168, // 86: apic.CreateSpaceResponse.space:type_name -> apic.Space
+	173, // 87: apic.ListSpaceFilesResponse.entries:type_name -> apic.SpaceFileEntry
+	188, // 88: apic.GetStorageSummaryResponse.summary:type_name -> apic.StorageSummary
+	191, // 89: apic.ContinuityStatus.copies:type_name -> apic.ContinuityCopy
+	192, // 90: apic.ContinuityStatus.snapshots:type_name -> apic.ContinuitySnapshot
+	193, // 91: apic.GetContinuityStatusResponse.status:type_name -> apic.ContinuityStatus
+	192, // 92: apic.CreateContinuitySnapshotResponse.snapshot:type_name -> apic.ContinuitySnapshot
+	198, // 93: apic.ListAppCatalogResponse.items:type_name -> apic.AppCatalogItem
+	201, // 94: apic.ListAppGrantsResponse.grants:type_name -> apic.AppGrant
+	201, // 95: apic.SetAppGrantResponse.grant:type_name -> apic.AppGrant
+	208, // 96: apic.ListPersonasResponse.personas:type_name -> apic.Persona
+	208, // 97: apic.CreatePersonaResponse.persona:type_name -> apic.Persona
+	208, // 98: apic.UpdatePersonaAutonomyResponse.persona:type_name -> apic.Persona
+	216, // 99: apic.ChatMessage.trace:type_name -> apic.ChatTraceEntry
+	215, // 100: apic.ListChatThreadsResponse.threads:type_name -> apic.ChatThread
+	215, // 101: apic.CreateChatThreadResponse.thread:type_name -> apic.ChatThread
+	217, // 102: apic.ListChatMessagesResponse.messages:type_name -> apic.ChatMessage
+	217, // 103: apic.SendChatMessageResponse.user_message:type_name -> apic.ChatMessage
+	217, // 104: apic.SendChatMessageResponse.reply_message:type_name -> apic.ChatMessage
+	217, // 105: apic.ResolveChatApprovalResponse.outcome_message:type_name -> apic.ChatMessage
+	38,  // 106: apic.Provisioner.SupportedMachinesEntry.value:type_name -> apic.ProvisionerMachineSpec
+	116, // 107: apic.Release.CloudImagesEntry.value:type_name -> apic.CloudImage
+	117, // 108: apic.GetProvisionerImagesResponse.ImagesEntry.value:type_name -> apic.ProvisionerImage
+	0,   // 109: apic.ProtosClientApi.Init:input_type -> apic.InitRequest
+	3,   // 110: apic.ProtosClientApi.GetUserDevices:input_type -> apic.GetUserDevicesRequest
+	18,  // 111: apic.ProtosClientApi.ListPeople:input_type -> apic.ListPeopleRequest
+	5,   // 112: apic.ProtosClientApi.GetUserInfo:input_type -> apic.GetUserInfoRequest
+	8,   // 113: apic.ProtosClientApi.ListOrganisations:input_type -> apic.ListOrganisationsRequest
+	10,  // 114: apic.ProtosClientApi.StartDeviceInvite:input_type -> apic.StartDeviceInviteRequest
+	12,  // 115: apic.ProtosClientApi.StopDeviceInvite:input_type -> apic.StopDeviceInviteRequest
+	15,  // 116: apic.ProtosClientApi.ListNearbyOrganisations:input_type -> apic.ListNearbyOrganisationsRequest
+	21,  // 117: apic.ProtosClientApi.JoinOrganisation:input_type -> apic.JoinOrganisationRequest
+	23,  // 118: apic.ProtosClientApi.GetLocalSSHKey:input_type -> apic.GetLocalSSHKeyRequest
+	26,  // 119: apic.ProtosClientApi.GetApps:input_type -> apic.GetAppsRequest
+	28,  // 120: apic.ProtosClientApi.CreateApp:input_type -> apic.CreateAppRequest
+	30,  // 121: apic.ProtosClientApi.StartApp:input_type -> apic.StartAppRequest
+	32,  // 122: apic.ProtosClientApi.StopApp:input_type -> apic.StopAppRequest
+	34,  // 123: apic.ProtosClientApi.RemoveApp:input_type -> apic.RemoveAppRequest
+	36,  // 124: apic.ProtosClientApi.GetAppLogs:input_type -> apic.GetAppLogsRequest
+	41,  // 125: apic.ProtosClientApi.GetSupportedProvisioners:input_type -> apic.GetSupportedProvisionersRequest
+	43,  // 126: apic.ProtosClientApi.GetProvisioners:input_type -> apic.GetProvisionersRequest
+	45,  // 127: apic.ProtosClientApi.GetProvisioner:input_type -> apic.GetProvisionerRequest
+	47,  // 128: apic.ProtosClientApi.AddProvisioner:input_type -> apic.AddProvisionerRequest
+	49,  // 129: apic.ProtosClientApi.RemoveProvisioner:input_type -> apic.RemoveProvisionerRequest
+	52,  // 130: apic.ProtosClientApi.GetInstances:input_type -> apic.GetInstancesRequest
+	54,  // 131: apic.ProtosClientApi.GetInstance:input_type -> apic.GetInstanceRequest
+	58,  // 132: apic.ProtosClientApi.GetInstanceDeployOptions:input_type -> apic.GetInstanceDeployOptionsRequest
+	60,  // 133: apic.ProtosClientApi.DeployInstance:input_type -> apic.DeployInstanceRequest
+	62,  // 134: apic.ProtosClientApi.RemoveInstance:input_type -> apic.RemoveInstanceRequest
+	64,  // 135: apic.ProtosClientApi.StartInstance:input_type -> apic.StartInstanceRequest
+	66,  // 136: apic.ProtosClientApi.StopInstance:input_type -> apic.StopInstanceRequest
+	68,  // 137: apic.ProtosClientApi.GetInstanceKey:input_type -> apic.GetInstanceKeyRequest
+	70,  // 138: apic.ProtosClientApi.GetInstanceLogs:input_type -> apic.GetInstanceLogsRequest
+	72,  // 139: apic.ProtosClientApi.InitInstance:input_type -> apic.InitInstanceRequest
+	74,  // 140: apic.ProtosClientApi.UpdateInstance:input_type -> apic.UpdateInstanceRequest
+	76,  // 141: apic.ProtosClientApi.GetNetworkState:input_type -> apic.GetNetworkStateRequest
+	78,  // 142: apic.ProtosClientApi.SetNetworkEnabled:input_type -> apic.SetNetworkEnabledRequest
+	91,  // 143: apic.ProtosClientApi.GetExitRoutes:input_type -> apic.GetExitRoutesRequest
+	93,  // 144: apic.ProtosClientApi.GetMobileTunnelConfig:input_type -> apic.GetMobileTunnelConfigRequest
+	96,  // 145: apic.ProtosClientApi.GetRuntimeState:input_type -> apic.GetRuntimeStateRequest
+	98,  // 146: apic.ProtosClientApi.WatchChanges:input_type -> apic.WatchChangesRequest
+	102, // 147: apic.ProtosClientApi.GetTasks:input_type -> apic.GetTasksRequest
+	104, // 148: apic.ProtosClientApi.GetTask:input_type -> apic.GetTaskRequest
+	107, // 149: apic.ProtosClientApi.WatchTask:input_type -> apic.WatchTaskRequest
+	109, // 150: apic.ProtosClientApi.SetExitRoute:input_type -> apic.SetExitRouteRequest
+	111, // 151: apic.ProtosClientApi.ClearExitRoute:input_type -> apic.ClearExitRouteRequest
+	119, // 152: apic.ProtosClientApi.GetProtosdReleases:input_type -> apic.GetProtosdReleasesRequest
+	121, // 153: apic.ProtosClientApi.GetProvisionerImages:input_type -> apic.GetProvisionerImagesRequest
+	123, // 154: apic.ProtosClientApi.UploadProvisionerImage:input_type -> apic.UploadProvisionerImageRequest
+	125, // 155: apic.ProtosClientApi.RemoveProvisionerImage:input_type -> apic.RemoveProvisionerImageRequest
+	128, // 156: apic.ProtosClientApi.GetInstanceImage:input_type -> apic.GetInstanceImageRequest
+	130, // 157: apic.ProtosClientApi.UploadInstanceImageArchive:input_type -> apic.UploadInstanceImageArchiveRequest
+	135, // 158: apic.ProtosClientApi.GetSystemStatus:input_type -> apic.GetSystemStatusRequest
+	140, // 159: apic.ProtosClientApi.GetOverview:input_type -> apic.GetOverviewRequest
+	142, // 160: apic.ProtosClientApi.StartHostAgent:input_type -> apic.StartHostAgentRequest
+	144, // 161: apic.ProtosClientApi.StopHostAgent:input_type -> apic.StopHostAgentRequest
+	150, // 162: apic.ProtosClientApi.GetLocalCommits:input_type -> apic.GetLocalCommitsRequest
+	152, // 163: apic.ProtosClientApi.GetRemoteCommits:input_type -> apic.GetRemoteCommitsRequest
+	160, // 164: apic.ProtosClientApi.GetCommitDiff:input_type -> apic.GetCommitDiffRequest
+	164, // 165: apic.ProtosClientApi.ExecuteSql:input_type -> apic.ExecuteSqlRequest
+	166, // 166: apic.ProtosClientApi.CreateEpochCheckpoint:input_type -> apic.CreateEpochCheckpointRequest
+	169, // 167: apic.ProtosClientApi.ListSpaces:input_type -> apic.ListSpacesRequest
+	171, // 168: apic.ProtosClientApi.CreateSpace:input_type -> apic.CreateSpaceRequest
+	174, // 169: apic.ProtosClientApi.ListSpaceFiles:input_type -> apic.ListSpaceFilesRequest
+	176, // 170: apic.ProtosClientApi.ReadSpaceFile:input_type -> apic.ReadSpaceFileRequest
+	178, // 171: apic.ProtosClientApi.WriteSpaceFile:input_type -> apic.WriteSpaceFileRequest
+	180, // 172: apic.ProtosClientApi.CreateSpaceFolder:input_type -> apic.CreateSpaceFolderRequest
+	182, // 173: apic.ProtosClientApi.DeleteSpaceFile:input_type -> apic.DeleteSpaceFileRequest
+	184, // 174: apic.ProtosClientApi.SetFilePinPolicy:input_type -> apic.SetFilePinPolicyRequest
+	186, // 175: apic.ProtosClientApi.CreateFileShareLink:input_type -> apic.CreateFileShareLinkRequest
+	189, // 176: apic.ProtosClientApi.GetStorageSummary:input_type -> apic.GetStorageSummaryRequest
+	194, // 177: apic.ProtosClientApi.GetContinuityStatus:input_type -> apic.GetContinuityStatusRequest
+	196, // 178: apic.ProtosClientApi.CreateContinuitySnapshot:input_type -> apic.CreateContinuitySnapshotRequest
+	199, // 179: apic.ProtosClientApi.ListAppCatalog:input_type -> apic.ListAppCatalogRequest
+	202, // 180: apic.ProtosClientApi.ListAppGrants:input_type -> apic.ListAppGrantsRequest
+	204, // 181: apic.ProtosClientApi.SetAppGrant:input_type -> apic.SetAppGrantRequest
+	206, // 182: apic.ProtosClientApi.RevokeAppGrant:input_type -> apic.RevokeAppGrantRequest
+	209, // 183: apic.ProtosClientApi.ListPersonas:input_type -> apic.ListPersonasRequest
+	211, // 184: apic.ProtosClientApi.CreatePersona:input_type -> apic.CreatePersonaRequest
+	213, // 185: apic.ProtosClientApi.UpdatePersonaAutonomy:input_type -> apic.UpdatePersonaAutonomyRequest
+	218, // 186: apic.ProtosClientApi.ListChatThreads:input_type -> apic.ListChatThreadsRequest
+	220, // 187: apic.ProtosClientApi.CreateChatThread:input_type -> apic.CreateChatThreadRequest
+	222, // 188: apic.ProtosClientApi.ListChatMessages:input_type -> apic.ListChatMessagesRequest
+	224, // 189: apic.ProtosClientApi.SendChatMessage:input_type -> apic.SendChatMessageRequest
+	226, // 190: apic.ProtosClientApi.ResolveChatApproval:input_type -> apic.ResolveChatApprovalRequest
+	1,   // 191: apic.ProtosClientApi.Init:output_type -> apic.InitResponse
+	4,   // 192: apic.ProtosClientApi.GetUserDevices:output_type -> apic.GetUserDevicesResponse
+	19,  // 193: apic.ProtosClientApi.ListPeople:output_type -> apic.ListPeopleResponse
+	6,   // 194: apic.ProtosClientApi.GetUserInfo:output_type -> apic.GetUserInfoResponse
+	9,   // 195: apic.ProtosClientApi.ListOrganisations:output_type -> apic.ListOrganisationsResponse
+	11,  // 196: apic.ProtosClientApi.StartDeviceInvite:output_type -> apic.StartDeviceInviteResponse
+	13,  // 197: apic.ProtosClientApi.StopDeviceInvite:output_type -> apic.StopDeviceInviteResponse
+	20,  // 198: apic.ProtosClientApi.ListNearbyOrganisations:output_type -> apic.ListNearbyOrganisationsResponse
+	22,  // 199: apic.ProtosClientApi.JoinOrganisation:output_type -> apic.JoinOrganisationResponse
+	24,  // 200: apic.ProtosClientApi.GetLocalSSHKey:output_type -> apic.GetLocalSSHKeyResponse
+	27,  // 201: apic.ProtosClientApi.GetApps:output_type -> apic.GetAppsResponse
+	29,  // 202: apic.ProtosClientApi.CreateApp:output_type -> apic.CreateAppResponse
+	31,  // 203: apic.ProtosClientApi.StartApp:output_type -> apic.StartAppResponse
+	33,  // 204: apic.ProtosClientApi.StopApp:output_type -> apic.StopAppResponse
+	35,  // 205: apic.ProtosClientApi.RemoveApp:output_type -> apic.RemoveAppResponse
+	37,  // 206: apic.ProtosClientApi.GetAppLogs:output_type -> apic.GetAppLogsResponse
+	42,  // 207: apic.ProtosClientApi.GetSupportedProvisioners:output_type -> apic.GetSupportedProvisionersResponse
+	44,  // 208: apic.ProtosClientApi.GetProvisioners:output_type -> apic.GetProvisionersResponse
+	46,  // 209: apic.ProtosClientApi.GetProvisioner:output_type -> apic.GetProvisionerResponse
+	48,  // 210: apic.ProtosClientApi.AddProvisioner:output_type -> apic.AddProvisionerResponse
+	50,  // 211: apic.ProtosClientApi.RemoveProvisioner:output_type -> apic.RemoveProvisionerResponse
+	53,  // 212: apic.ProtosClientApi.GetInstances:output_type -> apic.GetInstancesResponse
+	55,  // 213: apic.ProtosClientApi.GetInstance:output_type -> apic.GetInstanceResponse
+	59,  // 214: apic.ProtosClientApi.GetInstanceDeployOptions:output_type -> apic.GetInstanceDeployOptionsResponse
+	61,  // 215: apic.ProtosClientApi.DeployInstance:output_type -> apic.DeployInstanceResponse
+	63,  // 216: apic.ProtosClientApi.RemoveInstance:output_type -> apic.RemoveInstanceResponse
+	65,  // 217: apic.ProtosClientApi.StartInstance:output_type -> apic.StartInstanceResponse
+	67,  // 218: apic.ProtosClientApi.StopInstance:output_type -> apic.StopInstanceResponse
+	69,  // 219: apic.ProtosClientApi.GetInstanceKey:output_type -> apic.GetInstanceKeyResponse
+	71,  // 220: apic.ProtosClientApi.GetInstanceLogs:output_type -> apic.GetInstanceLogsResponse
+	73,  // 221: apic.ProtosClientApi.InitInstance:output_type -> apic.InitInstanceResponse
+	75,  // 222: apic.ProtosClientApi.UpdateInstance:output_type -> apic.UpdateInstanceResponse
+	77,  // 223: apic.ProtosClientApi.GetNetworkState:output_type -> apic.GetNetworkStateResponse
+	79,  // 224: apic.ProtosClientApi.SetNetworkEnabled:output_type -> apic.SetNetworkEnabledResponse
+	92,  // 225: apic.ProtosClientApi.GetExitRoutes:output_type -> apic.GetExitRoutesResponse
+	95,  // 226: apic.ProtosClientApi.GetMobileTunnelConfig:output_type -> apic.GetMobileTunnelConfigResponse
+	97,  // 227: apic.ProtosClientApi.GetRuntimeState:output_type -> apic.GetRuntimeStateResponse
+	99,  // 228: apic.ProtosClientApi.WatchChanges:output_type -> apic.WatchChangesResponse
+	103, // 229: apic.ProtosClientApi.GetTasks:output_type -> apic.GetTasksResponse
+	105, // 230: apic.ProtosClientApi.GetTask:output_type -> apic.GetTaskResponse
+	108, // 231: apic.ProtosClientApi.WatchTask:output_type -> apic.WatchTaskResponse
+	110, // 232: apic.ProtosClientApi.SetExitRoute:output_type -> apic.SetExitRouteResponse
+	112, // 233: apic.ProtosClientApi.ClearExitRoute:output_type -> apic.ClearExitRouteResponse
+	120, // 234: apic.ProtosClientApi.GetProtosdReleases:output_type -> apic.GetProtosdReleasesResponse
+	122, // 235: apic.ProtosClientApi.GetProvisionerImages:output_type -> apic.GetProvisionerImagesResponse
+	124, // 236: apic.ProtosClientApi.UploadProvisionerImage:output_type -> apic.UploadProvisionerImageResponse
+	126, // 237: apic.ProtosClientApi.RemoveProvisionerImage:output_type -> apic.RemoveProvisionerImageResponse
+	129, // 238: apic.ProtosClientApi.GetInstanceImage:output_type -> apic.GetInstanceImageResponse
+	131, // 239: apic.ProtosClientApi.UploadInstanceImageArchive:output_type -> apic.UploadInstanceImageArchiveResponse
+	136, // 240: apic.ProtosClientApi.GetSystemStatus:output_type -> apic.GetSystemStatusResponse
+	141, // 241: apic.ProtosClientApi.GetOverview:output_type -> apic.GetOverviewResponse
+	143, // 242: apic.ProtosClientApi.StartHostAgent:output_type -> apic.StartHostAgentResponse
+	145, // 243: apic.ProtosClientApi.StopHostAgent:output_type -> apic.StopHostAgentResponse
+	151, // 244: apic.ProtosClientApi.GetLocalCommits:output_type -> apic.GetLocalCommitsResponse
+	153, // 245: apic.ProtosClientApi.GetRemoteCommits:output_type -> apic.GetRemoteCommitsResponse
+	161, // 246: apic.ProtosClientApi.GetCommitDiff:output_type -> apic.GetCommitDiffResponse
+	165, // 247: apic.ProtosClientApi.ExecuteSql:output_type -> apic.ExecuteSqlResponse
+	167, // 248: apic.ProtosClientApi.CreateEpochCheckpoint:output_type -> apic.CreateEpochCheckpointResponse
+	170, // 249: apic.ProtosClientApi.ListSpaces:output_type -> apic.ListSpacesResponse
+	172, // 250: apic.ProtosClientApi.CreateSpace:output_type -> apic.CreateSpaceResponse
+	175, // 251: apic.ProtosClientApi.ListSpaceFiles:output_type -> apic.ListSpaceFilesResponse
+	177, // 252: apic.ProtosClientApi.ReadSpaceFile:output_type -> apic.ReadSpaceFileResponse
+	179, // 253: apic.ProtosClientApi.WriteSpaceFile:output_type -> apic.WriteSpaceFileResponse
+	181, // 254: apic.ProtosClientApi.CreateSpaceFolder:output_type -> apic.CreateSpaceFolderResponse
+	183, // 255: apic.ProtosClientApi.DeleteSpaceFile:output_type -> apic.DeleteSpaceFileResponse
+	185, // 256: apic.ProtosClientApi.SetFilePinPolicy:output_type -> apic.SetFilePinPolicyResponse
+	187, // 257: apic.ProtosClientApi.CreateFileShareLink:output_type -> apic.CreateFileShareLinkResponse
+	190, // 258: apic.ProtosClientApi.GetStorageSummary:output_type -> apic.GetStorageSummaryResponse
+	195, // 259: apic.ProtosClientApi.GetContinuityStatus:output_type -> apic.GetContinuityStatusResponse
+	197, // 260: apic.ProtosClientApi.CreateContinuitySnapshot:output_type -> apic.CreateContinuitySnapshotResponse
+	200, // 261: apic.ProtosClientApi.ListAppCatalog:output_type -> apic.ListAppCatalogResponse
+	203, // 262: apic.ProtosClientApi.ListAppGrants:output_type -> apic.ListAppGrantsResponse
+	205, // 263: apic.ProtosClientApi.SetAppGrant:output_type -> apic.SetAppGrantResponse
+	207, // 264: apic.ProtosClientApi.RevokeAppGrant:output_type -> apic.RevokeAppGrantResponse
+	210, // 265: apic.ProtosClientApi.ListPersonas:output_type -> apic.ListPersonasResponse
+	212, // 266: apic.ProtosClientApi.CreatePersona:output_type -> apic.CreatePersonaResponse
+	214, // 267: apic.ProtosClientApi.UpdatePersonaAutonomy:output_type -> apic.UpdatePersonaAutonomyResponse
+	219, // 268: apic.ProtosClientApi.ListChatThreads:output_type -> apic.ListChatThreadsResponse
+	221, // 269: apic.ProtosClientApi.CreateChatThread:output_type -> apic.CreateChatThreadResponse
+	223, // 270: apic.ProtosClientApi.ListChatMessages:output_type -> apic.ListChatMessagesResponse
+	225, // 271: apic.ProtosClientApi.SendChatMessage:output_type -> apic.SendChatMessageResponse
+	227, // 272: apic.ProtosClientApi.ResolveChatApproval:output_type -> apic.ResolveChatApprovalResponse
+	191, // [191:273] is the sub-list for method output_type
+	109, // [109:191] is the sub-list for method input_type
+	109, // [109:109] is the sub-list for extension type_name
+	109, // [109:109] is the sub-list for extension extendee
+	0,   // [0:109] is the sub-list for field type_name
 }
 
 func init() { file_apic_proto_apic_proto_init() }
@@ -11985,7 +16521,7 @@ func file_apic_proto_apic_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_apic_proto_apic_proto_rawDesc), len(file_apic_proto_apic_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   175,
+			NumMessages:   237,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

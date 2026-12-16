@@ -55,7 +55,12 @@ type App struct {
 	PublicKey     string `json:"public-key"`
 	Persistence   bool   `json:"persistence"`
 	// WebPort is the port the app serves its interface on.
-	WebPort int `json:"web-port"`
+	WebPort              int    `json:"web-port"`
+	SpaceID              string `json:"space-id,omitempty"`
+	AppMode              string `json:"app-mode,omitempty"`
+	CatalogID            string `json:"catalog-id,omitempty"`
+	ManifestCUE          string `json:"manifest-cue,omitempty"`
+	EncryptedKeyEnvelope string `json:"encrypted-key-envelope,omitempty"`
 }
 
 //

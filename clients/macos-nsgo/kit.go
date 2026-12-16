@@ -2,6 +2,7 @@ package main
 
 import (
 	"hash/fnv"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -111,6 +112,41 @@ func dot(cx *core.Scope, t func() tone) core.Node {
 		c := toneColor(cx, t())
 		return core.Style{Width: core.Pt(8), Height: core.Pt(8), CornerRadius: 4, Background: c, BorderWidth: 2, BorderColor: c.Faded(0.25), FlexShrink: 0}
 	}}
+}
+
+// colorDot is a colored Space dot with a soft halo.
+func colorDot(c func() core.Color, size core.Points) core.Node {
+	return core.View{StyleFunc: func() core.Style {
+		col := c()
+		return core.Style{Width: core.Pt(size), Height: core.Pt(size), CornerRadius: size / 2, Background: col, BorderWidth: 2, BorderColor: col.Faded(0.25), FlexShrink: 0}
+	}}
+}
+
+// parseHexColor parses a #rrggbb hex string or named Space color into a core.Color.
+func parseHexColor(val string, fallback core.Color) core.Color {
+	switch strings.ToLower(strings.TrimSpace(val)) {
+	case "emerald", "green":
+		return core.RGB(0x15915a)
+	case "cobalt", "blue":
+		return core.RGB(0x3552f2)
+	case "violet", "purple":
+		return core.RGB(0x7c3aed)
+	case "amber", "orange":
+		return core.RGB(0xd97706)
+	case "red", "rose":
+		return core.RGB(0xdc2626)
+	case "cyan", "teal":
+		return core.RGB(0x0891b2)
+	}
+	s := strings.TrimPrefix(strings.TrimSpace(val), "#")
+	if len(s) != 6 {
+		return fallback
+	}
+	v, err := strconv.ParseUint(s, 16, 32)
+	if err != nil {
+		return fallback
+	}
+	return core.RGB(uint32(v))
 }
 
 // dotLabel is a dot followed by a caption.

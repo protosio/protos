@@ -210,8 +210,8 @@ func publishOperationFactAndWaitDurable(t *testing.T, store *db.DB, fact Operati
 		t.Fatalf("flush operation fact: %v", err)
 	}
 	head, err := store.HeadCheckpoint(ctx)
-	if err != nil || head.Commit == "" {
+	if err != nil || head.Commit.IsZero() {
 		t.Fatalf("read materialized checkpoint: %+v %v", head, err)
 	}
-	return head.Commit
+	return head.Commit.String()
 }

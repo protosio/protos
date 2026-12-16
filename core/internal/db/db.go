@@ -1,13 +1,12 @@
 // Package db is Protos's database layer on the Swarmion SDK (package
 // swarmion at the repository root of github.com/nustiueudinastea/swarmion).
 //
-// Swarmion is the declarative desired-state layer: every peer may write, and
-// writes fold deterministically into one converged SQL state. Placement is
-// not final: a write ordered before another (for example one made offline)
-// can flip an accepted write to rejected or back. Protos therefore treats the
-// database as desired state that reconcilers converge reality towards, makes
-// side effects idempotent, and records every flip it observes (see
-// outcomes.go) so its real frequency can be measured.
+// Swarmion is the declarative desired-state layer: peers sign writes with their
+// Ed25519 device keys, Cedar policies stored inside the database authorize every
+// mutation and epoch cut deterministically across all peers, and writes fold
+// into one converged Dolt SQL state. Epoch cuts certify stable checkpoints and
+// archive closed epochs so full Git-like DAG history, diffs, and AS OF SQL time
+// travel remain queryable.
 package db
 
 import (
@@ -15,6 +14,7 @@ import (
 	"crypto/ed25519"
 	"database/sql"
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +27,7 @@ import (
 
 	libp2pcrypto "github.com/libp2p/go-libp2p/core/crypto"
 	"github.com/nustiueudinastea/swarmion"
+	"github.com/nustiueudinastea/swarmion/cedar"
 	"github.com/nustiueudinastea/swarmion/sqlread"
 	swarmiontransport "github.com/nustiueudinastea/swarmion/transport"
 	swarmionlibp2p "github.com/nustiueudinastea/swarmion/transport/libp2p"
@@ -34,12 +35,13 @@ import (
 )
 
 const (
-	// GenesisProfile is the Swarmion trust/schema profile of the Protos
-	// database: every author is trusted and secondary indexes are allowed.
-	GenesisProfile = swarmion.TrustedAllAuthorsSecondaryIndexes
+	// GenesisProfile is the Swarmion authorization/schema profile of the Protos
+	// database: Cedar policies stored in the database under Phase-1 schema.
+	GenesisProfile = cedar.CedarProfile
 
 	storeDirSuffix      = ".swarmion"
 	initializedMarker   = "protos-initialized.json"
+	genesisBundleFile   = "protos-genesis.json"
 	initFromPeerTimeout = 45 * time.Second
 	defaultWriteTimeout = 30 * time.Second
 	closeTimeout        = 10 * time.Second
@@ -48,31 +50,40 @@ const (
 //go:embed genesis/schema.sql
 var genesisSchema string
 
-var (
-	ErrNotInitialized = errors.New("db is not initialized")
-
-	genesisMu    sync.Mutex
-	genesisCache = map[string]*swarmion.GenesisBundle{}
-)
+var ErrNotInitialized = errors.New("db is not initialized")
 
 // GenesisSchema returns the DDL every Protos peer builds its genesis from.
 func GenesisSchema() string { return genesisSchema }
 
-// Genesis returns the Protos genesis bundle for database name. BuildGenesis
-// is deterministic, so every peer derives the identical bundle from the
-// embedded schema and no bundle needs to be distributed.
-func Genesis(name string) (*swarmion.GenesisBundle, error) {
-	genesisMu.Lock()
-	defer genesisMu.Unlock()
-	if bundle, ok := genesisCache[name]; ok {
-		return bundle, nil
+// Genesis builds a deterministic Cedar-authorized Swarmion genesis bundle and
+// matching authorizer plugin for database name with the supplied initial admin
+// AuthorIDs.
+func Genesis(name string, admins ...swarmion.AuthorID) (*swarmion.GenesisBundle, *swarmion.AuthorizerPlugin, error) {
+	if len(admins) == 0 {
+		return nil, nil, fmt.Errorf("build Protos genesis: at least one admin author ID is required")
 	}
-	bundle, err := swarmion.BuildGenesis(name, genesisSchema, GenesisProfile)
+	bundle, plugin, err := cedar.BuildGenesis(cedar.GenesisConfig{
+		Database: name,
+		AppDDL:   genesisSchema,
+		Admins:   admins,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("build Protos genesis: %w", err)
+		return nil, nil, fmt.Errorf("build Protos Cedar genesis: %w", err)
 	}
-	genesisCache[name] = bundle
-	return bundle, nil
+	return bundle, plugin, nil
+}
+
+// AuthorIDFromPublicKeyString maps a base64-encoded Ed25519 public key (as
+// stored in Protos tables) to its canonical Swarmion AuthorID.
+func AuthorIDFromPublicKeyString(publicKeyBase64 string) (swarmion.AuthorID, error) {
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(publicKeyBase64))
+	if err != nil {
+		return swarmion.AuthorID{}, fmt.Errorf("decode public key: %w", err)
+	}
+	if len(raw) != ed25519.PublicKeySize {
+		return swarmion.AuthorID{}, fmt.Errorf("invalid ed25519 public key length: got %d, want %d", len(raw), ed25519.PublicKeySize)
+	}
+	return swarmion.AuthorIDFor(swarmion.Ed25519Suite(), raw)
 }
 
 type Signer interface {
@@ -90,7 +101,7 @@ type swarmionSigningIdentity struct {
 	publicKey  []byte
 }
 
-func newSwarmionSigningIdentity(signer Signer) (swarmionSigningIdentity, ed25519.PrivateKey, error) {
+func newSwarmionSigningIdentity(signer Signer) (swarmionSigningIdentity, swarmion.Signer, error) {
 	if signer == nil {
 		return swarmionSigningIdentity{}, nil, fmt.Errorf("signer is nil")
 	}
@@ -109,7 +120,13 @@ func newSwarmionSigningIdentity(signer Signer) (swarmionSigningIdentity, ed25519
 	if len(raw) != ed25519.PrivateKeySize {
 		return swarmionSigningIdentity{}, nil, fmt.Errorf("swarmion private key has %d bytes, want %d", len(raw), ed25519.PrivateKeySize)
 	}
-	return swarmionSigningIdentity{privateKey: privateKey, publicKey: publicKeyBytes}, ed25519.PrivateKey(raw), nil
+	var seed [32]byte
+	copy(seed[:], raw[:32])
+	swSigner, err := swarmion.SignerFromSeed(swarmion.Ed25519Suite(), seed)
+	if err != nil {
+		return swarmionSigningIdentity{}, nil, fmt.Errorf("derive swarmion signer: %w", err)
+	}
+	return swarmionSigningIdentity{privateKey: privateKey, publicKey: publicKeyBytes}, swSigner, nil
 }
 
 func (s swarmionSigningIdentity) PublicKeyBytes() []byte {
@@ -129,8 +146,6 @@ func (s swarmionSigningIdentity) SignBytes(ctx context.Context, payload []byte) 
 }
 
 // RepositoryReadiness reports whether this peer holds the Protos database.
-// BootstrapPending and BootstrapError are kept for callers; joining a peer
-// is now a synchronous InitFromPeer call, so they stay unset.
 type RepositoryReadiness struct {
 	Initialized        bool
 	ExistingRepository bool
@@ -145,6 +160,28 @@ type initializedRecord struct {
 	GenesisDigest string    `json:"genesis_digest"`
 }
 
+// CedarMember is one row from the live Cedar swarmion_members table.
+type CedarMember struct {
+	AuthorKey string
+	Role      string
+	Status    string
+	GrantedBy string
+}
+
+// CedarPolicy is one row from the live Cedar swarmion_policies table.
+type CedarPolicy struct {
+	ID     string
+	Source string
+}
+
+// EpochCheckpoint describes a certified Swarmion epoch cut.
+type EpochCheckpoint struct {
+	EpochSeq      uint64
+	EpochID       string
+	GenesisCommit string
+	GenesisRoot   string
+}
+
 type DB struct {
 	name       string
 	workingDir string
@@ -153,14 +190,15 @@ type DB struct {
 
 	openMu sync.Mutex
 
-	mu          sync.Mutex
-	session     *swarmiontransport.Session
-	store       *swarmion.DB
-	sqldb       *sql.DB
-	initialized bool
-	generation  uint64
-	stopWatch   context.CancelFunc
-	watchDone   chan struct{}
+	mu            sync.Mutex
+	session       *swarmiontransport.Session
+	store         *swarmion.DB
+	sqldb         *sql.DB
+	genesis       *swarmion.GenesisBundle
+	initialized   bool
+	generation    uint64
+	stopWatch     context.CancelFunc
+	watchDone     chan struct{}
 
 	tableChangeCallbacks *util.Map[string, tableChangeCallback]
 	runtimeCallbacks     *util.Map[string, Notifier]
@@ -176,7 +214,7 @@ type DB struct {
 
 // Open prepares the Protos database in workDir. A peer that already holds the
 // database opens it at once; a fresh peer stays uninitialized until Init
-// creates a new organisation or InitFromPeer joins an existing one.
+// creates a new organisation or InitFromPeerWithGenesis joins an existing one.
 func Open(workDir string, dbName string, signer Signer, link swarmiontransport.Link) (*DB, error) {
 	if signer == nil {
 		return nil, fmt.Errorf("signer is nil")
@@ -191,7 +229,7 @@ func Open(workDir string, dbName string, signer Signer, link swarmiontransport.L
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve workdir: %w", err)
 	}
-	db := &DB{
+	database := &DB{
 		name:                 dbName,
 		workingDir:           absWorkDir,
 		signer:               signer,
@@ -199,45 +237,103 @@ func Open(workDir string, dbName string, signer Signer, link swarmiontransport.L
 		tableChangeCallbacks: util.NewMap[string, tableChangeCallback](),
 		runtimeCallbacks:     util.NewMap[string, Notifier](),
 	}
-	db.outcomes.init()
-	if legacy := filepath.Join(absWorkDir, dbName, ".dolt"); fileExists(legacy) {
-		notifyLog.Warnf("ignoring pre-Swarmion-SDK repository at %s: its data is not migrated", filepath.Dir(legacy))
-	}
-	if db.markerExists() {
-		if err := db.openStore(context.Background()); err != nil {
+	database.outcomes.init()
+	if database.markerExists() {
+		bundle, err := database.loadPersistedGenesis()
+		if err != nil {
+			return nil, fmt.Errorf("load persisted genesis: %w", err)
+		}
+		if err := database.openStore(context.Background(), bundle); err != nil {
 			return nil, fmt.Errorf("failed to open swarmion db: %w", err)
 		}
-		db.mu.Lock()
-		db.initialized = true
-		db.mu.Unlock()
+		database.mu.Lock()
+		database.initialized = true
+		database.mu.Unlock()
 	}
-	return db, nil
+	return database, nil
 }
 
-// Init creates a fresh database on this peer, for a new organisation.
+// AuthorID returns this peer's Swarmion AuthorID derived from its Ed25519 key.
+func (db *DB) AuthorID() (swarmion.AuthorID, error) {
+	if db == nil || db.signer == nil {
+		return swarmion.AuthorID{}, fmt.Errorf("signer is unavailable")
+	}
+	_, swSigner, err := newSwarmionSigningIdentity(db.signer)
+	if err != nil {
+		return swarmion.AuthorID{}, err
+	}
+	return swSigner.Author(), nil
+}
+
+// GenesisBundle returns the portable Swarmion genesis bundle governing this
+// database, suitable for bootstrapping invited devices or cloud VMs.
+func (db *DB) GenesisBundle() (*swarmion.GenesisBundle, error) {
+	if db == nil {
+		return nil, ErrNotInitialized
+	}
+	db.mu.Lock()
+	bundle := db.genesis
+	db.mu.Unlock()
+	if bundle != nil {
+		return bundle, nil
+	}
+	return db.loadPersistedGenesis()
+}
+
+// GenesisBundleJSON marshals the active genesis bundle to portable JSON bytes.
+func (db *DB) GenesisBundleJSON() ([]byte, error) {
+	bundle, err := db.GenesisBundle()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(bundle)
+}
+
+// Init creates a fresh Cedar-authorized database on this peer with this device
+// as the initial admin.
 func (db *DB) Init() error {
 	if db.Initialized() {
 		return nil
 	}
-	if err := db.openStore(context.Background()); err != nil {
+	authorID, err := db.AuthorID()
+	if err != nil {
+		return fmt.Errorf("derive local author ID: %w", err)
+	}
+	bundle, _, err := Genesis(db.name, authorID)
+	if err != nil {
+		return err
+	}
+	if err := db.openStore(context.Background(), bundle); err != nil {
 		return fmt.Errorf("failed to init swarmion db: %w", err)
 	}
-	return db.markInitialized("created", "")
+	return db.markInitialized("created", "", bundle)
 }
 
 func (db *DB) InitFromPeer(peerID string, bootstrapPeers []string) error {
 	return db.InitFromPeerContext(context.Background(), peerID, bootstrapPeers)
 }
 
-// InitFromPeerContext joins the organisation that peerID belongs to. Every
-// peer opens the same deterministic genesis, so joining only needs a route to
-// the peer; the peer counts as initialized once the organisation has synced.
+// InitFromPeerContext joins an existing peer using a previously staged genesis
+// bundle on disk, or fails cleanly if no genesis bundle was supplied.
 func (db *DB) InitFromPeerContext(ctx context.Context, peerID string, bootstrapPeers []string) error {
+	bundle, err := db.loadPersistedGenesis()
+	if err != nil {
+		return fmt.Errorf("join peer %s: genesis bundle is required (%w)", peerID, err)
+	}
+	return db.InitFromPeerWithGenesis(ctx, peerID, bootstrapPeers, bundle)
+}
+
+// InitFromPeerWithGenesis joins the organisation that peerID belongs to using
+// its portable Cedar genesis bundle.
+func (db *DB) InitFromPeerWithGenesis(ctx context.Context, peerID string, bootstrapPeers []string, bundle *swarmion.GenesisBundle) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	if db.Initialized() {
 		return nil
+	}
+	if bundle == nil {
+		return fmt.Errorf("cannot initialize swarmion db without a genesis bundle")
 	}
 	peerID = strings.TrimSpace(peerID)
 	if peerID == "" {
@@ -257,17 +353,153 @@ func (db *DB) InitFromPeerContext(ctx context.Context, peerID string, bootstrapP
 			return fmt.Errorf("route to init peer %s: %w", peerID, err)
 		}
 	}
-	if err := db.openStore(ctx); err != nil {
+	if err := db.openStore(ctx, bundle); err != nil {
 		return fmt.Errorf("failed to open swarmion db for peer %s: %w", peerID, err)
 	}
 	if err := db.waitForOrganisation(ctx); err != nil {
 		return fmt.Errorf("failed to initialize swarmion db from peer %s: %w", peerID, err)
 	}
-	if err := db.markInitialized("joined", peerID); err != nil {
+	if store, err := db.currentStore(); err == nil {
+		matchCtx, cancelMatch := context.WithTimeout(ctx, 10*time.Second)
+		_ = store.WaitCatalogMatch(matchCtx, 1)
+		cancelMatch()
+	}
+	if err := db.markInitialized("joined", peerID, bundle); err != nil {
 		return err
 	}
 	db.triggerAllTableChangeCallbacks()
 	return nil
+}
+
+// AuthorizeMember adds or updates a peer/device/persona public key in the
+// database's live Cedar swarmion_members table so its signed writes are
+// cryptographically authorized across all peers.
+func (db *DB) AuthorizeMember(ctx context.Context, publicKeyBase64 string, role string) error {
+	authorID, err := AuthorIDFromPublicKeyString(publicKeyBase64)
+	if err != nil {
+		return err
+	}
+	localAuthor, err := db.AuthorID()
+	if err != nil {
+		return err
+	}
+	role = strings.ToLower(strings.TrimSpace(role))
+	switch role {
+	case "", cedar.RoleAdmin:
+		role = cedar.RoleAdmin
+	case cedar.RoleWriter, cedar.RoleRestricted:
+	default:
+		return fmt.Errorf("unsupported cedar role %q", role)
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var existing int
+	_ = db.ReadRows(ctx, "SELECT COUNT(*) FROM swarmion_members WHERE author_key = ?", []any{authorID.String()}, func(rows *sql.Rows) error {
+		if rows.Next() {
+			return rows.Scan(&existing)
+		}
+		return nil
+	})
+	if existing > 0 {
+		_, err = db.ExecContext(ctx,
+			"UPDATE swarmion_members SET role = ?, status = ?, granted_by = ? WHERE author_key = ?",
+			role, cedar.StatusActive, localAuthor.String(), authorID.String(),
+		)
+		return err
+	}
+	_, err = db.ExecContext(ctx,
+		"INSERT INTO swarmion_members (author_key, role, status, granted_by) VALUES (?, ?, ?, ?)",
+		authorID.String(), role, cedar.StatusActive, localAuthor.String(),
+	)
+	return err
+}
+
+// GrantTableAccess inserts an explicit Cedar table-level grant for granteeKey.
+func (db *DB) GrantTableAccess(ctx context.Context, publicKeyBase64, table, action string) error {
+	grantee, err := AuthorIDFromPublicKeyString(publicKeyBase64)
+	if err != nil {
+		return err
+	}
+	grantor, err := db.AuthorID()
+	if err != nil {
+		return err
+	}
+	grantID := fmt.Sprintf("g-%s-%s-%s", grantee.String()[:12], strings.ToLower(strings.TrimSpace(table)), strings.ToLower(strings.TrimSpace(action)))
+	_, err = db.ExecContext(ctx,
+		"INSERT INTO swarmion_grants (grant_id, grantor_key, grantee_key, scope_table, action, status) VALUES (?, ?, ?, ?, ?, ?)",
+		grantID, grantor.String(), grantee.String(), strings.ToLower(strings.TrimSpace(table)), strings.ToLower(strings.TrimSpace(action)), cedar.StatusActive,
+	)
+	return err
+}
+
+// ListCedarMembers returns all rows from the live Cedar swarmion_members table.
+func (db *DB) ListCedarMembers(ctx context.Context) ([]CedarMember, error) {
+	var out []CedarMember
+	err := db.ReadRows(ctx, "SELECT author_key, role, status, granted_by FROM swarmion_members ORDER BY author_key", nil, func(rows *sql.Rows) error {
+		for rows.Next() {
+			var m CedarMember
+			if err := rows.Scan(&m.AuthorKey, &m.Role, &m.Status, &m.GrantedBy); err != nil {
+				return err
+			}
+			out = append(out, m)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// ListCedarPolicies returns all rows from the live Cedar swarmion_policies table.
+func (db *DB) ListCedarPolicies(ctx context.Context) ([]CedarPolicy, error) {
+	var out []CedarPolicy
+	err := db.ReadRows(ctx, "SELECT id, source FROM swarmion_policies ORDER BY id", nil, func(rows *sql.Rows) error {
+		for rows.Next() {
+			var p CedarPolicy
+			if err := rows.Scan(&p.ID, &p.Source); err != nil {
+				return err
+			}
+			out = append(out, p)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// CreateEpochCheckpoint flushes pending local writes and certifies a new
+// Swarmion epoch cut via Cedar Action::"cut", freezing the closed epoch into
+// the immutable archive and starting a fresh successor epoch.
+func (db *DB) CreateEpochCheckpoint(ctx context.Context) (EpochCheckpoint, error) {
+	store, err := db.currentStore()
+	if err != nil {
+		return EpochCheckpoint{}, err
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if _, err := store.Cuts().CutTo(ctx, swarmion.CutTarget{}); err != nil {
+		return EpochCheckpoint{}, fmt.Errorf("create certified epoch checkpoint: %w", err)
+	}
+	active := store.Cuts().Active()
+	db.triggerRuntimeChangeCallbacks()
+	return EpochCheckpoint{
+		EpochSeq:      active.EpochSeq,
+		EpochID:       digestString(active.EpochID),
+		GenesisCommit: hashString(active.Genesis.Commit),
+		GenesisRoot:   hashString(active.Genesis.Root),
+	}, nil
+}
+
+// ExportCheckpointBundle exports the active successor epoch checkpoint bundle
+// for Continuity recovery kits and fast peer bootstrapping.
+func (db *DB) ExportCheckpointBundle(ctx context.Context) (*swarmion.CheckpointBundle, error) {
+	store, err := db.currentStore()
+	if err != nil {
+		return nil, err
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return store.Cuts().ExportCheckpoint(ctx)
 }
 
 // waitForOrganisation blocks until the organisation row has synced in.
@@ -302,20 +534,56 @@ func (db *DB) markerPath() string {
 	return filepath.Join(db.storeDir(), initializedMarker)
 }
 
+func (db *DB) genesisPath() string {
+	return filepath.Join(db.storeDir(), genesisBundleFile)
+}
+
 func (db *DB) markerExists() bool {
 	return fileExists(db.markerPath())
 }
 
-func (db *DB) markInitialized(mode, fromPeer string) error {
-	bundle, err := Genesis(db.name)
+func (db *DB) persistGenesis(bundle *swarmion.GenesisBundle) error {
+	if bundle == nil {
+		return fmt.Errorf("genesis bundle is nil")
+	}
+	if err := os.MkdirAll(db.storeDir(), 0o700); err != nil {
+		return fmt.Errorf("create store dir: %w", err)
+	}
+	raw, err := json.Marshal(bundle)
 	if err != nil {
+		return fmt.Errorf("marshal genesis bundle: %w", err)
+	}
+	tmp := db.genesisPath() + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+		return fmt.Errorf("write genesis bundle: %w", err)
+	}
+	if err := os.Rename(tmp, db.genesisPath()); err != nil {
+		return fmt.Errorf("install genesis bundle: %w", err)
+	}
+	return nil
+}
+
+func (db *DB) loadPersistedGenesis() (*swarmion.GenesisBundle, error) {
+	raw, err := os.ReadFile(db.genesisPath())
+	if err != nil {
+		return nil, err
+	}
+	var bundle swarmion.GenesisBundle
+	if err := json.Unmarshal(raw, &bundle); err != nil {
+		return nil, fmt.Errorf("decode persisted genesis bundle: %w", err)
+	}
+	return &bundle, nil
+}
+
+func (db *DB) markInitialized(mode, fromPeer string, bundle *swarmion.GenesisBundle) error {
+	if err := db.persistGenesis(bundle); err != nil {
 		return err
 	}
 	record, err := json.MarshalIndent(initializedRecord{
 		InitializedAt: time.Now().UTC(),
 		Mode:          mode,
 		FromPeer:      fromPeer,
-		GenesisDigest: fmt.Sprintf("%x", bundle.Digest[:]),
+		GenesisDigest: digestString(bundle.Digest),
 	}, "", "  ")
 	if err != nil {
 		return err
@@ -328,13 +596,14 @@ func (db *DB) markInitialized(mode, fromPeer string) error {
 		return fmt.Errorf("install initialized marker: %w", err)
 	}
 	db.mu.Lock()
+	db.genesis = bundle
 	db.initialized = true
 	db.mu.Unlock()
 	return nil
 }
 
 // openStore opens the transport session and the Swarmion store once.
-func (db *DB) openStore(ctx context.Context) error {
+func (db *DB) openStore(ctx context.Context, bundle *swarmion.GenesisBundle) error {
 	db.openMu.Lock()
 	defer db.openMu.Unlock()
 	db.mu.Lock()
@@ -344,11 +613,10 @@ func (db *DB) openStore(ctx context.Context) error {
 	}
 	db.mu.Unlock()
 
-	bundle, err := Genesis(db.name)
-	if err != nil {
-		return err
+	if bundle == nil {
+		return fmt.Errorf("genesis bundle is required to open swarmion store")
 	}
-	identity, key, err := newSwarmionSigningIdentity(db.signer)
+	identity, swSigner, err := newSwarmionSigningIdentity(db.signer)
 	if err != nil {
 		return err
 	}
@@ -364,15 +632,17 @@ func (db *DB) openStore(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("open swarmion transport session: %w", err)
 	}
+	plugin := cedar.Plugin(cedar.Config{Database: bundle.Database})
 	store, err := swarmion.Open(ctx, swarmion.Config{
-		Dir:       db.storeDir(),
-		Database:  db.name,
-		Genesis:   bundle,
-		Key:       key,
-		Transport: session,
-		// Peers that can go offline stage drafts instead of signing writes
-		// that would land backdated and rewind online peers on reconnect.
-		OfflinePolicy: swarmion.AutoDraftAfterPeerSeen,
+		Dir:     db.storeDir(),
+		Genesis: bundle,
+		BranchConfig: swarmion.BranchConfig{
+			Signer:        swSigner,
+			Transport:     session,
+			Authorizer:    plugin,
+			OfflinePolicy: swarmion.AutoDraftAfterPeerSeen,
+			Archive:       swarmion.ArchivePolicy{RetainAll: true},
+		},
 	})
 	if err != nil {
 		closeSession(session)
@@ -392,6 +662,7 @@ func (db *DB) openStore(ctx context.Context) error {
 	db.session = session
 	db.store = store
 	db.sqldb = readDB
+	db.genesis = bundle
 	db.generation++
 	db.stopWatch = stopWatch
 	db.watchDone = watchDone
@@ -510,14 +781,22 @@ func (db *DB) PrepareSwarmionShutdown(ctx context.Context) error {
 	return db.Flush(ctx)
 }
 
-// Flush folds and materializes every open write now, so Head and QueryAt
-// see them.
+// Flush folds and materializes every open write now, so Head and At see them.
 func (db *DB) Flush(ctx context.Context) error {
 	store, err := db.currentStore()
 	if err != nil {
 		return err
 	}
 	return store.Flush(ctx)
+}
+
+// Observe returns Swarmion's atomic wait-free observation snapshot.
+func (db *DB) Observe() (swarmion.Observation, bool) {
+	store, err := db.currentStore()
+	if err != nil {
+		return swarmion.Observation{}, false
+	}
+	return store.Observe(), true
 }
 
 // SwarmionRuntimeGeneration counts store opens in this process.
@@ -530,11 +809,17 @@ func (db *DB) SwarmionRuntimeGeneration() (uint64, bool) {
 	return db.generation, db.store != nil
 }
 
-// SwarmionStatus is a point-in-time view of the store and its neighbours.
+// SwarmionStatus is a point-in-time view of the store, its certified epoch,
+// archive depth, sync progress, and neighbours.
 type SwarmionStatus struct {
 	PeerID             string
 	GenesisDigest      string
 	Head               swarmion.Checkpoint
+	ActiveEpoch        swarmion.ActiveEpoch
+	Observation        swarmion.Observation
+	CutSummary         swarmion.CutSummary
+	ArchivedEpochs     int
+	ParkedDrafts       int
 	ParticipatingPeers []string
 	RoutedPeers        []string
 	Metrics            swarmion.Metrics
@@ -547,25 +832,40 @@ func (db *DB) SwarmionStatus(ctx context.Context) (SwarmionStatus, bool) {
 		return SwarmionStatus{}, false
 	}
 	db.mu.Lock()
-	store, session := db.store, db.session
+	store, session, bundle := db.store, db.session, db.genesis
 	db.mu.Unlock()
 	if store == nil || session == nil {
 		return SwarmionStatus{}, false
 	}
+	obs := store.Observe()
 	status := SwarmionStatus{
 		PeerID:             session.ID(),
+		Head:               obs.Head,
+		ActiveEpoch:        obs.Epoch,
+		Observation:        obs,
+		CutSummary:         store.Cuts().Summary(),
+		ParkedDrafts:       len(store.Drafts().Parked()),
 		ParticipatingPeers: session.ParticipatingPeers(),
 		RoutedPeers:        session.RoutedPeers(),
-		Metrics:            store.Metrics(),
+		Metrics:            obs.Metrics,
 	}
-	if bundle, err := Genesis(db.name); err == nil {
-		status.GenesisDigest = fmt.Sprintf("%x", bundle.Digest[:])
+	if bundle != nil {
+		status.GenesisDigest = digestString(bundle.Digest)
 	}
-	if head, err := store.Head(ctx); err == nil {
-		status.Head = head
+	if status.Head.IsZero() {
+		if head, err := store.Head(ctx); err == nil {
+			status.Head = head
+		}
 	}
-	if bytes, err := store.JournalBytes(); err == nil {
-		status.JournalBytes = bytes
+	if repo := store.Repo(); repo != nil {
+		if bytes, err := repo.JournalBytes(); err == nil {
+			status.JournalBytes = bytes
+		}
+	}
+	if ctx != nil {
+		if arch, err := store.Archive().Status(ctx); err == nil {
+			status.ArchivedEpochs = len(arch.Epochs)
+		}
 	}
 	if err := store.LastError(); err != nil {
 		status.LastError = err.Error()
@@ -598,4 +898,25 @@ func (db *DB) LocalPeerID() string {
 		return ""
 	}
 	return db.link.LocalPeer()
+}
+
+func hashString(h swarmion.Hash) string {
+	if h.IsZero() {
+		return ""
+	}
+	return h.String()
+}
+
+func eventIDString(id swarmion.EventID) string {
+	if id.IsZero() {
+		return ""
+	}
+	return id.String()
+}
+
+func digestString(d swarmion.Digest) string {
+	if d == (swarmion.Digest{}) {
+		return ""
+	}
+	return fmt.Sprintf("%x", d[:])
 }

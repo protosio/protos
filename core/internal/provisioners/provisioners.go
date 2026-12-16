@@ -23,6 +23,7 @@ import (
 	"github.com/protosio/protos/internal/tasks"
 	"github.com/protosio/protos/internal/user"
 	"github.com/protosio/protos/internal/util"
+	"github.com/protosio/protos/internal/vault"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -452,6 +453,20 @@ func (cm *Manager) newProvisioner(record ProvisionerRecord) (Provisioner, error)
 	if record.Name == "" {
 		return nil, fmt.Errorf("cloud provider name is empty")
 	}
+	if sealed, ok := record.Auth["_vault_envelope"]; ok && strings.TrimSpace(sealed) != "" {
+		if cm.sm == nil {
+			return nil, fmt.Errorf("cloud provider %q credentials are sealed and local secret manager is unavailable", record.Name)
+		}
+		localKey, err := cm.sm.GetLocalKey()
+		if err != nil {
+			return nil, fmt.Errorf("load local key to unseal cloud provider %q: %w", record.Name, err)
+		}
+		var plain map[string]string
+		if err := vault.UnsealJSON([]byte(sealed), localKey, &plain); err != nil {
+			return nil, fmt.Errorf("unseal cloud provider %q credentials: %w", record.Name, err)
+		}
+		record.Auth = plain
+	}
 	factory, found := cm.provisioners.factory(record.Type)
 	if !found {
 		return nil, fmt.Errorf("cloud '%s' not supported", record.Type.String())
@@ -459,11 +474,51 @@ func (cm *Manager) newProvisioner(record ProvisionerRecord) (Provisioner, error)
 	return factory.NewClient(record, cm.provisionerDeps())
 }
 
+func (cm *Manager) sealProvisionerRecord(record ProvisionerRecord) (ProvisionerRecord, error) {
+	record = record.normalized()
+	if len(record.Auth) == 0 {
+		return record, nil
+	}
+	if _, alreadySealed := record.Auth["_vault_envelope"]; alreadySealed {
+		return record, nil
+	}
+	if cm.sm == nil {
+		return record, nil
+	}
+	var recipients []string
+	if localKey, err := cm.sm.GetLocalKey(); err == nil && localKey != nil {
+		recipients = append(recipients, localKey.PublicString())
+	}
+	if cm.um != nil {
+		if devices, err := cm.um.GetAllDevices(false); err == nil {
+			for _, dev := range devices {
+				if strings.TrimSpace(dev.PublicKey) != "" {
+					recipients = append(recipients, dev.PublicKey)
+				}
+			}
+		}
+	}
+	if len(recipients) == 0 {
+		return record, nil
+	}
+	sealedJSON, err := vault.SealJSON(record.Auth, recipients)
+	if err != nil {
+		return ProvisionerRecord{}, fmt.Errorf("seal cloud provider %q credentials: %w", record.Name, err)
+	}
+	record.Auth = map[string]string{"_vault_envelope": string(sealedJSON)}
+	return record, nil
+}
+
 func (cm *Manager) saveProvisionerRecord(record ProvisionerRecord) error {
 	record = record.normalized()
 	if record.Name == "" {
 		return fmt.Errorf("cloud provider name is empty")
 	}
+	sealed, err := cm.sealProvisionerRecord(record)
+	if err != nil {
+		return err
+	}
+	record = sealed
 
 	cpModel := sq.New[db.CLOUD_PROVIDER]("")
 	records, err := db.SelectMultiple(cm.db, createProvisionerQueryMapper([]sq.Predicate{cpModel.NAME.EqString(record.Name)}))

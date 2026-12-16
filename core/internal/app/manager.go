@@ -12,6 +12,7 @@ import (
 	"github.com/protosio/protos/internal/pcrypto"
 	"github.com/protosio/protos/internal/runtime"
 	"github.com/protosio/protos/internal/tasks"
+	"github.com/protosio/protos/internal/vault"
 
 	"github.com/pkg/errors"
 )
@@ -122,6 +123,20 @@ func (am *Manager) CreateWithConfirmation(ctx context.Context, installer string,
 		return nil, db.PublishedWriteConfirmation{}, fmt.Errorf("failed to generate application key: %w", err)
 	}
 
+	var keyEnvelope string
+	var recipients []string
+	if localKey, keyErr := pcrypto.CreateManager(am.db).GetLocalKey(); keyErr == nil && localKey != nil {
+		recipients = append(recipients, localKey.PublicString())
+	}
+	if len(recipients) > 0 {
+		if sealed, sealErr := vault.SealJSON(map[string]any{
+			"public_key": key.PublicString(),
+			"seed":       key.Seed(),
+		}, recipients); sealErr == nil {
+			keyEnvelope = string(sealed)
+		}
+	}
+
 	appID, err := db.NewUUIDv7()
 	if err != nil {
 		return nil, db.PublishedWriteConfirmation{}, fmt.Errorf("failed to generate application id: %w", err)
@@ -131,15 +146,20 @@ func (am *Manager) CreateWithConfirmation(ctx context.Context, installer string,
 		access: &sync.Mutex{},
 		mgr:    am,
 
-		Name:          name,
-		ID:            appID,
-		InstallerRef:  installer,
-		InstanceID:    instanceName,
-		DesiredStatus: statusStopped,
-		IP:            appIPFromPublicKey(key.PublicString()),
-		PublicKey:     key.PublicString(),
-		Persistence:   persistence,
-		WebPort:       webPort,
+		Name:                 name,
+		ID:                   appID,
+		InstallerRef:         installer,
+		InstanceID:           instanceName,
+		DesiredStatus:        statusStopped,
+		IP:                   appIPFromPublicKey(key.PublicString()),
+		PublicKey:            key.PublicString(),
+		Persistence:          persistence,
+		WebPort:              webPort,
+		SpaceID:              installerParams["space_id"],
+		AppMode:              installerParams["app_mode"],
+		CatalogID:            installerParams["catalog_id"],
+		ManifestCUE:          installerParams["manifest_cue"],
+		EncryptedKeyEnvelope: keyEnvelope,
 	}
 
 	confirmation, err := db.InsertWithAvailabilityContext(ctx, am.db, createAppInsertMapper(*app))

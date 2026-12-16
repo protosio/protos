@@ -68,7 +68,9 @@ func trayIcon(cx *core.Scope, m *Model) core.Node {
 			}
 			return core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: c}
 		}},
-		core.Show{When: func() bool { return m.Daemon.Get() != DaemonRunning || m.Overview.Get().GetTasksRunning() > 0 }, Then: func(cx *core.Scope) core.Node {
+		core.Show{When: func() bool {
+			return m.Daemon.Get() != DaemonRunning || m.Overview.Get().GetTasksRunning() > 0 || m.Overview.Get().GetPendingApprovals() > 0
+		}, Then: func(cx *core.Scope) core.Node {
 			return core.View{StyleFunc: func() core.Style {
 				c := cx.Palette().Accent
 				if m.Daemon.Get() == DaemonFailed {
@@ -106,23 +108,37 @@ func trayPanel(cx *core.Scope, m *Model) core.Node {
 					unsynced++
 				}
 			}
-			state, t := "All machines in sync", toneOK
+			state, t := fmt.Sprintf("Continuity %d/100 · Epoch %d", o.GetResilienceScore(), o.GetEpochSeq()), toneOK
 			switch {
 			case m.Daemon.Get() != DaemonRunning:
 				state, t = "The Protos core is not running", toneBad
-			case len(o.GetMachines()) == 0:
-				state, t = "No machines yet", toneNeutral
 			case unsynced > 0:
 				state, t = fmt.Sprintf("%d of %d machines catching up", unsynced, len(o.GetMachines())), toneWarn
 			}
+			spaceLabel := orText(o.GetOrganisationName(), "Protos")
+			if sp := m.ActiveSpace(); sp != nil {
+				spaceLabel = sp.GetName()
+			}
 			return core.View{Style: core.Style{Direction: core.Row, Gap: 10, AlignItems: core.AlignCenter}, Children: []core.Node{
-				monogram(orText(o.GetOrganisationName(), "Protos"), 30),
+				monogram(spaceLabel, 30),
 				core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
-					strong(func() string { return orText(o.GetOrganisationName(), "Protos") }),
+					strong(func() string { return spaceLabel }),
 					dotLabel(cx, func() tone { return t }, func() string { return state }),
 				}},
 			}}
 		}),
+		core.Show{When: func() bool { return m.Overview.Get().GetPendingApprovals() > 0 }, Then: func(cx *core.Scope) core.Node {
+			return ui.Button{
+				TextFunc: func() string { return fmt.Sprintf("Review %d pending approval", m.Overview.Get().GetPendingApprovals()) },
+				Icon:     lucide.ShieldCheck, Variant: ui.ButtonPrimary, Style: core.Style{Width: core.Pct(100)},
+				OnPress: func() {
+					m.Select(SectionChat)
+					if m.showMain != nil {
+						m.showMain()
+					}
+				},
+			}
+		}},
 		hairline(cx),
 		label(cx, "Apps"),
 		ui.ScrollView{Style: core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(0), MinHeight: core.Pt(0)}, Children: []core.Node{

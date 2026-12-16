@@ -37,7 +37,10 @@ func (r *commitIdentityResolver) Notify() {
 }
 
 func (r *commitIdentityResolver) displayCommitter(commit db.Commit) string {
-	signerPublicKey := strings.TrimSpace(commit.SignerPublicKey)
+	signerPublicKey := strings.TrimSpace(commit.AuthorID)
+	if signerPublicKey == "" {
+		signerPublicKey = strings.TrimSpace(commit.SignerPublicKey)
+	}
 	if signerPublicKey == "" {
 		signerPublicKey = db.ExtractCommitSignerPublicKey(commit.Message)
 	}
@@ -45,7 +48,7 @@ func (r *commitIdentityResolver) displayCommitter(commit db.Commit) string {
 		if label, ok := r.resolvePublicKey(signerPublicKey); ok {
 			return label
 		}
-		return fmt.Sprintf("unknown device (%s)", shortPublicKey(signerPublicKey))
+		return fmt.Sprintf("device (%s)", shortPublicKey(signerPublicKey))
 	}
 	if isSyntheticCommitter(commit.Committer) {
 		return "system"
@@ -158,6 +161,9 @@ func addLibp2pPublicKeyAliases(keys *[]string, seen map[string]struct{}, pub lib
 	}
 	if raw, err := pub.Raw(); err == nil {
 		addPublicKeyLookupKey(keys, seen, base64.StdEncoding.EncodeToString(raw))
+		if authorID, err := db.AuthorIDFromPublicKeyString(base64.StdEncoding.EncodeToString(raw)); err == nil {
+			addPublicKeyLookupKey(keys, seen, authorID.String())
+		}
 	}
 	if marshaled, err := libp2pcrypto.MarshalPublicKey(pub); err == nil {
 		addPublicKeyLookupKey(keys, seen, base64.StdEncoding.EncodeToString(marshaled))

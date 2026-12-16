@@ -530,8 +530,10 @@ func (b *Backend) GetApps(ctx context.Context, in *pbApic.GetAppsRequest) (*pbAp
 	for _, app := range apps {
 		status := "n/a"
 		instanceName := app.InstanceID
-		peerID, instance, err := b.appInstancePeerID(app.InstanceID)
-		if err != nil {
+		if (strings.TrimSpace(app.InstanceID) == "" || strings.TrimSpace(app.InstanceID) == "local") && strings.TrimSpace(app.AppMode) == "on_device" {
+			status = "running"
+			instanceName = "This Mac"
+		} else if peerID, instance, err := b.appInstancePeerID(app.InstanceID); err != nil {
 			log.Errorf("Failed to resolve instance for app '%s': %s", app.Name, err.Error())
 		} else {
 			instanceName = instance.Name
@@ -563,8 +565,18 @@ func (b *Backend) GetApps(ctx context.Context, in *pbApic.GetAppsRequest) (*pbAp
 			Url:           appURL(app.IPString(), app.WebPort),
 			WebPort:       int32(app.WebPort),
 			Phase:         appmodule.Phase(app.DesiredStatus, status),
+			SpaceId:       app.SpaceID,
+			AppMode:       app.AppMode,
+			CatalogId:     app.CatalogID,
+			ManifestCue:   app.ManifestCUE,
 		}
-		respApp.Reachable, respApp.Reachability = appReachability(app.IPString(), netState, haveNetwork, netErr)
+		if app.AppMode == "on_device" {
+			respApp.Phase = "running"
+			respApp.Reachable = true
+			respApp.Reachability = "Runs locally on this device (SwarmFS)"
+		} else {
+			respApp.Reachable, respApp.Reachability = appReachability(app.IPString(), netState, haveNetwork, netErr)
+		}
 		resp.Apps = append(resp.Apps, &respApp)
 	}
 
@@ -574,13 +586,32 @@ func (b *Backend) GetApps(ctx context.Context, in *pbApic.GetAppsRequest) (*pbAp
 func (b *Backend) CreateApp(ctx context.Context, in *pbApic.CreateAppRequest) (*pbApic.CreateAppResponse, error) {
 
 	log.Debugf("Running app '%s' based on installer '%s', on instance '%s'", in.Name, in.InstallerId, in.InstanceId)
-	_, err := b.protosClient.ProvisionerManager.GetDeclaredInstance(in.InstanceId)
-	if err != nil {
-		return nil, fmt.Errorf("failed to run app %s: %w", in.Name, err)
+	appMode := strings.TrimSpace(in.GetAppMode())
+	if appMode == "" {
+		appMode = "always_on"
+	}
+	instanceID := strings.TrimSpace(in.GetInstanceId())
+	if appMode == "on_device" {
+		if instanceID == "" {
+			instanceID = "local-device"
+		}
+	} else {
+		if _, err := b.protosClient.ProvisionerManager.GetDeclaredInstance(instanceID); err != nil {
+			return nil, fmt.Errorf("failed to run app %s: %w", in.Name, err)
+		}
 	}
 
-	// FIXME: read the installer params from the command line
-	app, confirmation, err := b.protosClient.AppManager.CreateWithConfirmation(ctx, in.InstallerId, in.Name, in.InstanceId, in.Persistence, int(in.WebPort), map[string]string{})
+	params := map[string]string{
+		"space_id":     strings.TrimSpace(in.GetSpaceId()),
+		"app_mode":     appMode,
+		"catalog_id":   strings.TrimSpace(in.GetCatalogId()),
+		"manifest_cue": in.GetManifestCue(),
+	}
+	webPort := int(in.GetWebPort())
+	if appMode == "on_device" && webPort == 0 {
+		webPort = 80
+	}
+	app, confirmation, err := b.protosClient.AppManager.CreateWithConfirmation(ctx, in.InstallerId, in.Name, instanceID, in.Persistence, webPort, params)
 	if err != nil {
 		return nil, fmt.Errorf("failed to run app %s: %w", in.Name, err)
 	}
@@ -1991,23 +2022,37 @@ func (b *Backend) localRuntimeState(ctx context.Context, _ bool) (*pbApic.Runtim
 		return nil, fmt.Errorf("swarmion status is not available")
 	}
 	metrics := b.protosClient.DB.EventReceiptMetrics()
+	headRoot := ""
+	if !status.Head.Root.IsZero() {
+		headRoot = status.Head.Root.String()
+	}
+	epochRoot := headRoot
+	if !status.ActiveEpoch.Genesis.Root.IsZero() {
+		epochRoot = status.ActiveEpoch.Genesis.Root.String()
+	}
 	out := &pbApic.RuntimeState{
 		PeerId:                     status.PeerID,
 		ManifestDigest:             status.GenesisDigest,
-		CheckpointRootHash:         status.Head.Root,
-		ProtocolCheckpointRootHash: status.Head.Root,
-		DurableMainRootHash:        status.Head.Root,
+		CheckpointRootHash:         epochRoot,
+		TentativeRootHash:          headRoot,
+		ProtocolCheckpointRootHash: epochRoot,
+		DurableMainRootHash:        headRoot,
 		RoutedPeers:                append([]string(nil), status.RoutedPeers...),
 		ParticipatingPeers:         append([]string(nil), status.ParticipatingPeers...),
 		RuntimeRefreshLastError:    status.LastError,
 		ReadConsistency:            runtimeReadConsistency(nil),
-		// Placement flips of this peer's writes: Swarmion placement is not
-		// final, and these counters measure how often that matters.
-		ContentSyncTrace: []string{fmt.Sprintf(
-			"outcomes accepted=%d rejected=%d rewound=%d lifecycle_rewound=%d lifecycle_rejected=%d",
-			metrics.AcceptedOutcomes, metrics.RejectedOutcomes, metrics.RewoundOutcomes,
-			metrics.LifecycleRewoundOutcomes, metrics.LifecycleRejectedOutcomes,
-		)},
+		ContentSyncTrace: []string{
+			fmt.Sprintf(
+				"epoch=%d archived=%d open_writes=%d matched_peers=%d responsive_peers=%d",
+				status.ActiveEpoch.EpochSeq, status.ArchivedEpochs, status.Observation.Progress.OpenWrites,
+				status.Observation.Sync.MatchedPeers, status.Observation.Sync.ResponsivePeers,
+			),
+			fmt.Sprintf(
+				"outcomes accepted=%d rejected=%d rewound=%d lifecycle_rewound=%d lifecycle_rejected=%d",
+				metrics.AcceptedOutcomes, metrics.RejectedOutcomes, metrics.RewoundOutcomes,
+				metrics.LifecycleRewoundOutcomes, metrics.LifecycleRejectedOutcomes,
+			),
+		},
 	}
 	if b.protosClient.P2PManager != nil {
 		out.PhysicalConnectedPeers = b.protosClient.P2PManager.PhysicalConnectedPeerIDs()
@@ -2665,12 +2710,18 @@ func (b *Backend) commitViewToProto(commit db.CommitView) *pbApic.Commit {
 		committer = b.commitIdentities.displayCommitter(commit.Commit)
 	}
 	resp := &pbApic.Commit{
-		Hash:         commit.Hash,
-		Committer:    committer,
-		Message:      commit.Message,
-		States:       append([]string(nil), commit.States...),
-		ParentHashes: append([]string(nil), commit.ParentHashes...),
-		Refs:         append([]string(nil), commit.Refs...),
+		Hash:            commit.Hash,
+		RootHash:        commit.RootHash,
+		Committer:       committer,
+		Message:         commit.Message,
+		States:          append([]string(nil), commit.States...),
+		ParentHashes:    append([]string(nil), commit.ParentHashes...),
+		Refs:            append([]string(nil), commit.Refs...),
+		EpochSeq:        commit.EpochSeq,
+		EpochId:         commit.EpochID,
+		WriteId:         commit.WriteID,
+		AuthorId:        commit.AuthorID,
+		ReplicatedPeers: int32(commit.ReplicatedPeers),
 	}
 	if !commit.Date.IsZero() {
 		resp.DateUnix = commit.Date.Unix()
@@ -2956,7 +3007,7 @@ func (b *Backend) ExecuteSql(ctx context.Context, in *pbApic.ExecuteSqlRequest) 
 	if b.protosClient == nil || b.protosClient.DB == nil {
 		return nil, fmt.Errorf("database is not configured")
 	}
-	result, err := b.protosClient.DB.ExecuteSQL(ctx, in.GetSql(), int(in.GetMaxRows()))
+	result, err := b.protosClient.DB.ExecuteSQLAsOf(ctx, in.GetSql(), in.GetAsOfCommit(), int(in.GetMaxRows()))
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute SQL: %w", err)
 	}
@@ -2965,6 +3016,7 @@ func (b *Backend) ExecuteSql(ctx context.Context, in *pbApic.ExecuteSqlRequest) 
 		RowsAffected: result.RowsAffected,
 		Truncated:    result.Truncated,
 		Message:      result.Message,
+		AsOfCommit:   result.AsOfCommit,
 	}
 	for _, row := range result.Rows {
 		respRow := &pbApic.SqlRow{Cells: make([]*pbApic.SqlCell, 0, len(row.Cells))}

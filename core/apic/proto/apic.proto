@@ -63,6 +63,31 @@ service ProtosClientApi {
   rpc GetRemoteCommits(GetRemoteCommitsRequest) returns (GetRemoteCommitsResponse) {}
   rpc GetCommitDiff(GetCommitDiffRequest) returns (GetCommitDiffResponse) {}
   rpc ExecuteSql(ExecuteSqlRequest) returns (ExecuteSqlResponse) {}
+  rpc CreateEpochCheckpoint(CreateEpochCheckpointRequest) returns (CreateEpochCheckpointResponse) {}
+  rpc ListSpaces(ListSpacesRequest) returns (ListSpacesResponse) {}
+  rpc CreateSpace(CreateSpaceRequest) returns (CreateSpaceResponse) {}
+  rpc ListSpaceFiles(ListSpaceFilesRequest) returns (ListSpaceFilesResponse) {}
+  rpc ReadSpaceFile(ReadSpaceFileRequest) returns (ReadSpaceFileResponse) {}
+  rpc WriteSpaceFile(WriteSpaceFileRequest) returns (WriteSpaceFileResponse) {}
+  rpc CreateSpaceFolder(CreateSpaceFolderRequest) returns (CreateSpaceFolderResponse) {}
+  rpc DeleteSpaceFile(DeleteSpaceFileRequest) returns (DeleteSpaceFileResponse) {}
+  rpc SetFilePinPolicy(SetFilePinPolicyRequest) returns (SetFilePinPolicyResponse) {}
+  rpc CreateFileShareLink(CreateFileShareLinkRequest) returns (CreateFileShareLinkResponse) {}
+  rpc GetStorageSummary(GetStorageSummaryRequest) returns (GetStorageSummaryResponse) {}
+  rpc GetContinuityStatus(GetContinuityStatusRequest) returns (GetContinuityStatusResponse) {}
+  rpc CreateContinuitySnapshot(CreateContinuitySnapshotRequest) returns (CreateContinuitySnapshotResponse) {}
+  rpc ListAppCatalog(ListAppCatalogRequest) returns (ListAppCatalogResponse) {}
+  rpc ListAppGrants(ListAppGrantsRequest) returns (ListAppGrantsResponse) {}
+  rpc SetAppGrant(SetAppGrantRequest) returns (SetAppGrantResponse) {}
+  rpc RevokeAppGrant(RevokeAppGrantRequest) returns (RevokeAppGrantResponse) {}
+  rpc ListPersonas(ListPersonasRequest) returns (ListPersonasResponse) {}
+  rpc CreatePersona(CreatePersonaRequest) returns (CreatePersonaResponse) {}
+  rpc UpdatePersonaAutonomy(UpdatePersonaAutonomyRequest) returns (UpdatePersonaAutonomyResponse) {}
+  rpc ListChatThreads(ListChatThreadsRequest) returns (ListChatThreadsResponse) {}
+  rpc CreateChatThread(CreateChatThreadRequest) returns (CreateChatThreadResponse) {}
+  rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse) {}
+  rpc SendChatMessage(SendChatMessageRequest) returns (SendChatMessageResponse) {}
+  rpc ResolveChatApproval(ResolveChatApprovalRequest) returns (ResolveChatApprovalResponse) {}
 }
 
 message InitRequest {
@@ -220,6 +245,10 @@ message App {
   string reachability = 13;
   int32 web_port = 14;
   string phase = 15;
+  string space_id = 16;
+  string app_mode = 17;
+  string catalog_id = 18;
+  string manifest_cue = 19;
 }
 
 message GetAppsRequest {
@@ -235,6 +264,10 @@ message CreateAppRequest {
   string instance_id = 3;
   bool persistence = 4;
   int32 web_port = 5;
+  string space_id = 6;
+  string app_mode = 7;
+  string catalog_id = 8;
+  string manifest_cue = 9;
 }
 
 message CreateAppResponse {
@@ -977,6 +1010,11 @@ message Overview {
   string head_commit = 11;
   int32 people_total = 12;
   int32 devices_online = 13;
+  uint64 epoch_seq = 14;
+  int32 resilience_score = 15;
+  string resilience_headline = 16;
+  int64 swarmfs_bytes = 17;
+  int32 pending_approvals = 18;
 }
 
 message ErrorDetail {
@@ -1014,6 +1052,12 @@ message Commit {
   int64 date_unix = 5;
   repeated string parent_hashes = 6;
   repeated string refs = 7;
+  string root_hash = 8;
+  uint64 epoch_seq = 9;
+  string epoch_id = 10;
+  string write_id = 11;
+  string author_id = 12;
+  int32 replicated_peers = 13;
 }
 
 message CommitGraphRelation {
@@ -1132,6 +1176,7 @@ message SqlRow {
 message ExecuteSqlRequest {
   string sql = 1;
   int32 max_rows = 2;
+  string as_of_commit = 3;
 }
 
 message ExecuteSqlResponse {
@@ -1140,6 +1185,398 @@ message ExecuteSqlResponse {
   int64 rows_affected = 3;
   bool truncated = 4;
   string message = 5;
+  string as_of_commit = 6;
+}
+
+message CreateEpochCheckpointRequest {
+}
+
+message CreateEpochCheckpointResponse {
+  uint64 epoch_seq = 1;
+  string epoch_id = 2;
+  string genesis_commit = 3;
+  string genesis_root = 4;
+}
+
+message Space {
+  string id = 1;
+  string name = 2;
+  string kind = 3;
+  string color = 4;
+  string swarmfs_scope = 5;
+  string swarmfs_namespace = 6;
+  string description = 7;
+  string created_at = 8;
+}
+
+message ListSpacesRequest {
+}
+
+message ListSpacesResponse {
+  repeated Space spaces = 1;
+}
+
+message CreateSpaceRequest {
+  string name = 1;
+  string kind = 2;
+  string color = 3;
+  string description = 4;
+}
+
+message CreateSpaceResponse {
+  Space space = 1;
+}
+
+message SpaceFileEntry {
+  string space_id = 1;
+  string name = 2;
+  string path = 3;
+  bool is_dir = 4;
+  uint64 size_bytes = 5;
+  int64 mod_time_unix = 6;
+  string logical_hash = 7;
+  bool pinned_offline = 8;
+  string sync_state = 9;
+}
+
+message ListSpaceFilesRequest {
+  string space_id = 1;
+  string path = 2;
+}
+
+message ListSpaceFilesResponse {
+  string space_id = 1;
+  string path = 2;
+  repeated SpaceFileEntry entries = 3;
+}
+
+message ReadSpaceFileRequest {
+  string space_id = 1;
+  string path = 2;
+}
+
+message ReadSpaceFileResponse {
+  string space_id = 1;
+  string path = 2;
+  bytes content = 3;
+  uint64 size_bytes = 4;
+  string logical_hash = 5;
+  string commit_hash = 6;
+}
+
+message WriteSpaceFileRequest {
+  string space_id = 1;
+  string path = 2;
+  bytes content = 3;
+  string message = 4;
+}
+
+message WriteSpaceFileResponse {
+  string space_id = 1;
+  string path = 2;
+  uint64 size_bytes = 3;
+  string logical_hash = 4;
+  string commit_hash = 5;
+}
+
+message CreateSpaceFolderRequest {
+  string space_id = 1;
+  string path = 2;
+}
+
+message CreateSpaceFolderResponse {
+}
+
+message DeleteSpaceFileRequest {
+  string space_id = 1;
+  string path = 2;
+}
+
+message DeleteSpaceFileResponse {
+}
+
+message SetFilePinPolicyRequest {
+  string space_id = 1;
+  string path = 2;
+  bool pinned = 3;
+}
+
+message SetFilePinPolicyResponse {
+}
+
+message CreateFileShareLinkRequest {
+  string space_id = 1;
+  string path = 2;
+}
+
+message CreateFileShareLinkResponse {
+  string capability_uri = 1;
+}
+
+message StorageSummary {
+  string space_id = 1;
+  string scope = 2;
+  string namespace = 3;
+  string head_commit = 4;
+  string tree_root = 5;
+  int64 blob_store_bytes = 6;
+  int32 mounted_spaces = 7;
+  int32 pinned_paths = 8;
+  uint64 reads = 9;
+  uint64 writes = 10;
+  string cipher = 11;
+  bool healthy = 12;
+}
+
+message GetStorageSummaryRequest {
+  string space_id = 1;
+}
+
+message GetStorageSummaryResponse {
+  StorageSummary summary = 1;
+}
+
+message ContinuityCopy {
+  string name = 1;
+  string kind = 2;
+  string location = 3;
+  string status = 4;
+  string detail = 5;
+  string last_check = 6;
+}
+
+message ContinuitySnapshot {
+  string id = 1;
+  string space_id = 2;
+  string target_kind = 3;
+  string label = 4;
+  string commit_hash = 5;
+  string root_hash = 6;
+  string swarmfs_ref = 7;
+  int64 size_bytes = 8;
+  string verified_at = 9;
+  string status = 10;
+  string created_at = 11;
+}
+
+message ContinuityStatus {
+  string space_id = 1;
+  string space_name = 2;
+  int32 resilience_score = 3;
+  string headline = 4;
+  string summary = 5;
+  uint64 epoch_seq = 6;
+  string epoch_id = 7;
+  int32 archived_epochs = 8;
+  string head_commit = 9;
+  int64 swarmfs_bytes = 10;
+  bool swarmfs_healthy = 11;
+  string swarmfs_cipher = 12;
+  int32 vault_sealed_secrets = 13;
+  int32 cedar_members = 14;
+  int32 cedar_policies = 15;
+  int32 responsive_peers = 16;
+  repeated ContinuityCopy copies = 17;
+  repeated ContinuitySnapshot snapshots = 18;
+}
+
+message GetContinuityStatusRequest {
+  string space_id = 1;
+}
+
+message GetContinuityStatusResponse {
+  ContinuityStatus status = 1;
+}
+
+message CreateContinuitySnapshotRequest {
+  string space_id = 1;
+  string label = 2;
+}
+
+message CreateContinuitySnapshotResponse {
+  ContinuitySnapshot snapshot = 1;
+}
+
+message AppCatalogItem {
+  string id = 1;
+  string name = 2;
+  string category = 3;
+  string mode = 4;
+  string summary = 5;
+  string installer_ref = 6;
+  int32 web_port = 7;
+  bool persistence = 8;
+  repeated string permissions = 9;
+  string manifest_cue = 10;
+}
+
+message ListAppCatalogRequest {
+}
+
+message ListAppCatalogResponse {
+  repeated AppCatalogItem items = 1;
+}
+
+message AppGrant {
+  string id = 1;
+  string app_id = 2;
+  string space_id = 3;
+  string subject_kind = 4;
+  string subject_id = 5;
+  string capability = 6;
+  string granted_by = 7;
+  string created_at = 8;
+}
+
+message ListAppGrantsRequest {
+  string app_id = 1;
+}
+
+message ListAppGrantsResponse {
+  repeated AppGrant grants = 1;
+}
+
+message SetAppGrantRequest {
+  string app_id = 1;
+  string space_id = 2;
+  string subject_kind = 3;
+  string subject_id = 4;
+  string capability = 5;
+}
+
+message SetAppGrantResponse {
+  AppGrant grant = 1;
+}
+
+message RevokeAppGrantRequest {
+  string grant_id = 1;
+}
+
+message RevokeAppGrantResponse {
+}
+
+message Persona {
+  string id = 1;
+  string space_id = 2;
+  string name = 3;
+  string role = 4;
+  string description = 5;
+  string host_machine_id = 6;
+  string autonomy_tier = 7;
+  string public_key = 8;
+  string status = 9;
+  string created_at = 10;
+}
+
+message ListPersonasRequest {
+  string space_id = 1;
+}
+
+message ListPersonasResponse {
+  repeated Persona personas = 1;
+}
+
+message CreatePersonaRequest {
+  string space_id = 1;
+  string name = 2;
+  string role = 3;
+  string description = 4;
+  string autonomy_tier = 5;
+  string host_machine_id = 6;
+}
+
+message CreatePersonaResponse {
+  Persona persona = 1;
+}
+
+message UpdatePersonaAutonomyRequest {
+  string persona_id = 1;
+  string autonomy_tier = 2;
+}
+
+message UpdatePersonaAutonomyResponse {
+  Persona persona = 1;
+}
+
+message ChatThread {
+  string id = 1;
+  string space_id = 2;
+  string title = 3;
+  string kind = 4;
+  string persona_id = 5;
+  bool pinned = 6;
+  string updated_at = 7;
+  string created_at = 8;
+}
+
+message ChatTraceEntry {
+  string tool = 1;
+  string detail = 2;
+  string status = 3;
+}
+
+message ChatMessage {
+  string id = 1;
+  string thread_id = 2;
+  string space_id = 3;
+  string author_kind = 4;
+  string author_id = 5;
+  string author_name = 6;
+  string author_device = 7;
+  string summary = 8;
+  repeated string plan_steps = 9;
+  repeated ChatTraceEntry trace = 10;
+  string approval_status = 11;
+  string approval_title = 12;
+  string write_event_id = 13;
+  int32 replicated_peers = 14;
+  string created_at = 15;
+}
+
+message ListChatThreadsRequest {
+  string space_id = 1;
+}
+
+message ListChatThreadsResponse {
+  repeated ChatThread threads = 1;
+}
+
+message CreateChatThreadRequest {
+  string space_id = 1;
+  string title = 2;
+  string kind = 3;
+  string persona_id = 4;
+}
+
+message CreateChatThreadResponse {
+  ChatThread thread = 1;
+}
+
+message ListChatMessagesRequest {
+  string thread_id = 1;
+}
+
+message ListChatMessagesResponse {
+  repeated ChatMessage messages = 1;
+}
+
+message SendChatMessageRequest {
+  string thread_id = 1;
+  string text = 2;
+}
+
+message SendChatMessageResponse {
+  ChatMessage user_message = 1;
+  ChatMessage reply_message = 2;
+}
+
+message ResolveChatApprovalRequest {
+  string message_id = 1;
+  bool approve = 2;
+}
+
+message ResolveChatApprovalResponse {
+  ChatMessage outcome_message = 1;
 }
 
 message WriteConfirmation {

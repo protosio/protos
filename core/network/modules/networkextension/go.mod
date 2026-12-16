@@ -1,8 +1,8 @@
 module github.com/protosio/protos/network/modules/networkextension
 
-go 1.26.4
+go 1.27.3
 
-toolchain go1.26.6
+toolchain go1.27.4
 
 require github.com/protosio/protos v0.0.0
 

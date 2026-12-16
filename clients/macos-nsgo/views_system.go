@@ -14,9 +14,9 @@ import (
 	pbApic "github.com/protosio/protos/apic/proto"
 )
 
-// The System pages are for operators: how the machines keep one shared
-// state (Sync), which Protos images exist (Releases) and how this Mac's
-// embedded core runs (Diagnostics).
+// The System Inspector pages are tucked away for operators: Protos releases &
+// images (Releases) and how this Mac's embedded core runs (Diagnostics).
+// Swarmion DAG, diffs, peers, and SQL time-travel live in views_history.go.
 
 // stat is a number or short value with its caption, for a page's top row.
 func stat(cx *core.Scope, name string, value func() string, detail func() string, t func() tone) core.Node {
@@ -37,91 +37,6 @@ func statRow(children ...core.Node) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 12}, Children: children}
 }
 
-// dvcView is Sync: this peer, the peers it shares state with, the
-// checkpoint history and the read-only SQL console.
-func dvcView(cx *core.Scope, m *Model) core.Node {
-	tab := core.NewSignal(cx, "peers")
-	core.Untracked(cx, func() struct{} {
-		if m.syncTab != "" {
-			tab.Set(m.syncTab)
-			m.syncTab = ""
-		}
-		return struct{}{}
-	})
-	local := func() string { return m.RuntimeState.Get().GetPeerId() }
-	state := func() *pbApic.RuntimeState { return m.RuntimeState.Get() }
-	return scrollBody(16,
-		statRow(
-			stat(cx, "This peer", func() string { return orText(shortPeerID(local()), "n/a") }, func() string {
-				return orText(state().GetRuntimeMaterializationPolicy(), "Swarmion peer")
-			}, func() tone {
-				if state() == nil {
-					return toneWarn
-				}
-				return toneOK
-			}),
-			stat(cx, "Peers routed", func() string {
-				others := otherPeers(m.RuntimePeers.Get(), local())
-				if others == 0 {
-					return "Only this Mac"
-				}
-				return fmt.Sprintf("%d of %d", len(state().GetRoutedPeers()), others)
-			}, func() string { return "Machines and devices this Mac exchanges writes with" }, func() tone {
-				if others := otherPeers(m.RuntimePeers.Get(), local()); others > 0 && len(state().GetRoutedPeers()) < others {
-					return toneWarn
-				}
-				return toneOK
-			}),
-			stat(cx, "Head checkpoint", func() string { return orText(shortHash(state().GetCheckpointRootHash(), 10), "n/a") },
-				func() string { return "Tentative " + orText(shortHash(state().GetTentativeRootHash(), 10), "n/a") }, nil),
-		),
-		segmented([]kv{{"peers", "Peers"}, {"history", "History"}, {"sql", "SQL console"}}, tab, nil, nil),
-		core.Dynamic(func(cx *core.Scope) core.Node {
-			switch tab.Get() {
-			case "history":
-				return syncHistory(cx, m)
-			case "sql":
-				return sqlConsole(cx, m)
-			}
-			return core.Dynamic(func(cx *core.Scope) core.Node {
-				peers := m.RuntimePeers.Get()
-				if len(peers) == 0 {
-					return card{TestID: "runtime-peers", Children: []core.Node{caption(cx, func() string {
-						return "No other peers yet. Machines you add join this shared state."
-					})}}
-				}
-				rows := make([]core.Node, 0, len(peers))
-				for i, p := range peers {
-					p := p
-					if i > 0 {
-						rows = append(rows, hairline(cx))
-					}
-					rows = append(rows, core.View{Style: core.Style{Direction: core.Row, Gap: 12, AlignItems: core.AlignCenter, Padding: core.Symmetric(10, 14)}, Children: []core.Node{
-						dot(cx, func() tone {
-							if p.GetPeerId() == local() {
-								return toneOK
-							}
-							return toneOf(peerRouting(p))
-						}),
-						core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
-							core.Text{Content: peerLabel(p, local()), MaxLines: 1, Style: monoStyle().Merge(core.Style{FontWeight: core.FontWeightSemibold})},
-							caption(cx, func() string { return joinNonEmpty(" · ", peerRoles(p, local()), peerReason(p)) }),
-						}},
-						core.Dynamic(func(*core.Scope) core.Node {
-							if p.GetPeerId() == local() {
-								return ui.Badge{Text: "This Mac", Variant: ui.BadgeAccent}
-							}
-							return ui.Badge{Text: humanize(peerRouting(p)), Variant: toneBadge(toneOf(peerRouting(p)))}
-						}),
-						caption(cx, func() string { return peerCompatibility(p) }),
-					}})
-				}
-				return card{TestID: "runtime-peers", Style: core.Style{Padding: core.All(0), Gap: 0}, Children: rows}
-			})
-		}),
-	)
-}
-
 // otherPeers counts the peers besides this one.
 func otherPeers(peers []*pbApic.RuntimePeerStatus, local string) int {
 	n := 0
@@ -131,121 +46,6 @@ func otherPeers(peers []*pbApic.RuntimePeerStatus, local string) int {
 		}
 	}
 	return n
-}
-
-// syncHistory lists checkpoints and shows the selected one's diff.
-func syncHistory(cx *core.Scope, m *Model) core.Node {
-	selected := core.NewSignal(cx, "")
-	mode := core.NewSignal(cx, "cue")
-	diff := sig[*pbApic.CommitDiff](cx, nil)
-	diffErr := core.NewSignal(cx, "")
-	loading := core.NewSignal(cx, false)
-	choose := func(id string) {
-		selected.Set(id)
-		diff.Set(nil)
-		diffErr.Set("")
-		loading.Set(true)
-		api := m.API()
-		go func() {
-			resp, err := api.GetCommitDiff(m.ctx, &pbApic.GetCommitDiffRequest{CommitHash: id})
-			m.post(func() {
-				if selected.Get() != id {
-					return
-				}
-				loading.Set(false)
-				if err != nil {
-					diffErr.Set(apiError(err).Error())
-					return
-				}
-				diff.Set(resp.GetDiff())
-			})
-		}()
-	}
-	diffText := func() string {
-		d := diff.Get()
-		if d == nil {
-			return ""
-		}
-		if mode.Get() == "sql" {
-			return orText(d.GetSql(), d.GetMessage())
-		}
-		return orText(d.GetUnifiedDiff(), d.GetCue(), d.GetMessage())
-	}
-	list := core.Dynamic(func(cx *core.Scope) core.Node {
-		commits := m.LocalCommits.Get()
-		if len(commits) == 0 {
-			return card{TestID: "commits", Children: []core.Node{caption(cx, func() string { return "No commits" })}}
-		}
-		rows := make([]core.Node, 0, len(commits))
-		for _, c := range commits {
-			c := c
-			rows = append(rows, listRow{Label: c.GetHash(), Selected: func() bool { return selected.Get() == c.GetHash() }, OnPress: func() { choose(c.GetHash()) },
-				Children: []core.Node{
-					iconTile(cx, lucide.GitCommitHorizontal, 28),
-					core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
-						strong(func() string { return orText(strings.SplitN(c.GetMessage(), "\n", 2)[0], "Checkpoint") }),
-						caption(cx, func() string {
-							return joinNonEmpty(" · ", shortHash(c.GetHash(), 12), c.GetCommitter(), unixLabel(c.GetDateUnix()))
-						}),
-					}},
-					ui.Badge{Text: commitStateLabel(c), Variant: ui.BadgeNeutral},
-				}})
-		}
-		return card{TestID: "commits", Style: core.Style{Padding: core.All(4), Gap: 0}, Children: rows}
-	})
-	detail := core.Dynamic(func(cx *core.Scope) core.Node {
-		switch {
-		case selected.Get() == "":
-			return nil
-		case loading.Get():
-			return ui.Progress{Indeterminate: func() bool { return true }, Label: "Loading diff"}
-		case diffErr.Get() != "":
-			text := diffErr.Get()
-			return card{Children: []core.Node{caption(cx, func() string { return text })}}
-		}
-		d := diff.Get()
-		return core.View{Style: core.Style{Gap: 10}, Children: []core.Node{
-			toolbarRow([]core.Node{caption(cx, func() string {
-				return fmt.Sprintf("%d tables · %d rows · %s", len(d.GetTables()), commitDiffRowCount(d), orText(d.GetMessage(), "diff"))
-			})}, segmented([]kv{{"cue", "CUE"}, {"sql", "SQL"}}, mode, nil, nil),
-				button(m, "Copy", ui.ButtonGhost, func() bool { return diffText() == "" }, func() { cx.SetClipboard(diffText()) })),
-			monoPane(cx, func() string { return orText(diffText(), "# No diff") }, 180),
-		}}
-	})
-	return core.View{Style: core.Style{Gap: 12}, Children: []core.Node{list, detail}}
-}
-
-// sqlConsole runs read-only SQL against the shared state.
-func sqlConsole(cx *core.Scope, m *Model) core.Node {
-	sqlText := core.NewSignal(cx, "SHOW TABLES;")
-	result := sig[*pbApic.ExecuteSqlResponse](cx, nil)
-	running := core.NewSignal(cx, false)
-	run := func() {
-		statement := sqlText.Get()
-		running.Set(true)
-		m.Run(func(ctx context.Context, api pbApic.ProtosClientApiClient) error {
-			defer m.post(func() { running.Set(false) })
-			resp, err := api.ExecuteSql(ctx, &pbApic.ExecuteSqlRequest{Sql: statement, MaxRows: 200})
-			if err != nil {
-				return err
-			}
-			m.post(func() { result.Set(resp) })
-			return nil
-		})
-	}
-	return core.View{TestID: "sql-console", Style: core.Style{Gap: 10}, Children: []core.Node{
-		card{Style: core.Style{Gap: 10}, Children: []core.Node{
-			ui.Input{Value: sqlText.Get, OnChange: sqlText.Set, Multiline: true, TestID: "field-sql", Placeholder: "SELECT … FROM …",
-				Style: monoStyle().Merge(core.Style{MinHeight: core.Pt(90)})},
-			core.View{Style: core.Style{Direction: core.Row, Gap: 8, AlignItems: core.AlignCenter}, Children: []core.Node{
-				caption(cx, func() string { return "Read-only. SELECT over the shared tables, and SHOW TABLES." }),
-				core.View{Style: core.Style{FlexGrow: 1}},
-				button(m, "Copy", ui.ButtonGhost, func() bool { return result.Get() == nil }, func() { cx.SetClipboard(sqlResultTSV(result.Get())) }),
-				ui.Button{Text: "Run", Icon: lucide.Play, Variant: ui.ButtonPrimary, Busy: running.Get, TestID: "btn-run-sql", Disabled: running.Get, OnPress: run},
-			}},
-		}},
-		core.Dynamic(func(cx *core.Scope) core.Node { return sqlResultPanel(cx, result.Get()) }),
-	}}
 }
 
 func sqlResultPanel(cx *core.Scope, result *pbApic.ExecuteSqlResponse) core.Node {

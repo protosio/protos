@@ -469,3 +469,72 @@ func yesNo(value bool) string {
 	}
 	return "no"
 }
+
+func appModeLabel(mode string) string {
+	switch strings.TrimSpace(strings.ToLower(mode)) {
+	case "always_on":
+		return "Always-on"
+	case "always_on_plus_app":
+		return "Always-on + App"
+	case "on_device":
+		return "On this device"
+	}
+	return "Always-on"
+}
+
+func autonomyLabel(tier string) string {
+	switch strings.TrimSpace(strings.ToLower(tier)) {
+	case "autonomous":
+		return "Autonomous"
+	case "ask_first":
+		return "Ask first"
+	case "two_device":
+		return "Two-device confirm"
+	case "never":
+		return "Paused / Never"
+	}
+	return "Ask first"
+}
+
+func spaceKindLabel(kind string) string {
+	switch strings.TrimSpace(strings.ToLower(kind)) {
+	case "personal":
+		return "Personal · Private"
+	case "family":
+		return "Family · Shared"
+	case "team":
+		return "Team · Shared"
+	case "circle":
+		return "Circle · Shared"
+	}
+	return capitalize(kind)
+}
+
+func formatBytesUint(n uint64) string {
+	return byteCount(int64(n))
+}
+
+func commitIsFinalized(c *pbApic.Commit) bool {
+	if c == nil {
+		return false
+	}
+	for _, st := range c.GetStates() {
+		lower := strings.ToLower(strings.TrimSpace(st))
+		if lower == "finalized" || lower == "stable" || lower == "checkpoint" {
+			return true
+		}
+	}
+	return false
+}
+
+func commitIsDraft(c *pbApic.Commit) bool {
+	if c == nil {
+		return false
+	}
+	for _, st := range c.GetStates() {
+		if strings.ToLower(strings.TrimSpace(st)) == "draft" {
+			return true
+		}
+	}
+	return false
+}

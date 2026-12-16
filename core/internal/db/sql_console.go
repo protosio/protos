@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/nustiueudinastea/swarmion/cedar"
 )
 
 const (
@@ -30,11 +32,18 @@ type SQLResult struct {
 	RowsAffected int64
 	Truncated    bool
 	Message      string
+	AsOfCommit   string
 }
 
 // ExecuteSQL exists only for the user-facing SQL console. It is intentionally
 // read-only and bounded; application code must use typed domain methods.
 func (db *DB) ExecuteSQL(ctx context.Context, statement string, maxRows int) (SQLResult, error) {
+	return db.ExecuteSQLAsOf(ctx, statement, "", maxRows)
+}
+
+// ExecuteSQLAsOf runs a read-only SQL query against either live HEAD (when
+// asOfCommit is empty) or a pinned historical Swarmion checkpoint commit/root.
+func (db *DB) ExecuteSQLAsOf(ctx context.Context, statement string, asOfCommit string, maxRows int) (SQLResult, error) {
 	if db == nil {
 		return SQLResult{}, fmt.Errorf("db is not initialized")
 	}
@@ -48,12 +57,13 @@ func (db *DB) ExecuteSQL(ctx context.Context, statement string, maxRows int) (SQ
 	if maxRows > hardSQLConsoleMaxRows {
 		maxRows = hardSQLConsoleMaxRows
 	}
+	asOfCommit = strings.TrimSpace(asOfCommit)
 	if isShowTables(statement) {
-		// Swarmion SQL refuses SHOW and information_schema; the schema is
-		// fixed at genesis, so answer from it.
-		return showGenesisTables(), nil
+		res := showGenesisTables()
+		res.AsOfCommit = asOfCommit
+		return res, nil
 	}
-	return db.executeSQLQuery(ctx, statement, maxRows)
+	return db.executeSQLQuery(ctx, statement, asOfCommit, maxRows)
 }
 
 var createTablePattern = regexp.MustCompile(`(?im)^\s*CREATE\s+TABLE\s+` + "`?" + `([A-Za-z0-9_]+)`)
@@ -63,20 +73,39 @@ func isShowTables(statement string) bool {
 	return len(fields) == 2 && fields[0] == "SHOW" && fields[1] == "TABLES"
 }
 
-// showGenesisTables lists the genesis schema's tables as SHOW TABLES does.
+// showGenesisTables lists the application tables plus Swarmion's Cedar and
+// virtual history tables.
 func showGenesisTables() SQLResult {
-	result := SQLResult{Columns: []string{"Tables_in_protos"}}
-	for _, match := range createTablePattern.FindAllStringSubmatch(genesisSchema, -1) {
-		result.Rows = append(result.Rows, SQLRow{Cells: []SQLCell{{Value: match[1]}}})
+	seen := map[string]struct{}{}
+	var names []string
+	add := func(name string) {
+		if _, ok := seen[name]; !ok {
+			seen[name] = struct{}{}
+			names = append(names, name)
+		}
 	}
-	sort.Slice(result.Rows, func(i, j int) bool { return result.Rows[i].Cells[0].Value < result.Rows[j].Cells[0].Value })
-	result.Message = fmt.Sprintf("%d rows", len(result.Rows))
+	for _, match := range createTablePattern.FindAllStringSubmatch(genesisSchema, -1) {
+		add(match[1])
+	}
+	for _, match := range createTablePattern.FindAllStringSubmatch(cedar.CedarTablesDDL(), -1) {
+		add(match[1])
+	}
+	add("swarmion_head")
+	add("swarmion_log")
+	sort.Strings(names)
+
+	result := SQLResult{Columns: []string{"Tables_in_protos"}}
+	for _, name := range names {
+		result.Rows = append(result.Rows, SQLRow{Cells: []SQLCell{{Value: name}}})
+	}
+	result.Message = fmt.Sprintf("%d tables", len(result.Rows))
 	return result
 }
 
-func (db *DB) executeSQLQuery(ctx context.Context, statement string, maxRows int) (SQLResult, error) {
+func (db *DB) executeSQLQuery(ctx context.Context, statement string, asOfCommit string, maxRows int) (SQLResult, error) {
 	var result SQLResult
-	if err := db.ReadRows(ctx, statement, nil, func(rows *sql.Rows) error {
+	result.AsOfCommit = asOfCommit
+	consume := func(rows *sql.Rows) error {
 		columns, err := rows.Columns()
 		if err != nil {
 			return err
@@ -86,7 +115,7 @@ func (db *DB) executeSQLQuery(ctx context.Context, statement string, maxRows int
 		for i := range values {
 			scan[i] = &values[i]
 		}
-		result = SQLResult{Columns: columns}
+		result.Columns = columns
 		for rows.Next() {
 			if len(result.Rows) >= maxRows {
 				result.Truncated = true
@@ -105,12 +134,24 @@ func (db *DB) executeSQLQuery(ctx context.Context, statement string, maxRows int
 			result.Rows = append(result.Rows, resultRow)
 		}
 		return nil
-	}); err != nil {
+	}
+
+	var err error
+	if asOfCommit != "" && !strings.EqualFold(asOfCommit, "head") {
+		err = db.ReadRowsAsOf(ctx, asOfCommit, statement, nil, consume)
+	} else {
+		err = db.ReadRows(ctx, statement, nil, consume)
+	}
+	if err != nil {
 		return SQLResult{}, err
 	}
-	result.Message = fmt.Sprintf("%d rows", len(result.Rows))
+	if asOfCommit != "" && !strings.EqualFold(asOfCommit, "head") {
+		result.Message = fmt.Sprintf("%d rows · AS OF %s", len(result.Rows), shortRef(asOfCommit))
+	} else {
+		result.Message = fmt.Sprintf("%d rows", len(result.Rows))
+	}
 	if result.Truncated {
-		result.Message = fmt.Sprintf("%s shown, result truncated", result.Message)
+		result.Message = fmt.Sprintf("%s (truncated)", result.Message)
 	}
 	return result, nil
 }

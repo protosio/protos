@@ -11,18 +11,22 @@ import (
 	pbApic "github.com/protosio/protos/apic/proto"
 )
 
-// homeView answers the two everyday questions first: is my mesh healthy, and
-// how do I open my apps. A new organisation sees its first steps instead.
+// homeView is the calm Sovereign Meta OS landing: Continuity pulse, pending
+// approvals, quick-start sovereign steps (zero cloud gatekeeping), live Mesh
+// when machines exist, Space-scoped Apps launcher, and Recent Activity.
 func homeView(cx *core.Scope, m *Model) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		o := m.Overview.Get()
 		if o == nil {
 			return core.View{Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, Children: []core.Node{
-				ui.Spinner{Size: 22, Label: "Loading your mesh"},
+				ui.Spinner{Size: 22, Label: "Loading your Space"},
 			}}
 		}
-		children := []core.Node{}
-		if len(o.GetMachines()) == 0 || len(o.GetApps()) == 0 {
+		children := []core.Node{continuityPulseCard(cx, m, o)}
+		if o.GetPendingApprovals() > 0 {
+			children = append(children, pendingApprovalsBanner(cx, m, o.GetPendingApprovals()))
+		}
+		if len(o.GetMachines()) == 0 || len(m.VisibleApps()) == 0 {
 			children = append(children, gettingStarted(cx, m, o))
 		}
 		if len(o.GetMachines()) > 0 {
@@ -33,23 +37,82 @@ func homeView(cx *core.Scope, m *Model) core.Node {
 	})
 }
 
-// gettingStarted lists the steps from a new organisation to an app people
-// use, ticking those already done.
+func continuityPulseCard(cx *core.Scope, m *Model, o *pbApic.Overview) core.Node {
+	score := o.GetResilienceScore()
+	scoreTone := toneOK
+	if score < 50 {
+		scoreTone = toneWarn
+	}
+	spaceTitle := "All Spaces"
+	spaceColor := cx.Palette().Accent
+	if sp := m.ActiveSpace(); sp != nil {
+		spaceTitle = sp.GetName()
+		spaceColor = parseHexColor(sp.GetColor(), cx.Palette().Success)
+	}
+	return card{TestID: "home-pulse", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 16, Padding: core.Symmetric(14, 18)}, Children: []core.Node{
+		colorDot(func() core.Color { return spaceColor }, 12),
+		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 3}, Children: []core.Node{
+			core.View{Style: core.Style{Direction: core.Row, Gap: 8, AlignItems: core.AlignCenter}, Children: []core.Node{
+				title(func() string { return spaceTitle }),
+				ui.Badge{Text: fmt.Sprintf("Continuity %d/100", score), Variant: toneBadge(scoreTone)},
+				ui.Badge{Text: fmt.Sprintf("Epoch %d", o.GetEpochSeq()), Variant: ui.BadgeNeutral},
+			}},
+			caption(cx, func() string {
+				return joinNonEmpty(" · ",
+					orText(o.GetResilienceHeadline(), "Sovereign state active on this Mac"),
+					fmt.Sprintf("SwarmFS %s", byteCount(o.GetSwarmfsBytes())),
+					fmt.Sprintf("%d devices", o.GetDevicesTotal()),
+				)
+			}),
+		}},
+		ui.Button{Text: "Ask Steward", Icon: lucide.MessageSquare, Variant: ui.ButtonOutline, TestID: "btn-home-chat", OnPress: func() { m.Select(SectionChat) }},
+		ui.Button{Text: "Continuity", Icon: lucide.ShieldCheck, Variant: ui.ButtonGhost, TestID: "btn-home-continuity", OnPress: func() { m.Select(SectionContinuity) }},
+	}}
+}
+
+func pendingApprovalsBanner(cx *core.Scope, m *Model, count int32) core.Node {
+	colors := ui.ColorsOf(cx)
+	plural := "action awaits"
+	if count > 1 {
+		plural = "actions await"
+	}
+	return card{
+		TestID: "home-approvals-banner",
+		Style: core.Style{
+			Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12,
+			Padding: core.Symmetric(12, 16), Background: colors.Accent().Faded(0.08),
+			BorderColor: colors.Accent().Faded(0.4),
+		},
+		Children: []core.Node{
+			iconTile(cx, lucide.ShieldCheck, 34),
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
+				strong(func() string { return fmt.Sprintf("%d persona %s your sign-off", count, plural) }),
+				caption(cx, func() string { return "Review the plan and trace in Chat before executing." }),
+			}},
+			ui.Button{Text: "Review in Chat", Variant: ui.ButtonPrimary, TestID: "btn-review-approvals", OnPress: func() { m.Select(SectionChat) }},
+		},
+	}
+}
+
+// gettingStarted lists sovereign first steps with zero cloud gatekeeping:
+// SwarmFS files, durable Steward chat, local on-device apps, verified
+// snapshots, and optional cloud machines for 24/7 always-on services.
 func gettingStarted(cx *core.Scope, m *Model, o *pbApic.Overview) core.Node {
 	type step struct {
 		title, detail, action string
 		done                  bool
 		do                    func()
 	}
+	hasSnap := m.Continuity.Get() != nil && len(m.Continuity.Get().GetSnapshots()) > 0
 	steps := []step{
-		{"Add a provider", "A cloud account or this Mac, where machines are created.", "Add provider", len(m.Provisioners.Get()) > 0,
-			func() { m.Select(SectionProviders); m.ProviderOpen.Set(true) }},
-		{"Add a machine", "Machines run your apps and keep each other in sync.", "Add machine", len(o.GetMachines()) > 0,
-			func() { m.Select(SectionMachines); m.DeployOpen.Set(true) }},
-		{"Install an app", "Run a container image on one of your machines.", "Install app", len(o.GetApps()) > 0,
-			func() { m.Select(SectionApps); m.InstallOpen.Set(true) }},
-		{"Invite someone", "Family or teammates join from their own devices.", "Invite", o.GetDevicesTotal() > 1,
-			func() { m.Select(SectionPeople) }},
+		{"Browse encrypted Space Files", "SwarmFS Prolly trees are live locally with offline pinning and share links.", "Open Files", len(m.SpaceFiles.Get()) > 0,
+			func() { m.Select(SectionFiles) }},
+		{"Install an app from Catalog", "Run local On-this-device apps immediately, or Always-on apps on your machines.", "Browse Catalog", len(o.GetApps()) > 0,
+			func() { m.AppsTab.Set("catalog"); m.Select(SectionApps) }},
+		{"Create a verified Continuity snapshot", "Cut a certified Swarmion epoch checkpoint and scrub your SwarmFS tree.", "Continuity", hasSnap,
+			func() { m.Select(SectionContinuity) }},
+		{"Add a cloud account & machine (optional)", "Only needed for 24/7 Always-on apps or a personal mesh exit node.", "Machines & Mesh", len(o.GetMachines()) > 0,
+			func() { m.MachinesTab.Set("providers"); m.Select(SectionMachines); m.ProviderOpen.Set(true) }},
 	}
 	next := -1
 	for i, s := range steps {
@@ -100,8 +163,8 @@ func gettingStarted(cx *core.Scope, m *Model, o *pbApic.Overview) core.Node {
 		}})
 	}
 	return card{TestID: "getting-started", Style: core.Style{Gap: 4, Padding: core.Symmetric(14, 18)}, Children: append([]core.Node{
-		core.Text{Content: "Get started", Style: core.Style{FontSize: 16, FontWeight: core.FontWeightSemibold}},
-		caption(cx, func() string { return "From an empty organisation to apps people use." }),
+		core.Text{Content: "Your Sovereign Meta OS is ready", Style: core.Style{FontSize: 16, FontWeight: core.FontWeightSemibold}},
+		caption(cx, func() string { return "Start locally on this Mac — add cloud machines only when you want 24/7 services." }),
 	}, rows...)}
 }
 
@@ -161,6 +224,7 @@ func meshCard(cx *core.Scope, m *Model, o *pbApic.Overview) core.Node {
 			flow.Diagram{Data: data, Direction: func() flow.Direction { return flow.LeftToRight }, NodeGap: 14, RankGap: 120,
 				OnSelect: func(id string) {
 					if name, ok := strings.CutPrefix(id, "m:"); ok {
+						m.MachinesTab.Set("machines")
 						m.Select(SectionMachines)
 						m.SelectedMachine.Set(name)
 					}
@@ -188,33 +252,36 @@ func meshNode(cx *core.Scope, name, sub string, t func() tone, you bool) core.No
 	}}
 }
 
-// launcher is the app grid: every app with its machine, state and an Open
-// button that reaches it over the mesh.
-func launcher(cx *core.Scope, m *Model, o *pbApic.Overview) core.Node {
-	apps := o.GetApps()
+// launcher is the app grid filtered by active Space.
+func launcher(cx *core.Scope, m *Model, _ *pbApic.Overview) core.Node {
+	apps := m.VisibleApps()
 	cards := make([]core.Node, 0, len(apps)+1)
 	for _, app := range apps {
 		app := app
+		place := orText(app.GetInstanceName(), "This Mac")
+		if app.GetAppMode() == "on_device" {
+			place = "On this device"
+		}
 		cards = append(cards, card{TestID: "launch-" + app.GetName(), Label: app.GetName(), Style: core.Style{Width: core.Pt(300), Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12},
-			OnPress: func() { m.Select(SectionApps); m.SelectedApp.Set(app.GetName()) },
+			OnPress: func() { m.AppsTab.Set("installed"); m.Select(SectionApps); m.SelectedApp.Set(app.GetName()) },
 			Children: []core.Node{
 				appGlyph(cx, app, 38),
 				core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 					strong(func() string { return app.GetName() }),
 					dotLabel(cx, func() tone { return toneOf(appState(app)) }, func() string {
-						return joinNonEmpty(" · ", orText(app.GetInstanceName(), "unplaced"), humanize(appState(app)))
+						return joinNonEmpty(" · ", place, humanize(appState(app)))
 					}),
 				}},
 				openButton(cx, app, true),
 			}})
 	}
-	cards = append(cards, card{TestID: "launch-install", Label: "Install an app", OnPress: func() { m.Select(SectionApps); m.InstallOpen.Set(true) },
+	cards = append(cards, card{TestID: "launch-install", Label: "Browse App Catalog", OnPress: func() { m.AppsTab.Set("catalog"); m.Select(SectionApps) },
 		Style: core.Style{Width: core.Pt(300), Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Background: core.Color(0)},
 		Children: []core.Node{
 			iconTile(cx, lucide.Plus, 38),
 			core.View{Style: core.Style{Gap: 2}, Children: []core.Node{
-				strong(func() string { return "Install an app" }),
-				caption(cx, func() string { return "From any container image" }),
+				strong(func() string { return "Browse App Catalog" }),
+				caption(cx, func() string { return "Curated CUE sovereign apps" }),
 			}},
 		}})
 	return core.View{Style: core.Style{Gap: 10}, Children: []core.Node{
@@ -224,13 +291,10 @@ func launcher(cx *core.Scope, m *Model, o *pbApic.Overview) core.Node {
 	}}
 }
 
-// appState is an app's runtime state, falling back to the combined status.
-// appState is the core's one-word lifecycle phase for the app.
 func appState(app *pbApic.App) string {
 	return orText(app.GetPhase(), app.GetRuntimeStatus(), app.GetStatus())
 }
 
-// appGlyph is the app's monogram, or a ring while it changes state.
 func appGlyph(cx *core.Scope, app *pbApic.App, size core.Points) core.Node {
 	if toneOf(appState(app)) == toneBusy {
 		return ui.ProgressRing{Size: size, Indeterminate: func() bool { return true }, Label: "Changing state"}
@@ -238,8 +302,6 @@ func appGlyph(cx *core.Scope, app *pbApic.App, size core.Points) core.Node {
 	return monogram(app.GetName(), size)
 }
 
-// openButton opens the app's mesh address in the browser. Its tooltip and
-// state say whether this device can reach it.
 func openButton(cx *core.Scope, app *pbApic.App, compact bool) core.Node {
 	url := app.GetUrl()
 	text := "Open"
@@ -253,7 +315,6 @@ func openButton(cx *core.Scope, app *pbApic.App, compact bool) core.Node {
 		OnPress:  func() { cx.OpenURL(url, nil) }}
 }
 
-// activityStrip shows what runs now and the latest finished tasks.
 func activityStrip(cx *core.Scope, m *Model) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		tasks := m.Tasks.Get()

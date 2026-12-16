@@ -1,6 +1,6 @@
-go 1.26.4
+go 1.27.3
 
-toolchain go1.27.3
+toolchain go1.27.4
 
 use (
 	./clients/cli
@@ -8,4 +8,9 @@ use (
 	./core/network/modules/ipc
 	./core/network/modules/networkextension
 	./core/network/modules/wireguard
+)
+
+replace (
+	github.com/nustiueudinastea/swarmion => ../swarmion
+	swarmfs => ../swarmfs
 )

@@ -11,6 +11,7 @@ import (
 
 	"github.com/bokwoon95/sq"
 	"github.com/nustiueudinastea/swarmion"
+	"github.com/nustiueudinastea/swarmion/cedar"
 	"github.com/protosio/protos/internal/db"
 	"github.com/protosio/protos/internal/pcrypto"
 	"github.com/protosio/protos/internal/testswarmion"
@@ -56,8 +57,8 @@ func insertOrganisation(t *testing.T, store *db.DB, name string) string {
 	if err != nil {
 		t.Fatalf("insert organisation: %v", err)
 	}
-	if confirmation.Stage != db.PublishedWriteConfirmationLocalAccepted || !confirmation.Receipt.Committed || confirmation.Receipt.EventID == "" {
-		t.Fatalf("confirmation = %+v, want a placed local write", confirmation)
+	if !confirmation.Receipt.Committed || confirmation.Receipt.EventID == "" {
+		t.Fatalf("confirmation = %+v, want a placed write", confirmation)
 	}
 	return id
 }
@@ -82,15 +83,27 @@ func organisationNames(t *testing.T, store *db.DB) []string {
 }
 
 func TestGenesisIsDeterministicAndAcceptedBySwarmion(t *testing.T) {
-	first, err := db.Genesis("protos_genesis_test")
+	key, err := pcrypto.GetLocalKey(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	authorID, err := db.AuthorIDFromPublicKeyString(key.PublicString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, plugin1, err := db.Genesis("protos_genesis_test", authorID)
 	if err != nil {
 		t.Fatalf("build genesis: %v", err)
 	}
-	second, err := swarmion.BuildGenesis("protos_genesis_test", db.GenesisSchema(), db.GenesisProfile)
+	second, plugin2, err := cedar.BuildGenesis(cedar.GenesisConfig{
+		Database: "protos_genesis_test",
+		AppDDL:   db.GenesisSchema(),
+		Admins:   []swarmion.AuthorID{authorID},
+	})
 	if err != nil {
 		t.Fatalf("rebuild genesis: %v", err)
 	}
-	if first.Digest != second.Digest || first.EpochID != second.EpochID {
+	if first.Digest != second.Digest || first.EpochID != second.EpochID || plugin1.ValidityID != plugin2.ValidityID {
 		t.Fatal("genesis differs between builds; peers would not share an epoch")
 	}
 }
@@ -159,8 +172,6 @@ func TestOperationTokenMakesWritesIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first write: %v", err)
 	}
-	// A retry after a crash reuses the token: Swarmion returns the earlier
-	// receipt instead of running the insert again (which would conflict).
 	second, err := peer.store.WriteOperationContext(context.Background(), operation, writes)
 	if err != nil {
 		t.Fatalf("repeated write: %v", err)
@@ -177,73 +188,109 @@ func TestOperationTokenMakesWritesIdempotent(t *testing.T) {
 	}
 }
 
-func TestReadRowsAsOfReadsPinnedCheckpoint(t *testing.T) {
+func TestHistoryDiffsEpochCutsAndAsOfSQL(t *testing.T) {
 	peer := newTestPeer(t)
 	if err := peer.store.Init(); err != nil {
 		t.Fatal(err)
 	}
-	insertOrganisation(t, peer.store, "before")
 	ctx := context.Background()
+	insertOrganisation(t, peer.store, "before")
 	if err := peer.store.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	head, err := peer.store.HeadCheckpoint(ctx)
-	if err != nil || head.Commit == "" {
-		t.Fatalf("head = %+v (%v)", head, err)
+	headBefore, err := peer.store.HeadCheckpoint(ctx)
+	if err != nil || headBefore.Commit.IsZero() {
+		t.Fatalf("head = %+v (%v)", headBefore, err)
 	}
-	insertOrganisation(t, peer.store, "after")
 
-	var count int
-	err = peer.store.ReadRowsAsOf(ctx, head.Commit, "SELECT COUNT(*) FROM organisations AS OF ?", nil, func(rows *stdsql.Rows) error {
-		if !rows.Next() {
-			return stdsql.ErrNoRows
-		}
-		return rows.Scan(&count)
-	})
+	// Certify a real Cedar epoch cut!
+	cut, err := peer.store.CreateEpochCheckpoint(ctx)
 	if err != nil {
-		t.Fatalf("read as of: %v", err)
+		t.Fatalf("create epoch checkpoint: %v", err)
 	}
-	if count != 1 {
-		t.Fatalf("organisations at checkpoint = %d, want 1", count)
+	if cut.EpochSeq != 1 {
+		t.Fatalf("epoch seq = %d, want 1", cut.EpochSeq)
 	}
-	if got := organisationNames(t, peer.store); len(got) != 2 {
-		t.Fatalf("live organisations = %v, want 2", got)
-	}
-}
 
-func TestHistoryIsStubbedToHead(t *testing.T) {
-	peer := newTestPeer(t)
-	if err := peer.store.Init(); err != nil {
+	// Add a new write in the fresh tentative epoch.
+	insertOrganisation(t, peer.store, "after")
+	if err := peer.store.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	commits, err := peer.store.GetAllCommits()
-	if err != nil || len(commits) != 1 || commits[0].Hash == "" {
-		t.Fatalf("commits = %+v (%v), want the head checkpoint only", commits, err)
+
+	// Full commit DAG spans both the new tentative epoch and the archived finalized epoch!
+	commits, err := peer.store.GetCombinedCommits("main", "tentative")
+	if err != nil {
+		t.Fatalf("get combined commits: %v", err)
 	}
-	if _, err := peer.store.GetCommitDiff(context.Background(), commits[0].Hash, ""); !errors.Is(err, db.ErrHistoryUnavailable) {
-		t.Fatalf("diff error = %v, want ErrHistoryUnavailable", err)
+	if len(commits) < 3 {
+		t.Fatalf("commits = %d, want at least 3 across epochs", len(commits))
+	}
+	if !slices.Contains(commits[0].States, db.CommitStateTentative) {
+		t.Fatalf("head commit states = %v, want tentative", commits[0].States)
+	}
+	foundFinalized := false
+	for _, c := range commits {
+		if slices.Contains(c.States, db.CommitStateFinalized) {
+			foundFinalized = true
+			break
+		}
+	}
+	if !foundFinalized {
+		t.Fatalf("expected finalized commits below epoch cut, got %+v", commits)
+	}
+
+	// Real SQL + CUE + Structured diff on the latest write!
+	diff, err := peer.store.GetCommitDiff(ctx, commits[0].Hash, "")
+	if err != nil {
+		t.Fatalf("get commit diff: %v", err)
+	}
+	if len(diff.Tables) == 0 || !strings.Contains(diff.SQL, "organisations") || !strings.Contains(diff.CUE, "after") {
+		t.Fatalf("unexpected diff: %+v", diff)
+	}
+
+	// Real cross-epoch AS OF SQL time travel to the archived commit before the cut!
+	asOfRes, err := peer.store.ExecuteSQLAsOf(ctx, "SELECT name FROM organisations ORDER BY name", headBefore.Commit.String(), 50)
+	if err != nil {
+		t.Fatalf("as-of sql: %v", err)
+	}
+	if len(asOfRes.Rows) != 1 || asOfRes.Rows[0].Cells[0].Value != "before" {
+		t.Fatalf("as-of result = %+v, want [before]", asOfRes)
+	}
+	liveRes, err := peer.store.ExecuteSQL(ctx, "SELECT name FROM organisations ORDER BY name", 50)
+	if err != nil || len(liveRes.Rows) != 2 {
+		t.Fatalf("live result = %+v (%v), want 2 rows", liveRes, err)
 	}
 }
 
-func TestJoinedPeerSyncsAndBothPeersWrite(t *testing.T) {
+func TestJoinedPeerSyncsWithCedarAndWaitReplicated(t *testing.T) {
 	origin := newTestPeer(t)
 	if err := origin.store.Init(); err != nil {
 		t.Fatal(err)
 	}
-	insertOrganisation(t, origin.store, "acme")
-
-	joiner := newTestPeer(t)
-	testswarmion.Connect(t, joiner.fixture, origin.fixture)
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
-	if err := joiner.store.InitFromPeerContext(ctx, origin.store.LocalPeerID(), nil); err != nil {
+
+	joiner := newTestPeer(t)
+	// Authorize the joining device in Cedar before it writes.
+	if err := origin.store.AuthorizeMember(ctx, joiner.key.PublicString(), cedar.RoleAdmin); err != nil {
+		t.Fatalf("authorize joiner in cedar: %v", err)
+	}
+	insertOrganisation(t, origin.store, "acme")
+	bundle, err := origin.store.GenesisBundle()
+	if err != nil {
+		t.Fatalf("origin genesis bundle: %v", err)
+	}
+
+	testswarmion.Connect(t, joiner.fixture, origin.fixture)
+	if err := joiner.store.InitFromPeerWithGenesis(ctx, origin.store.LocalPeerID(), nil, bundle); err != nil {
 		t.Fatalf("join: %v", err)
 	}
 	if got := organisationNames(t, joiner.store); len(got) != 1 || got[0] != "acme" {
 		t.Fatalf("joined organisations = %v, want [acme]", got)
 	}
 
-	// Every peer may write desired state; the write reaches the other peer.
+	// Authorized joiner writes desired state; write reaches origin and receives real replication receipt!
 	insertOrganisation(t, joiner.store, "beta")
 	deadline := time.Now().Add(30 * time.Second)
 	for {
@@ -277,8 +324,10 @@ func TestSQLConsoleReadsThroughSwarmion(t *testing.T) {
 	for _, row := range tables.Rows {
 		names = append(names, row.Cells[0].Value)
 	}
-	if !slices.Contains(names, "organisations") || !slices.Contains(names, "machines") {
-		t.Fatalf("SHOW TABLES = %v, want the genesis tables", names)
+	for _, want := range []string{"organisations", "machines", "spaces", "personas", "chat_threads", "swarmion_members", "swarmion_policies"} {
+		if !slices.Contains(names, want) {
+			t.Fatalf("SHOW TABLES = %v, missing %q", names, want)
+		}
 	}
 
 	selected, err := peer.store.ExecuteSQL(ctx, "SELECT name FROM organisations", 50)

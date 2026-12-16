@@ -68,11 +68,7 @@ func provisionersView(cx *core.Scope, m *Model) core.Node {
 		return card{TestID: "provisioner-types", Style: core.Style{Gap: 0}, Children: nodes}
 	})
 	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(0), MinHeight: core.Pt(0)}, Children: []core.Node{
-		core.View{Style: core.Style{Padding: core.Edges{Top: 14, Left: 24, Right: 24, Bottom: 0}}, Children: []core.Node{
-			toolbarRow(nil, button(m, "Add provider", ui.ButtonPrimary, nil, func() { m.ProviderOpen.Set(true) })),
-		}},
 		scrollBody(20, core.View{TestID: "provisioners", Children: []core.Node{cards}}, group(cx, "Supported types", types)),
-		providerSheet(m),
 		ui.AlertDialog{Open: func() bool { return confirm.Get() != "" }, OnOpenChange: func(open bool, _ base.Reason) {
 			if !open {
 				confirm.Set("")

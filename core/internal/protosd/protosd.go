@@ -22,9 +22,11 @@ import (
 	"github.com/protosio/protos/apic"
 	"github.com/protosio/protos/internal/app"
 	"github.com/protosio/protos/internal/banner"
+	"github.com/protosio/protos/internal/chat"
 	"github.com/protosio/protos/internal/config"
 	"github.com/protosio/protos/internal/db"
 	"github.com/protosio/protos/internal/dns"
+	"github.com/protosio/protos/internal/files"
 	"github.com/protosio/protos/internal/invitations"
 	"github.com/protosio/protos/internal/invitations/mdns"
 	"github.com/protosio/protos/internal/membership"
@@ -34,6 +36,7 @@ import (
 	"github.com/protosio/protos/internal/provisioners"
 	"github.com/protosio/protos/internal/release"
 	appruntime "github.com/protosio/protos/internal/runtime"
+	"github.com/protosio/protos/internal/spaces"
 	"github.com/protosio/protos/internal/swarmionlink"
 	"github.com/protosio/protos/internal/tasks"
 	"github.com/protosio/protos/internal/user"
@@ -157,6 +160,9 @@ type Node struct {
 	ProvisionerManager *provisioners.Manager
 	P2PManager         *p2p.P2P
 	TaskManager        *tasks.Manager
+	FilesManager       *files.Manager
+	SpacesManager      *spaces.Manager
+	ChatManager        *chat.Manager
 	appRuntime         appruntime.RuntimePlatform
 
 	networkMu          sync.Mutex
@@ -265,8 +271,17 @@ func NewNode(configFile string, version *semver.Version, opts Options) (*Node, e
 
 	keyManager := pcrypto.CreateManager(dbcli)
 	userManager := user.CreateManager(dbcli, keyManager)
+	filesManager, err := files.NewManager(cfg.WorkDir, lkey)
+	if err != nil {
+		_ = dbcli.Close()
+		cleanupP2P()
+		return nil, fmt.Errorf("failed to create swarmfs files manager: %w", err)
+	}
+	spacesManager := spaces.NewManager(dbcli, filesManager)
+	chatManager := chat.NewManager(dbcli, spacesManager, filesManager)
 	inviteManager, err := invitations.NewManager(mdns.NewChannel())
 	if err != nil {
+		_ = filesManager.Close()
 		_ = dbcli.Close()
 		cleanupP2P()
 		return nil, fmt.Errorf("failed to create invite manager: %w", err)
@@ -283,10 +298,14 @@ func NewNode(configFile string, version *semver.Version, opts Options) (*Node, e
 		KeyManager:     keyManager,
 		Manager:        userManager,
 		TaskManager:    tasks.NewManager(dbcli),
+		FilesManager:   filesManager,
+		SpacesManager:  spacesManager,
+		ChatManager:    chatManager,
 		P2PManager:     p2pManager,
 		networkDesired: caps.Network,
 		inviteManager:  inviteManager,
 	}
+	node.stoppers["swarmfs"] = filesManager.Close
 	node.stoppers["p2p-server"] = p2pManager.StopServer
 	node.stoppers["p2p-scope"] = p2pManager.Close
 	node.stoppers["p2p-host"] = node.closePeerHost
@@ -471,6 +490,9 @@ func (n *Node) APIServices() *apic.Services {
 		ProvisionerManager: n.ProvisionerManager,
 		P2PManager:         n.P2PManager,
 		TaskManager:        n.TaskManager,
+		FilesManager:       n.FilesManager,
+		SpacesManager:      n.SpacesManager,
+		ChatManager:        n.ChatManager,
 		Invites:            n.inviteManager,
 		CanProvision:       n.capabilities.Provision,
 		WorkDir:            n.cfg.WorkDir,
@@ -507,6 +529,11 @@ func (n *Node) Init(username string, name string, organisation string) error {
 	}
 	if err := n.Manager.AddDevice(adminUser.Username, hostname, n.localKey); err != nil {
 		return fmt.Errorf("failed to add user. Error while creating user device: %w", err)
+	}
+	if n.SpacesManager != nil {
+		if sp, spErr := n.SpacesManager.EnsureDefaultSpace(context.Background()); spErr == nil && n.ChatManager != nil {
+			_, _, _ = n.ChatManager.EnsureSpaceDefaults(context.Background(), sp.ID)
+		}
 	}
 	n.markInitialized()
 	flushNotifications(false)

@@ -175,7 +175,34 @@ func (b *Backend) GetOverview(ctx context.Context, _ *pbApic.GetOverviewRequest)
 	if status, ok := b.protosClient.DB.SwarmionStatus(ctx); ok {
 		out.PeersRouted = int32(len(status.RoutedPeers))
 		out.PeersTotal = int32(len(status.ParticipatingPeers))
-		out.HeadCommit = status.Head.Root
+		out.EpochSeq = status.ActiveEpoch.EpochSeq
+		if !status.Head.Commit.IsZero() {
+			out.HeadCommit = status.Head.Commit.String()
+		} else if !status.Head.Root.IsZero() {
+			out.HeadCommit = status.Head.Root.String()
+		}
+	}
+	if sm, err := b.spacesManager(); err == nil {
+		if cont, err := sm.GetContinuityStatus(ctx, ""); err == nil {
+			out.ResilienceScore = int32(cont.ResilienceScore)
+			out.ResilienceHeadline = cont.Headline
+			out.SwarmfsBytes = cont.SwarmFSBytes
+		}
+	}
+	if cm, err := b.chatManager(); err == nil {
+		if threads, err := cm.ListThreads(ctx, ""); err == nil {
+			var pending int32
+			for _, th := range threads {
+				if msgs, err := cm.ListMessages(ctx, th.ID); err == nil {
+					for _, msg := range msgs {
+						if msg.ApprovalStatus == "pending" {
+							pending++
+						}
+					}
+				}
+			}
+			out.PendingApprovals = pending
+		}
 	}
 	return &pbApic.GetOverviewResponse{Overview: out}, nil
 }

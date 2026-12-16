@@ -153,6 +153,10 @@ package apicv1
 	// running, stopping, stopped, failed or unknown. It compares what the
 	// organisation asked for with what the machine reports.
 	phase?: "installing" | "starting" | "running" | "stopping" | "stopped" | "failed" | "unknown"
+	space_id?:     string
+	app_mode?:     string
+	catalog_id?:   string
+	manifest_cue?: string
 }
 #GetAppsRequest: {}
 #GetAppsResponse: apps?: [...#App]
@@ -162,7 +166,11 @@ package apicv1
 	instance_id?:  string
 	persistence?:  bool
 	// web_port defaults to 80.
-	web_port?: int32
+	web_port?:     int32
+	space_id?:     string
+	app_mode?:     string
+	catalog_id?:   string
+	manifest_cue?: string
 }
 #CreateAppResponse: {
 	id?:            string
@@ -668,6 +676,12 @@ package apicv1
 	date_unix?: int
 	parent_hashes?: [...string]
 	refs?: [...string]
+	root_hash?:        string
+	epoch_seq?:        uint64
+	epoch_id?:         string
+	write_id?:         string
+	author_id?:        string
+	replicated_peers?: int32
 }
 #CommitGraphRelation: {
 	parent_hash?: string
@@ -759,8 +773,9 @@ package apicv1
 }
 #SqlRow: cells?: [...#SqlCell]
 #ExecuteSqlRequest: {
-	sql?:      string
-	max_rows?: int
+	sql?:          string
+	max_rows?:     int
+	as_of_commit?: string
 }
 #ExecuteSqlResponse: {
 	columns?: [...string]
@@ -768,6 +783,7 @@ package apicv1
 	rows_affected?: int
 	truncated?:     bool
 	message?:       string
+	as_of_commit?:  string
 }
 
 #CoreEndpoint: {
@@ -822,9 +838,309 @@ package apicv1
 	network_message?:    string
 	peers_routed?:       int
 	peers_total?:        int
-	head_commit?:        string
-	people_total?:       int
-	devices_online?:     int
+	head_commit?:         string
+	people_total?:        int
+	devices_online?:      int
+	epoch_seq?:           uint64
+	resilience_score?:    int32
+	resilience_headline?: string
+	swarmfs_bytes?:       int64
+	pending_approvals?:   int32
+}
+
+//
+// Meta OS domain types: Spaces, SwarmFS Files, Continuity, Catalog, Personas & Chat
+//
+
+#CreateEpochCheckpointRequest: {}
+#CreateEpochCheckpointResponse: {
+	epoch_seq?:      uint64
+	epoch_id?:       string
+	genesis_commit?: string
+	genesis_root?:   string
+}
+
+#Space: {
+	id?:                string
+	name?:              string
+	kind?:              string
+	color?:             string
+	swarmfs_scope?:     string
+	swarmfs_namespace?: string
+	description?:       string
+	created_at?:        string
+}
+#ListSpacesRequest: {}
+#ListSpacesResponse: spaces?: [...#Space]
+#CreateSpaceRequest: {
+	name?:        string
+	kind?:        string
+	color?:       string
+	description?: string
+}
+#CreateSpaceResponse: space?: #Space
+
+#SpaceFileEntry: {
+	space_id?:       string
+	name?:           string
+	path?:           string
+	is_dir?:         bool
+	size_bytes?:     uint64
+	mod_time_unix?:  int64
+	logical_hash?:   string
+	pinned_offline?: bool
+	sync_state?:     string
+}
+#ListSpaceFilesRequest: {
+	space_id?: string
+	path?:     string
+}
+#ListSpaceFilesResponse: {
+	space_id?: string
+	path?:     string
+	entries?: [...#SpaceFileEntry]
+}
+#ReadSpaceFileRequest: {
+	space_id?: string
+	path?:     string
+}
+#ReadSpaceFileResponse: {
+	space_id?:     string
+	path?:         string
+	content?:      bytes
+	size_bytes?:   uint64
+	logical_hash?: string
+	commit_hash?:  string
+}
+#WriteSpaceFileRequest: {
+	space_id?: string
+	path?:     string
+	content?:  bytes
+	message?:  string
+}
+#WriteSpaceFileResponse: {
+	space_id?:     string
+	path?:         string
+	size_bytes?:   uint64
+	logical_hash?: string
+	commit_hash?:  string
+}
+#CreateSpaceFolderRequest: {
+	space_id?: string
+	path?:     string
+}
+#CreateSpaceFolderResponse: {}
+#DeleteSpaceFileRequest: {
+	space_id?: string
+	path?:     string
+}
+#DeleteSpaceFileResponse: {}
+#SetFilePinPolicyRequest: {
+	space_id?: string
+	path?:     string
+	pinned?:   bool
+}
+#SetFilePinPolicyResponse: {}
+#CreateFileShareLinkRequest: {
+	space_id?: string
+	path?:     string
+}
+#CreateFileShareLinkResponse: {
+	capability_uri?: string
+}
+#StorageSummary: {
+	space_id?:         string
+	scope?:            string
+	namespace?:        string
+	head_commit?:      string
+	tree_root?:        string
+	blob_store_bytes?: int64
+	mounted_spaces?:   int32
+	pinned_paths?:     int32
+	reads?:            uint64
+	writes?:           uint64
+	cipher?:           string
+	healthy?:          bool
+}
+#GetStorageSummaryRequest: {
+	space_id?: string
+}
+#GetStorageSummaryResponse: summary?: #StorageSummary
+
+#ContinuityCopy: {
+	name?:       string
+	kind?:       string
+	location?:   string
+	status?:     string
+	detail?:     string
+	last_check?: string
+}
+#ContinuitySnapshot: {
+	id?:          string
+	space_id?:    string
+	target_kind?: string
+	label?:       string
+	commit_hash?: string
+	root_hash?:   string
+	swarmfs_ref?: string
+	size_bytes?:  int64
+	verified_at?: string
+	status?:      string
+	created_at?:  string
+}
+#ContinuityStatus: {
+	space_id?:             string
+	space_name?:           string
+	resilience_score?:     int32
+	headline?:             string
+	summary?:              string
+	epoch_seq?:            uint64
+	epoch_id?:             string
+	archived_epochs?:      int32
+	head_commit?:          string
+	swarmfs_bytes?:        int64
+	swarmfs_healthy?:      bool
+	swarmfs_cipher?:       string
+	vault_sealed_secrets?: int32
+	cedar_members?:        int32
+	cedar_policies?:       int32
+	responsive_peers?:     int32
+	copies?: [...#ContinuityCopy]
+	snapshots?: [...#ContinuitySnapshot]
+}
+#GetContinuityStatusRequest: {
+	space_id?: string
+}
+#GetContinuityStatusResponse: status?: #ContinuityStatus
+#CreateContinuitySnapshotRequest: {
+	space_id?: string
+	label?:    string
+}
+#CreateContinuitySnapshotResponse: snapshot?: #ContinuitySnapshot
+
+#AppCatalogItem: {
+	id?:            string
+	name?:          string
+	category?:      string
+	mode?:          string
+	summary?:       string
+	installer_ref?: string
+	web_port?:      int32
+	persistence?:   bool
+	permissions?: [...string]
+	manifest_cue?: string
+}
+#ListAppCatalogRequest: {}
+#ListAppCatalogResponse: items?: [...#AppCatalogItem]
+#AppGrant: {
+	id?:           string
+	app_id?:       string
+	space_id?:     string
+	subject_kind?: string
+	subject_id?:   string
+	capability?:   string
+	granted_by?:   string
+	created_at?:   string
+}
+#ListAppGrantsRequest: app_id?: string
+#ListAppGrantsResponse: grants?: [...#AppGrant]
+#SetAppGrantRequest: {
+	app_id?:       string
+	space_id?:     string
+	subject_kind?: string
+	subject_id?:   string
+	capability?:   string
+}
+#SetAppGrantResponse: grant?: #AppGrant
+#RevokeAppGrantRequest: grant_id?: string
+#RevokeAppGrantResponse: {}
+
+#Persona: {
+	id?:              string
+	space_id?:        string
+	name?:            string
+	role?:            string
+	description?:     string
+	host_machine_id?: string
+	autonomy_tier?:   string
+	public_key?:      string
+	status?:          string
+	created_at?:      string
+}
+#ListPersonasRequest: space_id?: string
+#ListPersonasResponse: personas?: [...#Persona]
+#CreatePersonaRequest: {
+	space_id?:        string
+	name?:            string
+	role?:            string
+	description?:     string
+	autonomy_tier?:   string
+	host_machine_id?: string
+}
+#CreatePersonaResponse: persona?: #Persona
+#UpdatePersonaAutonomyRequest: {
+	persona_id?:    string
+	autonomy_tier?: string
+}
+#UpdatePersonaAutonomyResponse: persona?: #Persona
+
+#ChatThread: {
+	id?:         string
+	space_id?:   string
+	title?:      string
+	kind?:       string
+	persona_id?: string
+	pinned?:     bool
+	updated_at?: string
+	created_at?: string
+}
+#ChatTraceEntry: {
+	tool?:   string
+	detail?: string
+	status?: string
+}
+#ChatMessage: {
+	id?:               string
+	thread_id?:        string
+	space_id?:         string
+	author_kind?:      string
+	author_id?:        string
+	author_name?:      string
+	author_device?:    string
+	summary?:          string
+	plan_steps?: [...string]
+	trace?: [...#ChatTraceEntry]
+	approval_status?:  string
+	approval_title?:   string
+	write_event_id?:   string
+	replicated_peers?: int32
+	created_at?:       string
+}
+#ListChatThreadsRequest: space_id?: string
+#ListChatThreadsResponse: threads?: [...#ChatThread]
+#CreateChatThreadRequest: {
+	space_id?:   string
+	title?:      string
+	kind?:       string
+	persona_id?: string
+}
+#CreateChatThreadResponse: thread?: #ChatThread
+#ListChatMessagesRequest: thread_id?: string
+#ListChatMessagesResponse: messages?: [...#ChatMessage]
+#SendChatMessageRequest: {
+	thread_id?: string
+	text?:      string
+}
+#SendChatMessageResponse: {
+	user_message?:  #ChatMessage
+	reply_message?: #ChatMessage
+}
+#ResolveChatApprovalRequest: {
+	message_id?: string
+	approve?:    bool
+}
+#ResolveChatApprovalResponse: {
+	outcome_message?: #ChatMessage
 }
 // ErrorDetail rides on every failed call as a gRPC status detail: a stable
 // code, a short title and a hint people can act on. The status message keeps
@@ -916,6 +1232,31 @@ contract: {
 				{name: "GetRemoteCommits", request: "GetRemoteCommitsRequest", response: "GetRemoteCommitsResponse"},
 				{name: "GetCommitDiff", request: "GetCommitDiffRequest", response: "GetCommitDiffResponse"},
 				{name: "ExecuteSql", request: "ExecuteSqlRequest", response: "ExecuteSqlResponse"},
+				{name: "CreateEpochCheckpoint", request: "CreateEpochCheckpointRequest", response: "CreateEpochCheckpointResponse"},
+				{name: "ListSpaces", request: "ListSpacesRequest", response: "ListSpacesResponse"},
+				{name: "CreateSpace", request: "CreateSpaceRequest", response: "CreateSpaceResponse"},
+				{name: "ListSpaceFiles", request: "ListSpaceFilesRequest", response: "ListSpaceFilesResponse"},
+				{name: "ReadSpaceFile", request: "ReadSpaceFileRequest", response: "ReadSpaceFileResponse"},
+				{name: "WriteSpaceFile", request: "WriteSpaceFileRequest", response: "WriteSpaceFileResponse"},
+				{name: "CreateSpaceFolder", request: "CreateSpaceFolderRequest", response: "CreateSpaceFolderResponse"},
+				{name: "DeleteSpaceFile", request: "DeleteSpaceFileRequest", response: "DeleteSpaceFileResponse"},
+				{name: "SetFilePinPolicy", request: "SetFilePinPolicyRequest", response: "SetFilePinPolicyResponse"},
+				{name: "CreateFileShareLink", request: "CreateFileShareLinkRequest", response: "CreateFileShareLinkResponse"},
+				{name: "GetStorageSummary", request: "GetStorageSummaryRequest", response: "GetStorageSummaryResponse"},
+				{name: "GetContinuityStatus", request: "GetContinuityStatusRequest", response: "GetContinuityStatusResponse"},
+				{name: "CreateContinuitySnapshot", request: "CreateContinuitySnapshotRequest", response: "CreateContinuitySnapshotResponse"},
+				{name: "ListAppCatalog", request: "ListAppCatalogRequest", response: "ListAppCatalogResponse"},
+				{name: "ListAppGrants", request: "ListAppGrantsRequest", response: "ListAppGrantsResponse"},
+				{name: "SetAppGrant", request: "SetAppGrantRequest", response: "SetAppGrantResponse"},
+				{name: "RevokeAppGrant", request: "RevokeAppGrantRequest", response: "RevokeAppGrantResponse"},
+				{name: "ListPersonas", request: "ListPersonasRequest", response: "ListPersonasResponse"},
+				{name: "CreatePersona", request: "CreatePersonaRequest", response: "CreatePersonaResponse"},
+				{name: "UpdatePersonaAutonomy", request: "UpdatePersonaAutonomyRequest", response: "UpdatePersonaAutonomyResponse"},
+				{name: "ListChatThreads", request: "ListChatThreadsRequest", response: "ListChatThreadsResponse"},
+				{name: "CreateChatThread", request: "CreateChatThreadRequest", response: "CreateChatThreadResponse"},
+				{name: "ListChatMessages", request: "ListChatMessagesRequest", response: "ListChatMessagesResponse"},
+				{name: "SendChatMessage", request: "SendChatMessageRequest", response: "SendChatMessageResponse"},
+				{name: "ResolveChatApproval", request: "ResolveChatApprovalRequest", response: "ResolveChatApprovalResponse"},
 			]
 		}]
 		declarations: [
@@ -1042,6 +1383,10 @@ contract: {
 				{type: "string", name: "reachability", number: 13},
 				{type: "int32", name: "web_port", number: 14},
 				{type: "string", name: "phase", number: 15},
+				{type: "string", name: "space_id", number: 16},
+				{type: "string", name: "app_mode", number: 17},
+				{type: "string", name: "catalog_id", number: 18},
+				{type: "string", name: "manifest_cue", number: 19},
 			]},
 			{kind: "message", name: "GetAppsRequest", fields: []},
 			{kind: "message", name: "GetAppsResponse", fields: [
@@ -1053,6 +1398,10 @@ contract: {
 				{type: "string", name: "instance_id", number: 3},
 				{type: "bool", name: "persistence", number: 4},
 				{type: "int32", name: "web_port", number: 5},
+				{type: "string", name: "space_id", number: 6},
+				{type: "string", name: "app_mode", number: 7},
+				{type: "string", name: "catalog_id", number: 8},
+				{type: "string", name: "manifest_cue", number: 9},
 			]},
 			{kind: "message", name: "CreateAppResponse", fields: [
 				{type: "string", name: "id", number: 1},
@@ -1608,6 +1957,11 @@ contract: {
 				{type: "string", name: "head_commit", number: 11},
 				{type: "int32", name: "people_total", number: 12},
 				{type: "int32", name: "devices_online", number: 13},
+				{type: "uint64", name: "epoch_seq", number: 14},
+				{type: "int32", name: "resilience_score", number: 15},
+				{type: "string", name: "resilience_headline", number: 16},
+				{type: "int64", name: "swarmfs_bytes", number: 17},
+				{type: "int32", name: "pending_approvals", number: 18},
 			]},
 			{kind: "message", name: "ErrorDetail", fields: [
 				{type: "string", name: "code", number: 1},
@@ -1634,6 +1988,12 @@ contract: {
 				{type: "int64", name: "date_unix", number: 5},
 				{rule: "repeated", type: "string", name: "parent_hashes", number: 6},
 				{rule: "repeated", type: "string", name: "refs", number: 7},
+				{type: "string", name: "root_hash", number: 8},
+				{type: "uint64", name: "epoch_seq", number: 9},
+				{type: "string", name: "epoch_id", number: 10},
+				{type: "string", name: "write_id", number: 11},
+				{type: "string", name: "author_id", number: 12},
+				{type: "int32", name: "replicated_peers", number: 13},
 			]},
 			{kind: "message", name: "CommitGraphRelation", fields: [
 				{type: "string", name: "parent_hash", number: 1},
@@ -1731,6 +2091,7 @@ contract: {
 			{kind: "message", name: "ExecuteSqlRequest", fields: [
 				{type: "string", name: "sql", number: 1},
 				{type: "int32", name: "max_rows", number: 2},
+				{type: "string", name: "as_of_commit", number: 3},
 			]},
 			{kind: "message", name: "ExecuteSqlResponse", fields: [
 				{rule: "repeated", type: "string", name: "columns", number: 1},
@@ -1738,6 +2099,329 @@ contract: {
 				{type: "int64", name: "rows_affected", number: 3},
 				{type: "bool", name: "truncated", number: 4},
 				{type: "string", name: "message", number: 5},
+				{type: "string", name: "as_of_commit", number: 6},
+			]},
+			{kind: "message", name: "CreateEpochCheckpointRequest", fields: []},
+			{kind: "message", name: "CreateEpochCheckpointResponse", fields: [
+				{type: "uint64", name: "epoch_seq", number: 1},
+				{type: "string", name: "epoch_id", number: 2},
+				{type: "string", name: "genesis_commit", number: 3},
+				{type: "string", name: "genesis_root", number: 4},
+			]},
+			{kind: "message", name: "Space", fields: [
+				{type: "string", name: "id", number: 1},
+				{type: "string", name: "name", number: 2},
+				{type: "string", name: "kind", number: 3},
+				{type: "string", name: "color", number: 4},
+				{type: "string", name: "swarmfs_scope", number: 5},
+				{type: "string", name: "swarmfs_namespace", number: 6},
+				{type: "string", name: "description", number: 7},
+				{type: "string", name: "created_at", number: 8},
+			]},
+			{kind: "message", name: "ListSpacesRequest", fields: []},
+			{kind: "message", name: "ListSpacesResponse", fields: [
+				{rule: "repeated", type: "Space", name: "spaces", number: 1},
+			]},
+			{kind: "message", name: "CreateSpaceRequest", fields: [
+				{type: "string", name: "name", number: 1},
+				{type: "string", name: "kind", number: 2},
+				{type: "string", name: "color", number: 3},
+				{type: "string", name: "description", number: 4},
+			]},
+			{kind: "message", name: "CreateSpaceResponse", fields: [
+				{type: "Space", name: "space", number: 1},
+			]},
+			{kind: "message", name: "SpaceFileEntry", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "name", number: 2},
+				{type: "string", name: "path", number: 3},
+				{type: "bool", name: "is_dir", number: 4},
+				{type: "uint64", name: "size_bytes", number: 5},
+				{type: "int64", name: "mod_time_unix", number: 6},
+				{type: "string", name: "logical_hash", number: 7},
+				{type: "bool", name: "pinned_offline", number: 8},
+				{type: "string", name: "sync_state", number: 9},
+			]},
+			{kind: "message", name: "ListSpaceFilesRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "path", number: 2},
+			]},
+			{kind: "message", name: "ListSpaceFilesResponse", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "path", number: 2},
+				{rule: "repeated", type: "SpaceFileEntry", name: "entries", number: 3},
+			]},
+			{kind: "message", name: "ReadSpaceFileRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "path", number: 2},
+			]},
+			{kind: "message", name: "ReadSpaceFileResponse", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "path", number: 2},
+				{type: "bytes", name: "content", number: 3},
+				{type: "uint64", name: "size_bytes", number: 4},
+				{type: "string", name: "logical_hash", number: 5},
+				{type: "string", name: "commit_hash", number: 6},
+			]},
+			{kind: "message", name: "WriteSpaceFileRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "path", number: 2},
+				{type: "bytes", name: "content", number: 3},
+				{type: "string", name: "message", number: 4},
+			]},
+			{kind: "message", name: "WriteSpaceFileResponse", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "path", number: 2},
+				{type: "uint64", name: "size_bytes", number: 3},
+				{type: "string", name: "logical_hash", number: 4},
+				{type: "string", name: "commit_hash", number: 5},
+			]},
+			{kind: "message", name: "CreateSpaceFolderRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "path", number: 2},
+			]},
+			{kind: "message", name: "CreateSpaceFolderResponse", fields: []},
+			{kind: "message", name: "DeleteSpaceFileRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "path", number: 2},
+			]},
+			{kind: "message", name: "DeleteSpaceFileResponse", fields: []},
+			{kind: "message", name: "SetFilePinPolicyRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "path", number: 2},
+				{type: "bool", name: "pinned", number: 3},
+			]},
+			{kind: "message", name: "SetFilePinPolicyResponse", fields: []},
+			{kind: "message", name: "CreateFileShareLinkRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "path", number: 2},
+			]},
+			{kind: "message", name: "CreateFileShareLinkResponse", fields: [
+				{type: "string", name: "capability_uri", number: 1},
+			]},
+			{kind: "message", name: "StorageSummary", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "scope", number: 2},
+				{type: "string", name: "namespace", number: 3},
+				{type: "string", name: "head_commit", number: 4},
+				{type: "string", name: "tree_root", number: 5},
+				{type: "int64", name: "blob_store_bytes", number: 6},
+				{type: "int32", name: "mounted_spaces", number: 7},
+				{type: "int32", name: "pinned_paths", number: 8},
+				{type: "uint64", name: "reads", number: 9},
+				{type: "uint64", name: "writes", number: 10},
+				{type: "string", name: "cipher", number: 11},
+				{type: "bool", name: "healthy", number: 12},
+			]},
+			{kind: "message", name: "GetStorageSummaryRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+			]},
+			{kind: "message", name: "GetStorageSummaryResponse", fields: [
+				{type: "StorageSummary", name: "summary", number: 1},
+			]},
+			{kind: "message", name: "ContinuityCopy", fields: [
+				{type: "string", name: "name", number: 1},
+				{type: "string", name: "kind", number: 2},
+				{type: "string", name: "location", number: 3},
+				{type: "string", name: "status", number: 4},
+				{type: "string", name: "detail", number: 5},
+				{type: "string", name: "last_check", number: 6},
+			]},
+			{kind: "message", name: "ContinuitySnapshot", fields: [
+				{type: "string", name: "id", number: 1},
+				{type: "string", name: "space_id", number: 2},
+				{type: "string", name: "target_kind", number: 3},
+				{type: "string", name: "label", number: 4},
+				{type: "string", name: "commit_hash", number: 5},
+				{type: "string", name: "root_hash", number: 6},
+				{type: "string", name: "swarmfs_ref", number: 7},
+				{type: "int64", name: "size_bytes", number: 8},
+				{type: "string", name: "verified_at", number: 9},
+				{type: "string", name: "status", number: 10},
+				{type: "string", name: "created_at", number: 11},
+			]},
+			{kind: "message", name: "ContinuityStatus", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "space_name", number: 2},
+				{type: "int32", name: "resilience_score", number: 3},
+				{type: "string", name: "headline", number: 4},
+				{type: "string", name: "summary", number: 5},
+				{type: "uint64", name: "epoch_seq", number: 6},
+				{type: "string", name: "epoch_id", number: 7},
+				{type: "int32", name: "archived_epochs", number: 8},
+				{type: "string", name: "head_commit", number: 9},
+				{type: "int64", name: "swarmfs_bytes", number: 10},
+				{type: "bool", name: "swarmfs_healthy", number: 11},
+				{type: "string", name: "swarmfs_cipher", number: 12},
+				{type: "int32", name: "vault_sealed_secrets", number: 13},
+				{type: "int32", name: "cedar_members", number: 14},
+				{type: "int32", name: "cedar_policies", number: 15},
+				{type: "int32", name: "responsive_peers", number: 16},
+				{rule: "repeated", type: "ContinuityCopy", name: "copies", number: 17},
+				{rule: "repeated", type: "ContinuitySnapshot", name: "snapshots", number: 18},
+			]},
+			{kind: "message", name: "GetContinuityStatusRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+			]},
+			{kind: "message", name: "GetContinuityStatusResponse", fields: [
+				{type: "ContinuityStatus", name: "status", number: 1},
+			]},
+			{kind: "message", name: "CreateContinuitySnapshotRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "label", number: 2},
+			]},
+			{kind: "message", name: "CreateContinuitySnapshotResponse", fields: [
+				{type: "ContinuitySnapshot", name: "snapshot", number: 1},
+			]},
+			{kind: "message", name: "AppCatalogItem", fields: [
+				{type: "string", name: "id", number: 1},
+				{type: "string", name: "name", number: 2},
+				{type: "string", name: "category", number: 3},
+				{type: "string", name: "mode", number: 4},
+				{type: "string", name: "summary", number: 5},
+				{type: "string", name: "installer_ref", number: 6},
+				{type: "int32", name: "web_port", number: 7},
+				{type: "bool", name: "persistence", number: 8},
+				{rule: "repeated", type: "string", name: "permissions", number: 9},
+				{type: "string", name: "manifest_cue", number: 10},
+			]},
+			{kind: "message", name: "ListAppCatalogRequest", fields: []},
+			{kind: "message", name: "ListAppCatalogResponse", fields: [
+				{rule: "repeated", type: "AppCatalogItem", name: "items", number: 1},
+			]},
+			{kind: "message", name: "AppGrant", fields: [
+				{type: "string", name: "id", number: 1},
+				{type: "string", name: "app_id", number: 2},
+				{type: "string", name: "space_id", number: 3},
+				{type: "string", name: "subject_kind", number: 4},
+				{type: "string", name: "subject_id", number: 5},
+				{type: "string", name: "capability", number: 6},
+				{type: "string", name: "granted_by", number: 7},
+				{type: "string", name: "created_at", number: 8},
+			]},
+			{kind: "message", name: "ListAppGrantsRequest", fields: [
+				{type: "string", name: "app_id", number: 1},
+			]},
+			{kind: "message", name: "ListAppGrantsResponse", fields: [
+				{rule: "repeated", type: "AppGrant", name: "grants", number: 1},
+			]},
+			{kind: "message", name: "SetAppGrantRequest", fields: [
+				{type: "string", name: "app_id", number: 1},
+				{type: "string", name: "space_id", number: 2},
+				{type: "string", name: "subject_kind", number: 3},
+				{type: "string", name: "subject_id", number: 4},
+				{type: "string", name: "capability", number: 5},
+			]},
+			{kind: "message", name: "SetAppGrantResponse", fields: [
+				{type: "AppGrant", name: "grant", number: 1},
+			]},
+			{kind: "message", name: "RevokeAppGrantRequest", fields: [
+				{type: "string", name: "grant_id", number: 1},
+			]},
+			{kind: "message", name: "RevokeAppGrantResponse", fields: []},
+			{kind: "message", name: "Persona", fields: [
+				{type: "string", name: "id", number: 1},
+				{type: "string", name: "space_id", number: 2},
+				{type: "string", name: "name", number: 3},
+				{type: "string", name: "role", number: 4},
+				{type: "string", name: "description", number: 5},
+				{type: "string", name: "host_machine_id", number: 6},
+				{type: "string", name: "autonomy_tier", number: 7},
+				{type: "string", name: "public_key", number: 8},
+				{type: "string", name: "status", number: 9},
+				{type: "string", name: "created_at", number: 10},
+			]},
+			{kind: "message", name: "ListPersonasRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+			]},
+			{kind: "message", name: "ListPersonasResponse", fields: [
+				{rule: "repeated", type: "Persona", name: "personas", number: 1},
+			]},
+			{kind: "message", name: "CreatePersonaRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "name", number: 2},
+				{type: "string", name: "role", number: 3},
+				{type: "string", name: "description", number: 4},
+				{type: "string", name: "autonomy_tier", number: 5},
+				{type: "string", name: "host_machine_id", number: 6},
+			]},
+			{kind: "message", name: "CreatePersonaResponse", fields: [
+				{type: "Persona", name: "persona", number: 1},
+			]},
+			{kind: "message", name: "UpdatePersonaAutonomyRequest", fields: [
+				{type: "string", name: "persona_id", number: 1},
+				{type: "string", name: "autonomy_tier", number: 2},
+			]},
+			{kind: "message", name: "UpdatePersonaAutonomyResponse", fields: [
+				{type: "Persona", name: "persona", number: 1},
+			]},
+			{kind: "message", name: "ChatThread", fields: [
+				{type: "string", name: "id", number: 1},
+				{type: "string", name: "space_id", number: 2},
+				{type: "string", name: "title", number: 3},
+				{type: "string", name: "kind", number: 4},
+				{type: "string", name: "persona_id", number: 5},
+				{type: "bool", name: "pinned", number: 6},
+				{type: "string", name: "updated_at", number: 7},
+				{type: "string", name: "created_at", number: 8},
+			]},
+			{kind: "message", name: "ChatTraceEntry", fields: [
+				{type: "string", name: "tool", number: 1},
+				{type: "string", name: "detail", number: 2},
+				{type: "string", name: "status", number: 3},
+			]},
+			{kind: "message", name: "ChatMessage", fields: [
+				{type: "string", name: "id", number: 1},
+				{type: "string", name: "thread_id", number: 2},
+				{type: "string", name: "space_id", number: 3},
+				{type: "string", name: "author_kind", number: 4},
+				{type: "string", name: "author_id", number: 5},
+				{type: "string", name: "author_name", number: 6},
+				{type: "string", name: "author_device", number: 7},
+				{type: "string", name: "summary", number: 8},
+				{rule: "repeated", type: "string", name: "plan_steps", number: 9},
+				{rule: "repeated", type: "ChatTraceEntry", name: "trace", number: 10},
+				{type: "string", name: "approval_status", number: 11},
+				{type: "string", name: "approval_title", number: 12},
+				{type: "string", name: "write_event_id", number: 13},
+				{type: "int32", name: "replicated_peers", number: 14},
+				{type: "string", name: "created_at", number: 15},
+			]},
+			{kind: "message", name: "ListChatThreadsRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+			]},
+			{kind: "message", name: "ListChatThreadsResponse", fields: [
+				{rule: "repeated", type: "ChatThread", name: "threads", number: 1},
+			]},
+			{kind: "message", name: "CreateChatThreadRequest", fields: [
+				{type: "string", name: "space_id", number: 1},
+				{type: "string", name: "title", number: 2},
+				{type: "string", name: "kind", number: 3},
+				{type: "string", name: "persona_id", number: 4},
+			]},
+			{kind: "message", name: "CreateChatThreadResponse", fields: [
+				{type: "ChatThread", name: "thread", number: 1},
+			]},
+			{kind: "message", name: "ListChatMessagesRequest", fields: [
+				{type: "string", name: "thread_id", number: 1},
+			]},
+			{kind: "message", name: "ListChatMessagesResponse", fields: [
+				{rule: "repeated", type: "ChatMessage", name: "messages", number: 1},
+			]},
+			{kind: "message", name: "SendChatMessageRequest", fields: [
+				{type: "string", name: "thread_id", number: 1},
+				{type: "string", name: "text", number: 2},
+			]},
+			{kind: "message", name: "SendChatMessageResponse", fields: [
+				{type: "ChatMessage", name: "user_message", number: 1},
+				{type: "ChatMessage", name: "reply_message", number: 2},
+			]},
+			{kind: "message", name: "ResolveChatApprovalRequest", fields: [
+				{type: "string", name: "message_id", number: 1},
+				{type: "bool", name: "approve", number: 2},
+			]},
+			{kind: "message", name: "ResolveChatApprovalResponse", fields: [
+				{type: "ChatMessage", name: "outcome_message", number: 1},
 			]},
 			{kind: "message", name: "WriteConfirmation", fields: [
 				{type: "string", name: "stage", number: 1, comment: "Strongest observed boundary: no_change, local_accepted, or other_peer_available."},
@@ -1911,6 +2595,68 @@ lineage: {
 			SqlRow?:                             #SqlRow
 			ExecuteSqlRequest?:                  #ExecuteSqlRequest
 			ExecuteSqlResponse?:                 #ExecuteSqlResponse
+			CreateEpochCheckpointRequest?:       #CreateEpochCheckpointRequest
+			CreateEpochCheckpointResponse?:      #CreateEpochCheckpointResponse
+			Space?:                              #Space
+			ListSpacesRequest?:                  #ListSpacesRequest
+			ListSpacesResponse?:                 #ListSpacesResponse
+			CreateSpaceRequest?:                 #CreateSpaceRequest
+			CreateSpaceResponse?:                #CreateSpaceResponse
+			SpaceFileEntry?:                     #SpaceFileEntry
+			ListSpaceFilesRequest?:              #ListSpaceFilesRequest
+			ListSpaceFilesResponse?:             #ListSpaceFilesResponse
+			ReadSpaceFileRequest?:               #ReadSpaceFileRequest
+			ReadSpaceFileResponse?:              #ReadSpaceFileResponse
+			WriteSpaceFileRequest?:              #WriteSpaceFileRequest
+			WriteSpaceFileResponse?:             #WriteSpaceFileResponse
+			CreateSpaceFolderRequest?:           #CreateSpaceFolderRequest
+			CreateSpaceFolderResponse?:          #CreateSpaceFolderResponse
+			DeleteSpaceFileRequest?:             #DeleteSpaceFileRequest
+			DeleteSpaceFileResponse?:            #DeleteSpaceFileResponse
+			SetFilePinPolicyRequest?:            #SetFilePinPolicyRequest
+			SetFilePinPolicyResponse?:           #SetFilePinPolicyResponse
+			CreateFileShareLinkRequest?:         #CreateFileShareLinkRequest
+			CreateFileShareLinkResponse?:        #CreateFileShareLinkResponse
+			StorageSummary?:                     #StorageSummary
+			GetStorageSummaryRequest?:           #GetStorageSummaryRequest
+			GetStorageSummaryResponse?:          #GetStorageSummaryResponse
+			ContinuityCopy?:                     #ContinuityCopy
+			ContinuitySnapshot?:                 #ContinuitySnapshot
+			ContinuityStatus?:                   #ContinuityStatus
+			GetContinuityStatusRequest?:         #GetContinuityStatusRequest
+			GetContinuityStatusResponse?:        #GetContinuityStatusResponse
+			CreateContinuitySnapshotRequest?:    #CreateContinuitySnapshotRequest
+			CreateContinuitySnapshotResponse?:   #CreateContinuitySnapshotResponse
+			AppCatalogItem?:                     #AppCatalogItem
+			ListAppCatalogRequest?:              #ListAppCatalogRequest
+			ListAppCatalogResponse?:             #ListAppCatalogResponse
+			AppGrant?:                           #AppGrant
+			ListAppGrantsRequest?:               #ListAppGrantsRequest
+			ListAppGrantsResponse?:              #ListAppGrantsResponse
+			SetAppGrantRequest?:                 #SetAppGrantRequest
+			SetAppGrantResponse?:                #SetAppGrantResponse
+			RevokeAppGrantRequest?:              #RevokeAppGrantRequest
+			RevokeAppGrantResponse?:             #RevokeAppGrantResponse
+			Persona?:                            #Persona
+			ListPersonasRequest?:                #ListPersonasRequest
+			ListPersonasResponse?:               #ListPersonasResponse
+			CreatePersonaRequest?:               #CreatePersonaRequest
+			CreatePersonaResponse?:              #CreatePersonaResponse
+			UpdatePersonaAutonomyRequest?:       #UpdatePersonaAutonomyRequest
+			UpdatePersonaAutonomyResponse?:      #UpdatePersonaAutonomyResponse
+			ChatThread?:                         #ChatThread
+			ChatTraceEntry?:                     #ChatTraceEntry
+			ChatMessage?:                        #ChatMessage
+			ListChatThreadsRequest?:             #ListChatThreadsRequest
+			ListChatThreadsResponse?:            #ListChatThreadsResponse
+			CreateChatThreadRequest?:            #CreateChatThreadRequest
+			CreateChatThreadResponse?:           #CreateChatThreadResponse
+			ListChatMessagesRequest?:            #ListChatMessagesRequest
+			ListChatMessagesResponse?:           #ListChatMessagesResponse
+			SendChatMessageRequest?:             #SendChatMessageRequest
+			SendChatMessageResponse?:            #SendChatMessageResponse
+			ResolveChatApprovalRequest?:         #ResolveChatApprovalRequest
+			ResolveChatApprovalResponse?:        #ResolveChatApprovalResponse
 		}
 	}]
 	lenses: []

@@ -775,12 +775,21 @@ func runtimeStateToP2PProto(ctx context.Context, reader swarmionRuntimeReader, r
 		return nil, fmt.Errorf("swarmion status is not available")
 	}
 	metrics := reader.EventReceiptMetrics()
+	headRoot := ""
+	if !status.Head.Root.IsZero() {
+		headRoot = status.Head.Root.String()
+	}
+	epochRoot := headRoot
+	if !status.ActiveEpoch.Genesis.Root.IsZero() {
+		epochRoot = status.ActiveEpoch.Genesis.Root.String()
+	}
 	out := &proto.RuntimeState{
 		PeerId:                                 status.PeerID,
 		ManifestDigest:                         status.GenesisDigest,
-		CheckpointRootHash:                     status.Head.Root,
-		DurableMainRootHash:                    status.Head.Root,
-		ProtocolCheckpointRootHash:             status.Head.Root,
+		CheckpointRootHash:                     epochRoot,
+		TentativeRootHash:                      headRoot,
+		DurableMainRootHash:                    headRoot,
+		ProtocolCheckpointRootHash:             epochRoot,
 		RoutedPeers:                            append([]string(nil), status.RoutedPeers...),
 		ParticipatingPeers:                     append([]string(nil), status.ParticipatingPeers...),
 		PhysicalConnectedPeers:                 append([]string(nil), physicalConnectedPeers...),

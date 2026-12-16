@@ -21,12 +21,13 @@ const (
 	OperationSchemaInstanceDelete     = "io.protos.instances.delete/v1"
 	OperationSchemaPeerDrainAuthorize = "io.protos.instances.peer-drain-authorize/v1"
 
-	clockOverflowRetries = 64
+	clockOverflowRetries     = 64
+	defaultReplicationWait   = 2 * time.Second
 )
 
 var (
 	// ErrWriteRejected reports that the fold refused a write, for example as
-	// a conflict with a write ordered before it.
+	// a conflict or Cedar authorization denial.
 	ErrWriteRejected = errors.New("swarmion write rejected")
 	// ErrPublishedWriteNoChange reports a write that changed nothing.
 	ErrPublishedWriteNoChange = errors.New("published write operation made no content change")
@@ -39,7 +40,6 @@ var (
 
 // PublishedWriteReceipt is what Protos keeps about one admitted write.
 // Committed means placed in the folded state; Draft means staged offline.
-// Placement is not final: a later flip is recorded by outcomes.go.
 type PublishedWriteReceipt struct {
 	Committed             bool   `json:"committed,omitempty"`
 	Draft                 bool   `json:"draft,omitempty"`
@@ -69,9 +69,8 @@ const (
 	PublishedWriteConfirmationOtherPeerAvailable PublishedWriteConfirmationStage = "other_peer_available"
 )
 
-// WriteAvailability is kept for API clients. Swarmion has no per-write
-// replica proof, so it lists the peers participating when the write placed
-// and never reports a confirmed copy.
+// WriteAvailability reports Swarmion's protocol-receipt replication status
+// observed for a write.
 type WriteAvailability struct {
 	Available              bool
 	RequiredOtherPeers     int
@@ -223,13 +222,13 @@ type OperationStatus struct {
 }
 
 func (s OperationStatus) Accepted() bool {
-	return s.Kind == swarmion.Placed || s.Kind == swarmion.StatusDraft
+	return s.Kind == swarmion.StatusPlaced || s.Kind == swarmion.StatusDraft
 }
 func (s OperationStatus) NoChange() bool { return s.Kind == swarmion.StatusNoChange }
 func (s OperationStatus) Absent() bool {
 	return s.Kind == swarmion.StatusNotAccepted || s.Kind == swarmion.StatusDropped
 }
-func (s OperationStatus) Rejected() bool { return s.Kind == swarmion.Rejected }
+func (s OperationStatus) Rejected() bool { return s.Kind == swarmion.StatusRejected }
 func (s OperationStatus) Pending() bool  { return s.Kind == swarmion.StatusPending }
 
 // LookupPublishedWriteOperation reports the operation's status now.
@@ -238,7 +237,7 @@ func (db *DB) LookupPublishedWriteOperation(ctx context.Context, operation Publi
 	if err != nil {
 		return OperationStatus{}, err
 	}
-	status, err := store.Lookup(ctx, operation.Token())
+	status, err := store.Status(ctx, operation.Token())
 	if err != nil {
 		return OperationStatus{}, err
 	}
@@ -258,6 +257,20 @@ func (db *DB) WaitPublishedWriteOperation(ctx context.Context, operation Publish
 	return operationStatus(status, operation), nil
 }
 
+// WaitWriteReplicated blocks until at least minPeers distinct direct Swarmion
+// neighbours return signed protocol receipts proving durable possession of the
+// write identified by token.
+func (db *DB) WaitWriteReplicated(ctx context.Context, token string, minPeers int) (swarmion.EventRef, error) {
+	store, err := db.currentStore()
+	if err != nil {
+		return swarmion.EventRef{}, err
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return store.WaitReplicated(ctx, token, minPeers)
+}
+
 func operationStatus(status swarmion.LookupStatus, operation PublishedWriteOperation) OperationStatus {
 	receipt := receiptFromStatus(status)
 	receipt.AuthorPeerID = operation.Author
@@ -267,15 +280,15 @@ func operationStatus(status swarmion.LookupStatus, operation PublishedWriteOpera
 
 func receiptFromStatus(status swarmion.LookupStatus) PublishedWriteReceipt {
 	return PublishedWriteReceipt{
-		Committed:          status.Kind == swarmion.Placed,
+		Committed:          status.Kind == swarmion.StatusPlaced,
 		Draft:              status.Kind == swarmion.StatusDraft,
 		Status:             status.Kind.String(),
 		Token:              status.Token,
-		EventID:            string(status.EventID),
+		EventID:            eventIDString(status.EventID),
 		DraftID:            status.DraftID,
 		PublishedRootHash:  status.RootAfter,
-		CheckpointCommitID: status.Checkpoint.Commit,
-		CheckpointRootHash: status.Checkpoint.Root,
+		CheckpointCommitID: hashString(status.Checkpoint.Commit),
+		CheckpointRootHash: hashString(status.Checkpoint.Root),
 	}
 }
 
@@ -286,7 +299,7 @@ func waitSettled(ctx context.Context, store *swarmion.DB, token string) (swarmio
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		status, err := store.Lookup(ctx, token)
+		status, err := store.Status(ctx, token)
 		if err != nil {
 			return status, err
 		}
@@ -382,7 +395,7 @@ func (db *DB) write(ctx context.Context, label, token string, statements []write
 	}
 	store, err := db.currentStore()
 	if err != nil {
-		return PublishedWriteReceipt{}, 0, err
+		return PublishedWriteReceipt{}, "", err
 	}
 	if len(statements) == 0 {
 		return PublishedWriteReceipt{}, swarmion.StatusNoChange, nil
@@ -410,32 +423,29 @@ func (db *DB) write(ctx context.Context, label, token string, statements []write
 			}
 			err = nil
 		case errors.Is(err, swarmion.ErrClockOverflow) && attempt < clockOverflowRetries:
-			// Retryable without committing: wait for the wall clock to move.
 			select {
 			case <-ctx.Done():
-				return PublishedWriteReceipt{}, 0, ctx.Err()
+				return PublishedWriteReceipt{}, "", ctx.Err()
 			case <-time.After(2 * time.Millisecond):
 			}
 			continue
 		case errors.Is(err, swarmion.ErrDraftProjectionStopped) && !droppedConflictedDraft:
-			// An offline draft no longer applies. Desired state is
-			// re-derived by reconcilers, so drop it and write afresh.
 			droppedConflictedDraft = true
-			dropped, dropErr := store.DropConflictedDraft(ctx)
+			dropped, dropErr := store.Drafts().DropConflicted(ctx)
 			if dropErr != nil {
-				return PublishedWriteReceipt{}, 0, errors.Join(err, fmt.Errorf("drop conflicted drafts: %w", dropErr))
+				return PublishedWriteReceipt{}, "", errors.Join(err, fmt.Errorf("drop conflicted drafts: %w", dropErr))
 			}
 			notifyLog.Warnf("dropped %d conflicted offline draft(s) before %s", len(dropped), label)
 			continue
 		default:
 			db.transactionMetrics.operationTransactionsFailed.Add(1)
-			return PublishedWriteReceipt{}, 0, err
+			return PublishedWriteReceipt{}, "", err
 		}
 		break
 	}
 	db.transactionMetrics.commitsSucceeded.Add(1)
-	if receipt.EventID != "" {
-		db.outcomes.track(string(receipt.EventID), trackedWrite{label: label, token: token, tables: tables})
+	if !receipt.EventID.IsZero() {
+		db.outcomes.track(receipt.EventID.String(), trackedWrite{label: label, token: token, tables: tables})
 	}
 	defer db.triggerTableChangeCallbacks(tables...)
 
@@ -445,18 +455,18 @@ func (db *DB) write(ctx context.Context, label, token string, statements []write
 	status, err := waitSettled(ctx, store, token)
 	result := receiptFromStatus(status)
 	if result.EventID == "" {
-		result.EventID = string(receipt.EventID)
+		result.EventID = eventIDString(receipt.EventID)
 	}
 	if err != nil {
 		return result, status.Kind, err
 	}
 	switch status.Kind {
-	case swarmion.Placed, swarmion.StatusDraft:
+	case swarmion.StatusPlaced, swarmion.StatusDraft:
 		return result, status.Kind, nil
 	case swarmion.StatusNoChange:
 		db.transactionMetrics.noopCommitOutcomes.Add(1)
 		return result, status.Kind, nil
-	case swarmion.Rejected:
+	case swarmion.StatusRejected:
 		db.transactionMetrics.typedConflicts.Add(1)
 		return result, status.Kind, &WriteRejectedError{Label: label, Token: token, EventID: result.EventID, Reason: string(status.Reason), Detail: status.Detail}
 	default:
@@ -468,9 +478,11 @@ func (db *DB) ordinaryToken() string {
 	return fmt.Sprintf("%s/%s", OperationSchemaOrdinarySQLWrite, MustNewUUIDv7())
 }
 
-// confirm turns a write result into the confirmation API clients expect.
+// confirm turns a write result into the confirmation API clients expect, using
+// Swarmion's WaitReplicated protocol receipts whenever peers are responsive.
 func (db *DB) confirm(ctx context.Context, label string, statements []writeStatement) (PublishedWriteConfirmation, error) {
-	receipt, kind, err := db.write(ctx, label, db.ordinaryToken(), statements)
+	token := db.ordinaryToken()
+	receipt, kind, err := db.write(ctx, label, token, statements)
 	confirmation := PublishedWriteConfirmation{Receipt: receipt}
 	if err != nil {
 		if receipt.HasExactEventIdentity() && kind == swarmion.StatusPending {
@@ -487,20 +499,37 @@ func (db *DB) confirm(ctx context.Context, label string, statements []writeState
 	default:
 		confirmation.Stage = PublishedWriteConfirmationLocalAccepted
 	}
-	// Swarmion syncs the write to every participating peer but gives no
-	// per-write proof that another peer holds it, so other-peer
-	// availability always stays pending.
+
 	peers := db.ParticipatingPeerIDs()
-	confirmation.AvailabilityPending = true
 	confirmation.Availability = WriteAvailability{
 		RequiredOtherPeers: 1,
 		CandidateScope:     "current_logical_peers",
 		EligiblePeerIDs:    peers,
 	}
 	if len(peers) == 0 {
+		confirmation.AvailabilityPending = true
 		confirmation.Availability.NoCurrentEligiblePeers = true
 		confirmation.Availability.ReasonCode = "no_current_eligible_peers"
+		return confirmation, nil
 	}
+
+	if kind == swarmion.StatusPlaced {
+		if store, err := db.currentStore(); err == nil && store.Observe().Sync.ResponsivePeers > 0 {
+			waitCtx, cancel := context.WithTimeout(ctx, defaultReplicationWait)
+			_, repErr := store.WaitReplicated(waitCtx, token, 1)
+			cancel()
+			if repErr == nil {
+				confirmation.Stage = PublishedWriteConfirmationOtherPeerAvailable
+				confirmation.Availability.Available = true
+				confirmation.Availability.ConfirmedOtherPeers = 1
+				confirmation.AvailabilityPending = false
+				return confirmation, nil
+			}
+			confirmation.AvailabilityError = repErr.Error()
+			confirmation.Availability.ReasonCode = "insufficient_other_peer_receipts"
+		}
+	}
+	confirmation.AvailabilityPending = true
 	return confirmation, nil
 }
 
@@ -613,7 +642,7 @@ func (db *DB) PublishedWriteSettled(ctx context.Context, receipt PublishedWriteR
 	if token == "" {
 		return false, fmt.Errorf("write receipt has no token")
 	}
-	status, err := store.Lookup(ctx, token)
+	status, err := store.Status(ctx, token)
 	if err != nil {
 		return false, err
 	}

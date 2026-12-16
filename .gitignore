@@ -52,6 +52,9 @@ vendor/**
 
 # Protos
 bin/
+clients/cli/cli
+protos.key
+protos.pub
 .aider*
 tmp/
 .tmp/
@@ -61,8 +64,12 @@ local-macos-vms/
 cloud-provisioning/targets/output/
 cloud-provisioning/**/output/
 cloud-provisioning/**/.cache/
+os/out/
+os/.keys/
 *.raw
 *.img
 *.iso
+*.vhdx
+*.efi
 *.log
 .env*

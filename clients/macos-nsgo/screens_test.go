@@ -11,8 +11,8 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
-// TestScreens captures every section in light and dark on a real macOS
-// window (`task screenshots`). Headless runs skip it: they have no pixels.
+// TestScreens captures every Meta OS section in light and dark on a real macOS
+// window (`task -t clients/macos-nsgo/Taskfile.yml screenshots`).
 func TestScreens(t *testing.T) {
 	for _, appearance := range []struct {
 		name string
@@ -29,6 +29,7 @@ func TestScreens(t *testing.T) {
 			}
 			t.Setenv("PROTOS_FLUTTER_DATA_DIR", dir)
 			t.Setenv("PROTOS_FLUTTER_LOG_LEVEL", "warn")
+			t.Setenv("PROTOS_NO_TRAY", "1")
 
 			app := nsgotest.Start(t, Root, nsgotest.Size(1280, 820), nsgotest.Environment(core.Environment{Dark: appearance.dark}))
 			wait := func(what string, cond func() bool) {
@@ -43,7 +44,7 @@ func TestScreens(t *testing.T) {
 				}
 			}
 			shot := func(name string) {
-				time.Sleep(400 * time.Millisecond) // let transitions finish
+				time.Sleep(350 * time.Millisecond)
 				app.Settle()
 				app.Screenshot(appearance.name + "-" + name)
 			}
@@ -53,53 +54,50 @@ func TestScreens(t *testing.T) {
 			app.Type("id:init-username", "alice")
 			app.Type("id:field-name", "Alice Example")
 			app.Press("id:btn-create-organisation")
-			wait("the main shell", func() bool { return app.Exists("id:section-home") })
-			shot("apps-created-toast")
+			wait("the main shell", func() bool { return app.Exists("id:section-home") && app.Exists("id:home-pulse") })
+			shot("home")
 
-			for _, section := range allSections {
-				if !app.Exists("id:nav-" + string(section)) {
-					continue
-				}
+			// Space Switcher dropdown
+			app.Press("id:space-switcher")
+			wait("space switcher menu", func() bool { return app.Exists("id:space-switcher-menu") })
+			shot("space-switcher")
+			app.Key("escape")
+
+			for _, section := range []Section{
+				SectionChat, SectionApps, SectionFiles, SectionPeople,
+				SectionMachines, SectionContinuity, SectionHistory,
+			} {
 				app.Press("id:nav-" + string(section))
 				wait(string(section), func() bool { return app.Exists("id:section-" + string(section)) })
 				shot(string(section))
 			}
 
-			// The sheets, the palette and an invite.
+			// History SQL Query tab
+			app.Press("id:nav-history")
+			wait("history section", func() bool { return app.Exists("id:seg-sql") })
+			app.Press("id:seg-sql")
+			wait("SQL workbench", func() bool { return app.Exists("id:btn-run-sql") })
+			app.Press("id:btn-run-sql")
+			wait("SQL result", func() bool { return app.Exists("id:sql-result") })
+			shot("history-sql")
+
+			// Catalog view
 			app.Press("id:nav-apps")
-			wait("the apps section", func() bool { return app.Exists("id:btn-install-app") })
-			app.Press("id:btn-install-app >> nth=0")
-			wait("the install sheet", func() bool { return app.Exists("id:install-sheet") })
-			app.Type("id:field-name", "nextcloud")
-			app.Type("id:field-installer", "nextcloud/server:29")
-			shot("apps-install-sheet")
-			app.Press("id:btn-cancel")
-			wait("closed install", func() bool { return !app.Exists("id:install-sheet") })
+			wait("apps section", func() bool { return app.Exists("id:seg-catalog") })
+			app.Press("id:seg-catalog")
+			wait("catalog grid", func() bool { return app.Exists("id:catalog-grid") })
+			shot("apps-catalog")
 
-			app.Press("id:nav-machines")
-			wait("the machines section", func() bool { return app.Exists("id:btn-add-machine") })
-			app.Press("id:btn-add-machine >> nth=0")
-			wait("the deploy sheet", func() bool { return app.Exists("id:deploy-sheet") })
-			shot("machines-deploy-sheet")
-			app.Press("id:btn-cancel")
-			wait("closed deploy", func() bool { return !app.Exists("id:deploy-sheet") })
-
-			app.Press("id:nav-people")
-			wait("the people section", func() bool { return app.Exists("id:btn-invite-user") })
-			app.Press("id:btn-invite-user")
-			wait("the invite", func() bool { return app.Exists("id:invite-new_user") || app.Exists("id:message") })
-			shot("people-invite")
-
+			// Palette
 			app.Press("id:search")
 			wait("the palette", func() bool { return app.Exists("id:palette") })
 			shot("palette")
 			app.Key("escape")
 
-			// An error toast, as a failed action reports it.
-			app.Press("id:nav-sync")
-			wait("the sync section", func() bool { return app.Exists("id:seg-sql") })
+			// Error toast
+			app.Press("id:nav-history")
 			app.Press("id:seg-sql")
-			wait("the SQL shell", func() bool { return app.Exists("id:field-sql") })
+			wait("SQL field", func() bool { return app.Exists("id:field-sql") })
 			app.Clear("id:field-sql")
 			app.Type("id:field-sql", "SHOW DATABASES")
 			app.Press("id:btn-run-sql")
