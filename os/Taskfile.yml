@@ -24,7 +24,7 @@ tasks:
       - DOCKER_BUILDKIT=1 docker build --platform "linux/{{.ARCH}}" -t "protos-os-builder:{{.ARCH}}" -f ./builder/Dockerfile .
 
   binaries:
-    desc: Cross-compile pure-Go static binaries (protos-stage1, protos-init, protosd) for ARCH.
+    desc: Cross-compile pure-Go static binaries (protos-stage1, protos-init, protos-runner, protosd) for ARCH.
     cmds:
       - mkdir -p "{{.OUT_DIR}}/bin-{{.ARCH}}"
       - |
@@ -33,10 +33,11 @@ tasks:
         cd ../core
         CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-stage1" ./cmd/protos-stage1
         CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-init" ./cmd/protos-init
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-runner" ./cmd/protos-runner
         CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -tags "{{.NATIVE_GO_TAGS}}" -ldflags='-s -w' -o "$OUT_ABS/protosd" ./cmd/protosd
 
   probe-binaries:
-    desc: Cross-compile pure-Go static Milestone 1 probe binaries (protos-stage1, protos-init, protos-os-probe) for ARCH.
+    desc: Cross-compile pure-Go static Milestone 1 probe binaries for ARCH.
     cmds:
       - mkdir -p "{{.OUT_DIR}}/bin-probe-{{.ARCH}}"
       - |
@@ -45,7 +46,21 @@ tasks:
         cd ../core
         CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-stage1" ./cmd/protos-stage1
         CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-init" ./cmd/protos-init
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-runner" ./cmd/protos-runner
         CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protosd" ./cmd/protos-os-probe
+
+  m2-probe-binaries:
+    desc: Cross-compile pure-Go static Milestone 2 runtime verification probe binaries for ARCH.
+    cmds:
+      - mkdir -p "{{.OUT_DIR}}/bin-m2-{{.ARCH}}"
+      - |
+        set -euo pipefail
+        OUT_ABS="$(cd "{{.OUT_DIR}}/bin-m2-{{.ARCH}}" && pwd)"
+        cd ../core
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-stage1" ./cmd/protos-stage1
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-init" ./cmd/protos-init
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-runner" ./cmd/protos-runner
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protosd" ./cmd/protos-m2-probe
 
   build:
     desc: Build UEFI GPT raw disk image (Signed UKI + EROFS/dm-verity + systemd-boot) for ARCH.
@@ -94,3 +109,13 @@ tasks:
         vars: { ARCH: '{{.ARCH}}' }
     cmds:
       - ARCH="{{.ARCH}}" OUT_DIR="{{.OUT_DIR}}" KEYS_DIR="{{.KEYS_DIR}}" ./scripts/test-ab-qemu.sh
+
+  test:runtime:
+    desc: Run live Milestone 2 UEFI QEMU verification (gVisor runsc + Wasmtime WASI 0.2 + Option-A WireGuard IPv6 + crash survival).
+    deps:
+      - task: builder
+        vars: { ARCH: '{{.ARCH}}' }
+      - task: m2-probe-binaries
+        vars: { ARCH: '{{.ARCH}}' }
+    cmds:
+      - ARCH="{{.ARCH}}" OUT_DIR="{{.OUT_DIR}}" KEYS_DIR="{{.KEYS_DIR}}" ./scripts/test-runtime-qemu.sh

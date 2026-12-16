@@ -120,7 +120,7 @@ make_update_disk() {
     -v "$TEST_ABS:/out" \
     "protos-os-builder:${ARCH}" -euo pipefail -c "
       rm -f /out/$(basename "$out_img")
-      truncate -s 160M /out/$(basename "$out_img")
+      truncate -s 320M /out/$(basename "$out_img")
       mkfs.vfat -F 32 -n PROTOSUPD /out/$(basename "$out_img") >/dev/null
       mcopy -i /out/$(basename "$out_img") /src/stage-plan.json ::/stage-plan.json
       mcopy -i /out/$(basename "$out_img") /src/${slot_img} ::/${slot_img}

@@ -39,7 +39,7 @@ const swarmionModulePath = "github.com/nustiueudinastea/swarmion"
 var swarmionDependencyQuery = envOrDefault("SWARMION_DEP_QUERY", "main")
 
 var criticalDependencies = []dependency{
-	{Name: "containerd runtime", Path: "github.com/containerd/containerd/v2", Query: "latest"},
+	{Name: "OCI runtime spec", Path: "github.com/opencontainers/runtime-spec", Query: "latest"},
 	{Name: "Swarmion", Path: swarmionModulePath, Query: swarmionDependencyQuery, Repository: swarmionRepository},
 	{Name: "gRPC", Path: "google.golang.org/grpc", Query: "latest"},
 	{Name: "protobuf", Path: "google.golang.org/protobuf", Query: "latest"},

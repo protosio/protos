@@ -48,7 +48,7 @@ type ImageLoader interface {
 	LoadImageArchive(ctx context.Context, archivePath string, imageRef string) (imageregistry.LoadedImage, error)
 }
 
-// Create initializes the run time platform
+// Create initializes the native Btrfs/gVisor/Wasmtime runtime platform.
 func Create(networkManager *network.Manager, runtimeUnixSocket string) RuntimePlatform {
-	return createContainerdRuntimePlatform(networkManager, runtimeUnixSocket)
+	return createNativeRuntimePlatform(networkManager, runtimeUnixSocket)
 }

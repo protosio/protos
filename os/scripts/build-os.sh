@@ -13,6 +13,10 @@ VERITY_MODE="${VERITY_MODE:-panic_on_corruption}"
 PROTOSD_BIN="${PROTOSD_BIN:-/input/protosd}"
 STAGE1_BIN="${STAGE1_BIN:-/input/protos-stage1}"
 INIT_BIN="${INIT_BIN:-/input/protos-init}"
+RUNNER_BIN="${RUNNER_BIN:-/input/protos-runner}"
+RUNSC_BIN="${RUNSC_BIN:-/usr/local/bin/runsc}"
+WASMTIME_BIN="${WASMTIME_BIN:-/usr/local/bin/wasmtime}"
+TEST_ASSETS_DIR="${TEST_ASSETS_DIR:-}"
 PROBE_MODE="${PROBE_MODE:-}"
 CONSOLE_ARGS="${CONSOLE_ARGS:-}"
 ESP_SIZE_MIB="${ESP_SIZE_MIB:-256}"
@@ -45,7 +49,7 @@ if [ -z "$CONSOLE_ARGS" ]; then
   CONSOLE_ARGS="$DEFAULT_CONSOLE"
 fi
 
-for bin in "$STAGE1_BIN" "$INIT_BIN" "$PROTOSD_BIN"; do
+for bin in "$STAGE1_BIN" "$INIT_BIN" "$PROTOSD_BIN" "$RUNNER_BIN" "$RUNSC_BIN" "$WASMTIME_BIN"; do
   if [ ! -f "$bin" ]; then
     echo "Missing required input binary: $bin" >&2
     exit 1
@@ -195,26 +199,51 @@ mkdir -p \
 
 install -m 0755 "$INIT_BIN" "$ROOTFS/os/bin/protos-init"
 install -m 0755 "$PROTOSD_BIN" "$ROOTFS/os/bin/protosd"
+install -m 0755 "$RUNNER_BIN" "$ROOTFS/os/bin/protos-runner"
+install -m 0755 "$RUNSC_BIN" "$ROOTFS/os/bin/runsc"
+if [ -d "/usr/local/bin/gvisor-bin" ]; then
+  mkdir -p "$ROOTFS/os/bin/gvisor-bin"
+  cp -a /usr/local/bin/gvisor-bin/. "$ROOTFS/os/bin/gvisor-bin/"
+fi
+install -m 0755 "$WASMTIME_BIN" "$ROOTFS/os/bin/wasmtime"
 
-# Bundle mkfs.btrfs + btrfs and their minimal shared libs inside /os/lib via patchelf (no /usr tree!).
+# Bundle mkfs.btrfs + btrfs and any dynamic ELF loaders/libs needed by runtimes inside /os/lib via patchelf (no /usr tree!).
 install -m 0755 "$(command -v mkfs.btrfs)" "$ROOTFS/os/bin/mkfs.btrfs"
 install -m 0755 "$(command -v btrfs)" "$ROOTFS/os/bin/btrfs"
 
-LD_SO=""
-for bin in "$ROOTFS/os/bin/mkfs.btrfs" "$ROOTFS/os/bin/btrfs"; do
-  interp="$(patchelf --print-interpreter "$bin")"
-  LD_SO="$(basename "$interp")"
-  cp -L "$interp" "$ROOTFS/os/lib/$LD_SO"
-  ldd "$bin" | awk '/=> \// {print $3}' | while IFS= read -r lib; do
-    cp -L "$lib" "$ROOTFS/os/lib/$(basename "$lib")"
+declare -A COPIED_INTERP=()
+for bin in "$ROOTFS/os/bin/mkfs.btrfs" "$ROOTFS/os/bin/btrfs" "$ROOTFS/os/bin/runsc" "$ROOTFS/os/bin/wasmtime"; do
+  interp="$(patchelf --print-interpreter "$bin" 2>/dev/null || true)"
+  if [ -z "$interp" ]; then
+    continue
+  fi
+  ld_name="$(basename "$interp")"
+  if [ -f "$interp" ]; then
+    cp -L "$interp" "$ROOTFS/os/lib/$ld_name"
+    chmod 0755 "$ROOTFS/os/lib/$ld_name"
+    COPIED_INTERP["$ld_name"]=1
+  fi
+  ldd "$bin" 2>/dev/null | awk '/=> \// {print $3}' | while IFS= read -r lib; do
+    if [ -f "$lib" ]; then
+      cp -L "$lib" "$ROOTFS/os/lib/$(basename "$lib")"
+      chmod 0755 "$ROOTFS/os/lib/$(basename "$lib")"
+    fi
   done
-  patchelf --set-interpreter "/os/lib/$LD_SO" --force-rpath --set-rpath "/os/lib" "$bin"
+  patchelf --set-interpreter "/os/lib/$ld_name" --force-rpath --set-rpath "/os/lib" "$bin"
 done
 for lib in "$ROOTFS/os/lib/"*.so*; do
-  if [ "$(basename "$lib")" != "$LD_SO" ]; then
+  [ -f "$lib" ] || continue
+  base="$(basename "$lib")"
+  if [ -z "${COPIED_INTERP[$base]:-}" ]; then
     patchelf --force-rpath --set-rpath "/os/lib" "$lib" 2>/dev/null || true
   fi
 done
+
+# Optional test-only assets (used exclusively by test:runtime, never in prod images).
+if [ -n "$TEST_ASSETS_DIR" ] && [ -d "$TEST_ASSETS_DIR" ]; then
+  mkdir -p "$ROOTFS/os/test-assets"
+  cp -a "$TEST_ASSETS_DIR/." "$ROOTFS/os/test-assets/"
+fi
 
 # Copy CA certificates and compatibility symlinks.
 cp -L /etc/ssl/certs/ca-certificates.crt "$ROOTFS/os/certs/ca-certificates.crt"
@@ -236,6 +265,8 @@ mv "$WORK/rtmods/lib/modules" "$ROOTFS/os/kernel/modules"
 
 # Write immutable /os/manifest.json.
 BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+RUNSC_VER="$("$RUNSC_BIN" --version 2>/dev/null | head -n1 || echo unknown)"
+WASMTIME_VER="$("$WASMTIME_BIN" --version 2>/dev/null | head -n1 || echo unknown)"
 jq -n \
   --arg version "$VERSION" \
   --arg arch "$ARCH" \
@@ -243,13 +274,18 @@ jq -n \
   --arg kernel "$KVER" \
   --arg build_time "$BUILD_TIME" \
   --arg probe_mode "$PROBE_MODE" \
+  --arg runsc_version "$RUNSC_VER" \
+  --arg wasmtime_version "$WASMTIME_VER" \
   '{
     version: $version,
     arch: $arch,
     profile: $profile,
     kernel_version: $kernel,
     build_time: $build_time,
-    components: (if $probe_mode != "" then {probe_mode: $probe_mode} else {} end)
+    components: ({
+      runsc: $runsc_version,
+      wasmtime: $wasmtime_version
+    } + (if $probe_mode != "" then {probe_mode: $probe_mode} else {} end))
   }' > "$ROOTFS/os/manifest.json"
 
 # 3. Pack deterministic read-only EROFS image and append dm-verity v1 SHA-256 hash tree (--no-superblock).

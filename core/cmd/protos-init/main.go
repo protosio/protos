@@ -220,7 +220,7 @@ func main() {
 				"TMPDIR=/state/protos/tmp",
 				"PROTOS_HOSTINIT_SOCKET=" + hostinit.DefaultSocketPath,
 				"PROTOS_NETWORK_MODULE=wireguard",
-				"PROTOS_CAPABILITIES=api,network",
+				"PROTOS_CAPABILITIES=api,network,app-runtime",
 				"SSL_CERT_FILE=/os/certs/ca-certificates.crt",
 			},
 		})
