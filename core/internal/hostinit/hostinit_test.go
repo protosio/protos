@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/hex"
+	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -159,6 +161,80 @@ func TestParseTypedUserData(t *testing.T) {
 	}
 	if meta2.Hostname != "node-2" || meta2.InitOriginPublicKey != "xyz789" {
 		t.Fatalf("unexpected YAML metadata: %+v", meta2)
+	}
+}
+
+func TestPlanInterfaceRoutesRoutedSlash32(t *testing.T) {
+	// Scaleway / Hetzner routed /32 IP where gateway 62.210.0.1 is outside 163.172.141.23/32.
+	iface := netip.MustParsePrefix("163.172.141.23/32")
+	routes, err := planInterfaceRoutes(iface, "62.210.0.1", nil)
+	if err != nil {
+		t.Fatalf("planInterfaceRoutes failed: %v", err)
+	}
+	if len(routes) != 2 {
+		t.Fatalf("expected 2 routes (on-link gw host route + default), got %d: %+v", len(routes), routes)
+	}
+	if routes[0].Destination != netip.MustParsePrefix("62.210.0.1/32") || routes[0].Gateway.IsValid() {
+		t.Fatalf("expected first route to be on-link 62.210.0.1/32, got %+v", routes[0])
+	}
+	if routes[1].Destination != netip.MustParsePrefix("0.0.0.0/0") || routes[1].Gateway != netip.MustParseAddr("62.210.0.1") {
+		t.Fatalf("expected second route to be default via 62.210.0.1, got %+v", routes[1])
+	}
+}
+
+func TestParseDHCPPacketOption121AndPlanRoutes(t *testing.T) {
+	xid := uint32(0x11223344)
+	pkt := make([]byte, 300)
+	pkt[0] = 2 // BOOTREPLY
+	binary.BigEndian.PutUint32(pkt[4:8], xid)
+	copy(pkt[16:20], net.IPv4(163, 172, 141, 23).To4())
+	pkt[236], pkt[237], pkt[238], pkt[239] = 99, 130, 83, 99
+	opts := []byte{
+		53, 1, 5, // DHCPACK
+		1, 4, 255, 255, 255, 255, // /32 netmask
+		3, 4, 62, 210, 0, 1, // router
+		6, 4, 1, 1, 1, 1, // DNS
+		// Option 121: 62.210.0.1/32 on-link (0.0.0.0), 169.254.42.42/32 via 62.210.0.1, 0.0.0.0/0 via 62.210.0.1
+		121, 9 + 9 + 5,
+		32, 62, 210, 0, 1, 0, 0, 0, 0,
+		32, 169, 254, 42, 42, 62, 210, 0, 1,
+		0, 62, 210, 0, 1,
+		255,
+	}
+	copy(pkt[240:], opts)
+
+	msgType, yiaddr, _, mask, gw, dns, classless := parseDHCPPacket(pkt, xid)
+	if msgType != 5 || yiaddr.String() != "163.172.141.23" || gw.String() != "62.210.0.1" {
+		t.Fatalf("unexpected DHCP parse: type=%d ip=%v gw=%v", msgType, yiaddr, gw)
+	}
+	if ones, _ := net.IPMask(mask).Size(); ones != 32 {
+		t.Fatalf("expected /32 mask, got /%d", ones)
+	}
+	if len(dns) != 1 || dns[0] != "1.1.1.1" {
+		t.Fatalf("unexpected DNS: %v", dns)
+	}
+	if len(classless) != 3 {
+		t.Fatalf("expected 3 classless routes, got %+v", classless)
+	}
+
+	planned, err := planInterfaceRoutes(netip.MustParsePrefix("163.172.141.23/32"), gw.String(), classless)
+	if err != nil {
+		t.Fatalf("planInterfaceRoutes failed: %v", err)
+	}
+	// Should not duplicate 62.210.0.1/32 or default route: 3 routes total, on-link first.
+	if len(planned) != 3 {
+		t.Fatalf("expected 3 deduplicated routes, got %d: %+v", len(planned), planned)
+	}
+	if planned[0].Destination != netip.MustParsePrefix("62.210.0.1/32") || planned[0].Gateway.IsValid() {
+		t.Fatalf("expected on-link gateway first, got %+v", planned[0])
+	}
+}
+
+func TestParseScalewayConf(t *testing.T) {
+	raw := []byte(`{"id":"ce6cecd7-18c9-4ffe-b740-7fab9d54ba3b","hostname":"protos-uefi-smoke","public_ip":null,"public_ips":[{"address":"163.172.141.23","family":"inet"}]}`)
+	host, id, ip := ParseScalewayConf(raw)
+	if host != "protos-uefi-smoke" || id != "ce6cecd7-18c9-4ffe-b740-7fab9d54ba3b" || ip != "163.172.141.23" {
+		t.Fatalf("unexpected Scaleway conf parse: host=%q id=%q ip=%q", host, id, ip)
 	}
 }
 

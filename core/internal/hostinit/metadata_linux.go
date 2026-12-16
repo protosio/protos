@@ -5,11 +5,14 @@ package hostinit
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -20,25 +23,33 @@ const (
 	ProtosCfgDir = "/run/config/protos"
 )
 
-// IngestMetadata attempts strictly typed metadata ingestion from local CD-ROM/ISO
-// (NoCloud/Protos metadata) first, then cloud IMDS endpoints (Hetzner, Scaleway),
-// and writes normalized config files under /run/config/protos/.
-func IngestMetadata(logf func(string, ...any)) BootstrapMetadata {
-	var meta BootstrapMetadata
-
-	if cdMeta, ok := readCDROMMetadata(logf); ok {
-		meta = cdMeta
-	} else if imdsMeta, ok := readCloudIMDSMetadata(logf); ok {
-		meta = imdsMeta
+// IngestLocalMetadata attempts strictly typed metadata ingestion from local
+// CD-ROM/ISO (NoCloud/Protos metadata) before base networking is configured.
+func IngestLocalMetadata(logf func(string, ...any)) BootstrapMetadata {
+	meta, ok := readCDROMMetadata(logf)
+	if ok {
+		applyBootstrapMetadata(meta, logf)
 	}
+	return meta
+}
 
+// IngestCloudMetadata queries cloud IMDS endpoints (Scaleway, Hetzner) once base
+// networking is configured and writes normalized config files under /run/config/.
+func IngestCloudMetadata(logf func(string, ...any)) BootstrapMetadata {
+	meta, ok := readCloudIMDSMetadata(logf)
+	if ok {
+		applyBootstrapMetadata(meta, logf)
+	}
+	return meta
+}
+
+func applyBootstrapMetadata(meta BootstrapMetadata, logf func(string, ...any)) {
 	if err := writeRunConfig(meta); err != nil {
 		logf("warn: write /run/config: %v", err)
 	}
 	if meta.Hostname != "" {
 		_ = unix.Sethostname([]byte(meta.Hostname))
 	}
-	return meta
 }
 
 func readCDROMMetadata(logf func(string, ...any)) (BootstrapMetadata, bool) {
@@ -125,46 +136,154 @@ func parseLegacyProtosJSON(raw []byte) (BootstrapMetadata, bool) {
 }
 
 func readCloudIMDSMetadata(logf func(string, ...any)) (BootstrapMetadata, bool) {
-	client := &http.Client{Timeout: 2 * time.Second}
-
-	// Try Hetzner IMDS v1
-	if host, ok := fetchIMDSString(client, "http://169.254.169.254/hetzner/v1/metadata/hostname"); ok {
-		meta := BootstrapMetadata{Hostname: host}
-		if ip, ok := fetchIMDSString(client, "http://169.254.169.254/hetzner/v1/metadata/public-ipv4"); ok {
-			meta.PublicIPv4 = ip
-		}
-		if id, ok := fetchIMDSString(client, "http://169.254.169.254/hetzner/v1/metadata/instance-id"); ok {
-			meta.InstanceID = id
-		}
-		if ud, ok := fetchIMDSBytes(client, "http://169.254.169.254/hetzner/v1/userdata"); ok {
-			if parsed, err := ParseTypedUserData(ud); err == nil {
-				if parsed.InitOriginPublicKey != "" {
-					meta.InitOriginPublicKey = parsed.InitOriginPublicKey
-				}
-				if parsed.Network != nil {
-					meta.Network = parsed.Network
-				}
-			} else {
-				logf("warn: ignoring invalid Hetzner userdata: %v", err)
-			}
-		}
-		logf("ingested metadata from Hetzner IMDS (hostname=%s)", meta.Hostname)
-		return meta, true
-	}
-
-	// Try Scaleway IMDS
-	if ud, ok := fetchIMDSBytes(client, "http://169.254.169.254/user_data/cloud-init"); ok {
-		if meta, ok2 := parseLegacyProtosJSON(ud); ok2 {
-			logf("ingested metadata from Scaleway IMDS")
+	vendor := readDMISysVendor()
+	if strings.Contains(vendor, "scaleway") {
+		if meta, ok := readScalewayIMDS(logf); ok {
 			return meta, true
 		}
-		if parsed, err := ParseTypedUserData(ud); err == nil {
-			logf("ingested typed metadata from Scaleway IMDS")
-			return parsed, true
+		return readHetznerIMDS(logf)
+	}
+	if strings.Contains(vendor, "hetzner") {
+		if meta, ok := readHetznerIMDS(logf); ok {
+			return meta, true
+		}
+		return readScalewayIMDS(logf)
+	}
+	if meta, ok := readHetznerIMDS(logf); ok {
+		return meta, true
+	}
+	return readScalewayIMDS(logf)
+}
+
+func readDMISysVendor() string {
+	for _, p := range []string{"/sys/class/dmi/id/sys_vendor", "/sys/class/dmi/id/product_name"} {
+		if b, err := os.ReadFile(p); err == nil {
+			s := strings.ToLower(strings.TrimSpace(string(b)))
+			if strings.Contains(s, "scaleway") || strings.Contains(s, "hetzner") {
+				return s
+			}
 		}
 	}
+	return ""
+}
 
-	return BootstrapMetadata{}, false
+func readHetznerIMDS(logf func(string, ...any)) (BootstrapMetadata, bool) {
+	client := &http.Client{Timeout: 2 * time.Second}
+	host, ok := fetchIMDSString(client, "http://169.254.169.254/hetzner/v1/metadata/hostname")
+	if !ok {
+		return BootstrapMetadata{}, false
+	}
+	meta := BootstrapMetadata{Hostname: host}
+	if ip, ok := fetchIMDSString(client, "http://169.254.169.254/hetzner/v1/metadata/public-ipv4"); ok {
+		meta.PublicIPv4 = ip
+	}
+	if id, ok := fetchIMDSString(client, "http://169.254.169.254/hetzner/v1/metadata/instance-id"); ok {
+		meta.InstanceID = id
+	}
+	if ud, ok := fetchIMDSBytes(client, "http://169.254.169.254/hetzner/v1/userdata"); ok {
+		if parsed, err := ParseTypedUserData(ud); err == nil {
+			if parsed.InitOriginPublicKey != "" {
+				meta.InitOriginPublicKey = parsed.InitOriginPublicKey
+			}
+			if parsed.Network != nil {
+				meta.Network = parsed.Network
+			}
+		} else {
+			logf("warn: ignoring invalid Hetzner userdata: %v", err)
+		}
+	}
+	logf("ingested metadata from Hetzner IMDS (hostname=%s public_ipv4=%s has_init_key=%v)",
+		meta.Hostname, meta.PublicIPv4, meta.InitOriginPublicKey != "")
+	return meta, true
+}
+
+func readScalewayIMDS(logf func(string, ...any)) (BootstrapMetadata, bool) {
+	client := &http.Client{Timeout: 2 * time.Second}
+	confRaw, confOK := fetchIMDSBytes(client, "http://169.254.42.42/conf?format=json")
+	var meta BootstrapMetadata
+	if confOK {
+		meta.Hostname, meta.InstanceID, meta.PublicIPv4 = ParseScalewayConf(confRaw)
+	}
+
+	// Scaleway requires requests to /user_data/* to originate from a privileged TCP port (< 1024).
+	ud, udOK := fetchPrivilegedIMDSBytes("http://169.254.42.42/user_data/cloud-init")
+	if !confOK && !udOK {
+		return BootstrapMetadata{}, false
+	}
+	if udOK {
+		if legacy, ok2 := parseLegacyProtosJSON(ud); ok2 {
+			if legacy.InitOriginPublicKey != "" {
+				meta.InitOriginPublicKey = legacy.InitOriginPublicKey
+			}
+			if legacy.Network != nil {
+				meta.Network = legacy.Network
+			}
+		} else if parsed, err := ParseTypedUserData(ud); err == nil {
+			if parsed.Hostname != "" && meta.Hostname == "" {
+				meta.Hostname = parsed.Hostname
+			}
+			if parsed.InitOriginPublicKey != "" {
+				meta.InitOriginPublicKey = parsed.InitOriginPublicKey
+			}
+			if parsed.Network != nil {
+				meta.Network = parsed.Network
+			}
+		} else {
+			logf("warn: ignoring invalid Scaleway userdata: %v", err)
+		}
+	}
+	logf("ingested metadata from Scaleway IMDS (hostname=%s public_ipv4=%s has_init_key=%v)",
+		meta.Hostname, meta.PublicIPv4, meta.InitOriginPublicKey != "")
+	return meta, true
+}
+
+// fetchPrivilegedIMDSBytes performs an HTTP GET originating from a privileged TCP
+// source port (< 1024), as required by Scaleway's Instance Metadata user_data API.
+func fetchPrivilegedIMDSBytes(rawURL string) ([]byte, bool) {
+	const maxPortAttempts = 16
+	for attempt := 0; attempt < maxPortAttempts; attempt++ {
+		port := 1023 - attempt
+		dialer := &net.Dialer{
+			Timeout:   2 * time.Second,
+			LocalAddr: &net.TCPAddr{IP: net.IPv4zero, Port: port},
+		}
+		transport := &http.Transport{
+			DialContext:       dialer.DialContext,
+			DisableKeepAlives: true,
+		}
+		client := &http.Client{
+			Transport: transport,
+			Timeout:   2 * time.Second,
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+		if err != nil {
+			cancel()
+			transport.CloseIdleConnections()
+			return nil, false
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			cancel()
+			transport.CloseIdleConnections()
+			if errors.Is(err, syscall.EADDRINUSE) {
+				continue
+			}
+			return nil, false
+		}
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+		resp.Body.Close()
+		cancel()
+		transport.CloseIdleConnections()
+		if resp.StatusCode == http.StatusNotFound {
+			return nil, false
+		}
+		if resp.StatusCode != http.StatusOK || readErr != nil || len(body) == 0 {
+			return nil, false
+		}
+		return body, true
+	}
+	return nil, false
 }
 
 func fetchIMDSString(client *http.Client, url string) (string, bool) {

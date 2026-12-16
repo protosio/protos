@@ -7,28 +7,23 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 	"time"
 
-	scp "github.com/bramvdbogaerde/go-scp"
 	"github.com/pkg/errors"
 	"github.com/protosio/protos/internal/pcrypto"
 	"github.com/protosio/protos/internal/provisioners"
 	"github.com/protosio/protos/internal/util"
 	account "github.com/scaleway/scaleway-sdk-go/api/account/v3"
 	block "github.com/scaleway/scaleway-sdk-go/api/block/v1"
-	iam "github.com/scaleway/scaleway-sdk-go/api/iam/v1alpha1"
 	"github.com/scaleway/scaleway-sdk-go/api/instance/v1"
 	"github.com/scaleway/scaleway-sdk-go/scw"
-	"golang.org/x/crypto/ssh"
 )
 
 const (
-	scalewayArch          = "x86_64"
-	scalewayUploadSSHkey  = "protos-upload-key"
-	scalewayImageDisk     = "/dev/vdb"
-	scalewayUploadImageID = "ubuntu_focal"
+	scalewayMinSnapshotSize = 10 * scw.GB
 
 	scalewayAuthOrganisationID = "ORGANISATION_ID"
 	scalewayAuthProjectID      = "PROJECT_ID"
@@ -51,13 +46,14 @@ type scalewayCredentials struct {
 type scaleway struct {
 	provisioners.ProvisionerMetadata
 
-	sm          *pcrypto.Manager
-	credentials *scalewayCredentials
-	client      *scw.Client
-	instanceAPI *instance.API
-	blockAPI    *block.API
-	projectAPI  *account.ProjectAPI
-	iamAPI      *iam.API
+	sm                 *pcrypto.Manager
+	credentials        *scalewayCredentials
+	client             *scw.Client
+	instanceAPI        *instance.API
+	blockAPI           *block.API
+	projectAPI         *account.ProjectAPI
+	s3Client           *scalewayS3Client
+	s3EndpointOverride string
 }
 
 func NewFactory() provisioners.ProvisionerFactory {
@@ -108,20 +104,16 @@ func decodeScalewayCredentials(auth map[string]string) (scalewayCredentials, err
 }
 
 func transformStatus(status instance.ServerState) string {
-	var instanceStatus string
 	switch status {
 	case instance.ServerStateRunning:
-		instanceStatus = provisioners.ServerStateRunning
+		return provisioners.ServerStateRunning
 	case instance.ServerStateStopped:
-		instanceStatus = provisioners.ServerStateStopped
-	case instance.ServerStateStarting:
-		instanceStatus = provisioners.ServerStateChanging
-	case instance.ServerStateStopping:
-		instanceStatus = provisioners.ServerStateChanging
+		return provisioners.ServerStateStopped
+	case instance.ServerStateStarting, instance.ServerStateStopping:
+		return provisioners.ServerStateChanging
 	default:
-		instanceStatus = provisioners.ServerStateOther
+		return provisioners.ServerStateOther
 	}
-	return instanceStatus
 }
 
 //
@@ -150,11 +142,11 @@ func (sw *scaleway) Init() error {
 	sw.instanceAPI = instance.NewAPI(sw.client)
 	sw.blockAPI = block.NewAPI(sw.client)
 	sw.projectAPI = account.NewProjectAPI(sw.client)
-	sw.iamAPI = iam.NewAPI(sw.client)
 	sw.credentials.projectID, err = sw.resolveProjectID()
 	if err != nil {
 		return err
 	}
+	sw.s3Client = newScalewayS3Client(sw.credentials.accessKey, sw.credentials.secretKey, nil, sw.s3EndpointOverride)
 	return nil
 }
 
@@ -168,6 +160,10 @@ func (sw *scaleway) resolveProjectID() (string, error) {
 
 	projects, err := sw.projectAPI.ListProjects(&account.ProjectAPIListProjectsRequest{OrganizationID: sw.credentials.organisationID}, scw.WithAllPages())
 	if err != nil {
+		if isScalewayPermissionsError(err) && sw.credentials.organisationID != "" {
+			log.Debugf("Scaleway API key lacks project list permission; defaulting project ID to organization ID '%s'", sw.credentials.organisationID)
+			return sw.credentials.organisationID, nil
+		}
 		return "", errors.Wrap(err, "Failed to retrieve Scaleway projects")
 	}
 	if len(projects.Projects) == 0 {
@@ -182,52 +178,49 @@ func (sw *scaleway) SupportedMachines(location string) (map[string]provisioners.
 	if err != nil {
 		return vms, errors.Wrap(err, "Failed to retrieve Scaleway instance types")
 	}
-	for id, instance := range inst.Servers {
-		if instance.Arch == "x86_64" && strings.Contains(id, "DEV") {
-			vms[id] = provisioners.MachineSpec{
-				Cores:                instance.Ncpus,
-				Memory:               uint32(instance.RAM / 1048576),
-				DefaultStorage:       uint32(instance.VolumesConstraint.MinSize / 1000000000),
-				Baremetal:            false,
-				Bandwidth:            uint32(*instance.Network.SumInternetBandwidth),
-				IncludedDataTransfer: 0,
-				PriceMonthly:         instance.HourlyPrice * 24 * 30,
-			}
+	for id, srvType := range inst.Servers {
+		if srvType == nil || srvType.Arch != "x86_64" {
+			continue
+		}
+		if !isSupportedScalewayMachine(id) {
+			continue
+		}
+		var defaultStorage uint32
+		if srvType.VolumesConstraint != nil {
+			defaultStorage = uint32(srvType.VolumesConstraint.MinSize / 1000000000)
+		}
+		var bandwidth uint32
+		if srvType.Network != nil && srvType.Network.SumInternetBandwidth != nil {
+			bandwidth = uint32(*srvType.Network.SumInternetBandwidth)
+		}
+		vms[id] = provisioners.MachineSpec{
+			Cores:                srvType.Ncpus,
+			Memory:               uint32(srvType.RAM / 1048576),
+			DefaultStorage:       defaultStorage,
+			Baremetal:            false,
+			Bandwidth:            bandwidth,
+			IncludedDataTransfer: 0,
+			PriceMonthly:         srvType.HourlyPrice * 24 * 30,
 		}
 	}
 	return vms, nil
+}
+
+func isSupportedScalewayMachine(id string) bool {
+	return strings.HasPrefix(id, "PLAY2-") ||
+		strings.HasPrefix(id, "DEV1-") ||
+		strings.HasPrefix(id, "BASIC3-") ||
+		strings.HasPrefix(id, "PRO2-")
 }
 
 //
 // Instance methods
 //
 
-func (sw *scaleway) deleteSSHkey(name string) error {
-	keysResp, err := sw.iamAPI.ListSSHKeys(&iam.ListSSHKeysRequest{ProjectID: &sw.credentials.projectID}, scw.WithAllPages())
-	if err != nil {
-		return errors.Wrap(err, "Failed to get SSH keys")
-	}
-	for _, k := range keysResp.SSHKeys {
-		if k.Name == name {
-			log.Infof("Deleting SSH key '%s' (%s)", name, k.ID)
-			err = sw.iamAPI.DeleteSSHKey(&iam.DeleteSSHKeyRequest{SSHKeyID: k.ID})
-			if err != nil {
-				return errors.Wrapf(err, "Failed to delete SSH key '%s'", name)
-			}
-			return nil
-		}
-	}
-	return nil
-}
-
-// NewInstance creates a new Protos instance on Scaleway
+// NewInstance creates a new Protos UEFI instance on Scaleway.
 func (sw *scaleway) NewInstance(name string, imageID string, originPublicKey string, machineType string, location string) (string, error) {
 	var tags []string
 
-	//
-	// create server
-
-	// checking if there is a server with the same name
 	serversResp, err := sw.instanceAPI.ListServers(&instance.ListServersRequest{Zone: scw.Zone(location)})
 	if err != nil {
 		return "", errors.Wrap(err, "Failed to retrieve servers")
@@ -238,9 +231,8 @@ func (sw *scaleway) NewInstance(name string, imageID string, originPublicKey str
 		}
 	}
 
-	// deploying the instance
 	volumeMap := make(map[string]*instance.VolumeServerTemplate)
-	log.Infof("Deploing VM using image '%s'", imageID)
+	log.Infof("Deploying Scaleway VM using image '%s'", imageID)
 	ipreq := true
 	enableIPv6 := false
 	bootType := instance.BootTypeLocal
@@ -293,10 +285,6 @@ func (sw *scaleway) DeleteInstance(id string, location string) error {
 	if err != nil {
 		return errors.Wrapf(err, "Failed to delete instance '%s'", id)
 	}
-	err = sw.deleteSSHkey(server.Name)
-	if err != nil {
-		return errors.Wrapf(err, "Failed to delete SSH key for instance '%s'", id)
-	}
 	return nil
 }
 
@@ -319,7 +307,7 @@ func (sw *scaleway) StartInstance(id string, location string) error {
 func (sw *scaleway) StopInstance(id string, location string) error {
 	stopReq := &instance.ServerActionAndWaitRequest{
 		ServerID: id,
-		Zone:     scw.Zone(scw.Zone(location)),
+		Zone:     scw.Zone(location),
 		Action:   instance.ServerActionPoweroff,
 	}
 	err := sw.instanceAPI.ServerActionAndWait(stopReq)
@@ -406,343 +394,188 @@ func (sw *scaleway) GetProtosImages() (map[string]provisioners.ImageInfo, error)
 	return images, nil
 }
 
+// AddImage downloads an image from url, verifies its SHA256 digest, and imports it
+// natively via Scaleway Object Storage and Block Storage snapshot import.
 func (sw *scaleway) AddImage(url string, hash string, version string, location string) (string, error) {
-	names, err := provisioners.NewProtosCloudImageNames(version, time.Now())
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+
+	tmpFile, err := os.CreateTemp("", "protos-scaleway-download-*")
 	if err != nil {
 		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway")
 	}
+	tmpPath := tmpFile.Name()
+	defer os.Remove(tmpPath)
 
-	//
-	// create and add ssh key to account
-	//
-
-	key, err := sw.sm.GenerateKey()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
+		tmpFile.Close()
 		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway")
 	}
-	pubKey := strings.TrimSuffix(key.AuthorizedKey(), "\n") + " root@protos.io"
-
-	sshKey, err := sw.iamAPI.CreateSSHKey(&iam.CreateSSHKeyRequest{Name: scalewayUploadSSHkey, ProjectID: sw.credentials.projectID, PublicKey: pubKey})
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway: Failed to add temporary SSH key")
+		tmpFile.Close()
+		return "", errors.Wrap(err, "Failed to download Protos image for Scaleway")
 	}
-	defer sw.cleanImageSSHkeys(sshKey.ID)
-
-	//
-	// create upload server
-	//
-
-	srv, vol, err := sw.createImageUploadVM(scalewayUploadImageID, location)
-	if err != nil {
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway")
-	}
-	defer sw.cleanImageUploadVM(srv, location)
-
-	//
-	// connect via SSH, download Protos image and write it to a volume
-	//
-
-	srvPublicIP, err := scalewayServerPublicIP(srv)
-	if err != nil {
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway")
-	}
-	log.Infof("Waiting for SSH service to be reachable at '%s'", srvPublicIP+":22")
-	err = util.WaitForPort(srvPublicIP, "22", 25)
-	if err != nil {
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway")
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		tmpFile.Close()
+		return "", errors.Errorf("Failed to download Protos image for Scaleway: HTTP %d", resp.StatusCode)
 	}
 
-	log.Info("Trying to connect to Scaleway upload instance over SSH")
-
-	sshClient, err := pcrypto.NewConnectionWithHostKeyCallback(srvPublicIP, "root", key.SSHAuth(), 10, pcrypto.EphemeralTrustOnFirstUseHostKeyCallback())
-	if err != nil {
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Failed to deploy VM to Scaleway")
+	digest := sha256.New()
+	if _, err := io.Copy(io.MultiWriter(tmpFile, digest), resp.Body); err != nil {
+		tmpFile.Close()
+		return "", errors.Wrap(err, "Failed to save downloaded Protos image for Scaleway")
 	}
-	log.Info("SSH connection initiated")
-
-	localISO := "/tmp/" + names.ImageName
-
-	log.Info("Downloading Protos image")
-	out, err := pcrypto.ExecuteCommand("wget -O "+localISO+" "+url, sshClient)
-	if err != nil {
-		log.Errorf("Error downloading Protos VM image: %s", out)
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Error downloading Protos VM image")
+	if err := tmpFile.Close(); err != nil {
+		return "", errors.Wrap(err, "Failed to close downloaded Protos image for Scaleway")
 	}
 
-	log.Info("Checking image integrity")
-	cmdString := fmt.Sprintf("openssl dgst -r -sha256 %s | awk '{ print $1 }' | { read digest; if [ \"$digest\" = \"%s\" ]; then true; else false; fi }", localISO, hash)
-	out, err = pcrypto.ExecuteCommand(cmdString, sshClient)
-	if err != nil {
-		log.Errorf("Image integrity check failed: %s: %s", out, err.Error())
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Error downloading Protos VM image. Integrity check failed")
+	gotHash := hex.EncodeToString(digest.Sum(nil))
+	if expected := strings.ToLower(strings.TrimSpace(hash)); expected != "" && gotHash != expected {
+		return "", errors.Errorf("Failed to add Protos image to Scaleway: sha256 mismatch (got %s, want %s)", gotHash, expected)
 	}
 
-	//
-	// wite Protos image to volume
-	//
-
-	out, err = pcrypto.ExecuteCommand(fmt.Sprintf("ls %s", scalewayImageDisk), sshClient)
-	if err != nil {
-		log.Errorf("Snapshot volume not found: %s", out)
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Snapshot volume not found")
-	}
-
-	log.Info("Writing Protos UEFI image to volume")
-	out, err = pcrypto.ExecuteCommand(fmt.Sprintf("dd if=%s of=%s bs=16M conv=fsync status=none && sync", localISO, scalewayImageDisk), sshClient)
-	if err != nil {
-		log.Errorf("Error while writing image to volume: %s", out)
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Error while writing image to volume")
-	}
-
-	//
-	// turn off upload VM and dettach volume
-	//
-
-	log.Infof("Stopping upload server '%s' (%s)", srv.Name, srv.ID)
-	stopReq := &instance.ServerActionAndWaitRequest{
-		ServerID: srv.ID,
-		Zone:     scw.Zone(location),
-		Action:   instance.ServerActionPoweroff,
-	}
-	err = sw.instanceAPI.ServerActionAndWait(stopReq)
-	if err != nil {
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Error while stopping upload server")
-	}
-
-	_, err = sw.instanceAPI.DetachVolume(&instance.DetachVolumeRequest{Zone: scw.Zone(location), VolumeID: vol.ID})
-	if err != nil {
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Error while detaching image volume")
-	}
-
-	//
-	// create snapshot and image
-	//
-
-	log.Info("Creating snapshot from volume")
-	snapshotResp, err := sw.instanceAPI.CreateSnapshot(&instance.CreateSnapshotRequest{
-		VolumeID: &vol.ID,
-		Name:     names.SnapshotName,
-		Zone:     scw.Zone(location),
-	})
-	if err != nil {
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Error while creating snapshot from volume")
-	}
-
-	log.Info("Creating image from snapshot")
-	imageResp, err := sw.instanceAPI.CreateImage(&instance.CreateImageRequest{
-		Name:       names.ImageName,
-		Arch:       instance.ArchX86_64,
-		RootVolume: snapshotResp.Snapshot.ID,
-		Zone:       scw.Zone(location),
-	})
-	if err != nil {
-		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Error while creating image from snapshot")
-	}
-	log.Infof("Protos image '%s' created", imageResp.Image.ID)
-
-	log.Infof("Deleting protos image volume '%s'", vol.ID)
-	err = sw.instanceAPI.DeleteVolume(&instance.DeleteVolumeRequest{Zone: scw.Zone(location), VolumeID: vol.ID})
-	if err != nil {
-		return "", errors.Wrap(err, "Error while removing protos image volume. Manual clean might be needed")
-	}
-
-	return imageResp.Image.ID, nil
+	return sw.uploadImageFromPath(ctx, tmpPath, version, location, nil)
 }
 
-func (sw *scaleway) UploadLocalImage(ctx context.Context, imagePath string, imageName string, location string, timeout time.Duration, progress provisioners.UploadProgressFunc) (id string, err error) {
+// UploadLocalImage converts a local .raw disk image to a sparse QCOW2 image (or uses an
+// existing .qcow2 as-is), stages it in Scaleway Object Storage, imports it directly into
+// a Scaleway Block Storage (SBS) snapshot, creates an x86_64 UEFI Instance Image, and
+// deletes the temporary Object Storage object.
+func (sw *scaleway) UploadLocalImage(ctx context.Context, imagePath string, imageName string, location string, timeout time.Duration, progress provisioners.UploadProgressFunc) (string, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	return sw.uploadImageFromPath(ctx, imagePath, imageName, location, progress)
+}
 
+func (sw *scaleway) uploadImageFromPath(ctx context.Context, imagePath string, imageName string, location string, progress provisioners.UploadProgressFunc) (string, error) {
 	errMsg := "Failed to upload Protos image to Scaleway"
+	if sw.s3Client == nil {
+		return "", errors.Wrap(errors.New("Scaleway Object Storage client is not initialized"), errMsg)
+	}
+
+	zone := scw.Zone(location)
+	region, err := zone.Region()
+	if err != nil {
+		return "", errors.Wrapf(err, "%s: invalid Scaleway zone '%s'", errMsg, location)
+	}
+
 	names, err := provisioners.NewProtosCloudImageNames(imageName, time.Now())
 	if err != nil {
 		return "", errors.Wrap(err, errMsg)
 	}
 
-	fdHash, err := os.Open(imagePath)
+	log.Infof("Preparing QCOW2 image from '%s' for Scaleway SBS import", imagePath)
+	prepared, err := prepareQCOW2ForUpload(imagePath)
 	if err != nil {
 		return "", errors.Wrap(err, errMsg)
 	}
-	defer fdHash.Close()
+	defer prepared.Cleanup()
 
-	h := sha256.New()
-	if _, err := io.Copy(h, fdHash); err != nil {
+	bucket := scalewayStagingBucketName(sw.credentials.projectID, string(region))
+	objectKey := "images/" + names.ImageName + ".qcow2"
+
+	log.Infof("Ensuring Scaleway Object Storage staging bucket '%s' in '%s'", bucket, region)
+	if err := sw.s3Client.ensureBucket(ctx, string(region), bucket); err != nil {
 		return "", errors.Wrap(err, errMsg)
 	}
 
-	imageHash := hex.EncodeToString(h.Sum(nil))
-
-	//
-	// Create and add a temporary ssh key to account
-	//
-
-	key, err := sw.sm.GenerateKey()
-	if err != nil {
+	log.Infof("Uploading QCOW2 image (%d bytes) to Scaleway Object Storage '%s/%s'", prepared.FileSize, bucket, objectKey)
+	if err := sw.s3Client.putObjectFile(ctx, string(region), bucket, objectKey, prepared.Path, prepared.FileSize, prepared.SHA256Hex, progress); err != nil {
 		return "", errors.Wrap(err, errMsg)
 	}
-	pubKey := strings.TrimSuffix(key.AuthorizedKey(), "\n") + " root@protos.io"
+	defer func() {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if delErr := sw.s3Client.deleteObject(cleanupCtx, string(region), bucket, objectKey); delErr != nil {
+			log.Warnf("Failed to delete Scaleway staging object '%s/%s': %v", bucket, objectKey, delErr)
+		}
+	}()
 
-	sshKey, err := sw.iamAPI.CreateSSHKey(&iam.CreateSSHKeyRequest{Name: scalewayUploadSSHkey, ProjectID: sw.credentials.projectID, PublicKey: pubKey})
+	snapSize := scalewaySnapshotSize(prepared.VirtualSize)
+	log.Infof("Importing Scaleway Block Storage snapshot '%s' (%d GB) from '%s/%s'", names.SnapshotName, snapSize/scw.GB, bucket, objectKey)
+	snapResp, err := sw.blockAPI.ImportSnapshotFromObjectStorage(&block.ImportSnapshotFromObjectStorageRequest{
+		Zone:      zone,
+		Bucket:    bucket,
+		Key:       objectKey,
+		Name:      names.SnapshotName,
+		ProjectID: sw.credentials.projectID,
+		Size:      &snapSize,
+	}, scw.WithContext(ctx))
 	if err != nil {
-		return "", errors.Wrap(err, errMsg+". Failed to add temporary SSH key")
-	}
-	defer sw.cleanImageSSHkeys(sshKey.ID)
-
-	//
-	// Create upload server
-	//
-
-	srv, vol, err := sw.createImageUploadVM(scalewayUploadImageID, location)
-	if err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-	defer sw.cleanImageUploadVM(srv, location)
-
-	//
-	// Upload image via SCP
-	//
-
-	srvPublicIP, err := scalewayServerPublicIP(srv)
-	if err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-	log.Infof("Waiting for SSH service to be reachable at '%s'", srvPublicIP+":22")
-	err = util.WaitForPort(srvPublicIP, "22", 25)
-	if err != nil {
-		return "", errors.Wrap(err, errMsg)
+		return "", errors.Wrap(err, errMsg+". Error starting Block Storage snapshot import")
 	}
 
-	hostKeyCallback := pcrypto.EphemeralTrustOnFirstUseHostKeyCallback()
-	sshConfig := &ssh.ClientConfig{
-		User: "root",
-		Auth: []ssh.AuthMethod{
-			key.SSHAuth(),
-		},
-		HostKeyCallback: hostKeyCallback,
+	keepSnapshot := false
+	defer func() {
+		if keepSnapshot {
+			return
+		}
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if delErr := sw.blockAPI.DeleteSnapshot(&block.DeleteSnapshotRequest{
+			Zone:       zone,
+			SnapshotID: snapResp.ID,
+		}, scw.WithContext(cleanupCtx)); delErr != nil && !isScalewayNotFoundError(delErr) {
+			log.Warnf("Failed to clean up Scaleway snapshot '%s' after upload failure: %v", snapResp.ID, delErr)
+		}
+	}()
+
+	available := block.SnapshotStatusAvailable
+	waitTimeout := 15 * time.Minute
+	if deadline, ok := ctx.Deadline(); ok {
+		if rem := time.Until(deadline); rem > 0 && rem < waitTimeout {
+			waitTimeout = rem
+		}
+	}
+	retryInterval := 3 * time.Second
+	if _, err := sw.blockAPI.WaitForSnapshot(&block.WaitForSnapshotRequest{
+		Zone:           zone,
+		SnapshotID:     snapResp.ID,
+		TerminalStatus: &available,
+		Timeout:        &waitTimeout,
+		RetryInterval:  &retryInterval,
+	}, scw.WithContext(ctx)); err != nil {
+		return "", errors.Wrap(err, errMsg+". Error waiting for Block Storage snapshot import")
 	}
 
-	client := scp.NewClient(srvPublicIP+":22", sshConfig)
-	log.Infof("Connecting via SSH and starting SCP transfer to '%s'", srvPublicIP+":22")
-	client.Timeout = timeout
-	err = client.Connect()
-	if err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-	defer client.Close()
-
-	fdUpload, err := os.Open(imagePath)
-	if err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-	defer fdUpload.Close()
-
-	fInfo, err := fdUpload.Stat()
-	if err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-
-	log.Info("Uploading image. This can take a while...")
-	remoteImage := "/tmp/" + names.ImageName
-
-	passThru := func(r io.Reader, total int64) io.Reader {
-		return provisioners.NewUploadProgressReader(r, total, "scp", progress)
-	}
-	err = client.CopyPassThru(ctx, fdUpload, remoteImage, "0655", fInfo.Size(), passThru)
-	if err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-
-	//
-	// connect via SSH and check the integrity of the image
-	//
-
-	log.Info("Trying to connect to Scaleway upload instance over SSH")
-
-	sshClient, err := pcrypto.NewConnectionWithHostKeyCallback(srvPublicIP, "root", key.SSHAuth(), 10, hostKeyCallback)
-	if err != nil {
-		return "", errors.Wrap(err, errMsg+". Failed to deploy VM to Scaleway")
-	}
-	log.Info("SSH connection initiated")
-
-	log.Info("Checking image integrity")
-	cmdString := fmt.Sprintf("openssl dgst -r -sha256 %s | awk '{ print $1 }' | { read digest; if [ \"$digest\" = \"%s\" ]; then true; else false; fi }", remoteImage, imageHash)
-	out, err := pcrypto.ExecuteCommand(cmdString, sshClient)
-	if err != nil {
-		log.Errorf("Image integrity check failed: %s: %s", out, err.Error())
-		return "", errors.Wrap(err, errMsg+". Integrity check failed")
-	}
-
-	//
-	// wite Protos image to volume
-	//
-
-	out, err = pcrypto.ExecuteCommand(fmt.Sprintf("ls %s", scalewayImageDisk), sshClient)
-	if err != nil {
-		log.Errorf("Snapshot volume not found: %s", out)
-		return "", errors.Wrap(err, errMsg+". Snapshot volume not found")
-	}
-
-	log.Info("Writing Protos UEFI image to volume")
-	out, err = pcrypto.ExecuteCommand(fmt.Sprintf("dd if=%s of=%s bs=16M conv=fsync status=none && sync", remoteImage, scalewayImageDisk), sshClient)
-	if err != nil {
-		log.Errorf("Error while writing image to volume: %s", out)
-		return "", errors.Wrap(err, errMsg+". Error while writing image to volume")
-	}
-
-	//
-	// turn off upload VM and dettach volume
-	//
-
-	log.Infof("Stopping upload server '%s' (%s)", srv.Name, srv.ID)
-	stopReq := &instance.ServerActionAndWaitRequest{
-		ServerID: srv.ID,
-		Zone:     scw.Zone(location),
-		Action:   instance.ServerActionPoweroff,
-	}
-	err = sw.instanceAPI.ServerActionAndWait(stopReq)
-	if err != nil {
-		return "", errors.Wrap(err, errMsg+". Error while stopping upload server")
-	}
-
-	_, err = sw.instanceAPI.DetachVolume(&instance.DetachVolumeRequest{Zone: scw.Zone(location), VolumeID: vol.ID})
-	if err != nil {
-		return "", errors.Wrap(err, errMsg+". Error while detaching image volume")
-	}
-
-	//
-	// create snapshot and image
-	//
-
-	log.Info("Creating snapshot from volume")
-	snapshotResp, err := sw.instanceAPI.CreateSnapshot(&instance.CreateSnapshotRequest{
-		VolumeID: &vol.ID,
-		Name:     names.SnapshotName,
-		Zone:     scw.Zone(location),
-	})
-	if err != nil {
-		return "", errors.Wrap(err, errMsg+". Error while creating snapshot from volume")
-	}
-
-	log.Info("Creating image from snapshot")
+	log.Infof("Creating Scaleway image '%s' from Block Storage snapshot '%s'", names.ImageName, snapResp.ID)
 	imageResp, err := sw.instanceAPI.CreateImage(&instance.CreateImageRequest{
 		Name:       names.ImageName,
 		Arch:       instance.ArchX86_64,
-		RootVolume: snapshotResp.Snapshot.ID,
-		Zone:       scw.Zone(location),
-	})
+		RootVolume: snapResp.ID,
+		Zone:       zone,
+		Project:    &sw.credentials.projectID,
+	}, scw.WithContext(ctx))
 	if err != nil {
-		return "", errors.Wrap(err, errMsg+". Error while creating image from snapshot")
+		return "", errors.Wrap(err, errMsg+". Error creating Scaleway image from snapshot")
 	}
-	log.Infof("Protos image '%s(%s)' created", names.ImageName, imageResp.Image.ID)
+	keepSnapshot = true
 
-	log.Infof("Deleting protos image volume '%s'", vol.ID)
-	err = sw.instanceAPI.DeleteVolume(&instance.DeleteVolumeRequest{Zone: scw.Zone(location), VolumeID: vol.ID})
-	if err != nil {
-		return "", errors.Wrap(err, "Error while removing protos image volume. Manual clean might be needed")
-	}
-
+	log.Infof("Protos image '%s' (%s) created from SBS snapshot '%s'", names.ImageName, imageResp.Image.ID, snapResp.ID)
 	return imageResp.Image.ID, nil
+}
+
+func scalewaySnapshotSize(virtualSize uint64) scw.Size {
+	if virtualSize == 0 {
+		return scalewayMinSnapshotSize
+	}
+	sizeBytes := scw.Size(virtualSize)
+	if remainder := sizeBytes % scw.GB; remainder != 0 {
+		sizeBytes += scw.GB - remainder
+	}
+	if sizeBytes < scalewayMinSnapshotSize {
+		return scalewayMinSnapshotSize
+	}
+	return sizeBytes
 }
 
 func (sw *scaleway) RemoveImage(name string, location string) error {
@@ -750,7 +583,6 @@ func (sw *scaleway) RemoveImage(name string, location string) error {
 	if location == "" {
 		return errors.Wrap(fmt.Errorf("location is required for Scaleway"), errMsg)
 	}
-	// find image
 	images, err := sw.GetProtosImages()
 	if err != nil {
 		return errors.Wrap(err, errMsg)
@@ -768,19 +600,26 @@ func (sw *scaleway) RemoveImage(name string, location string) error {
 		return fmt.Errorf("%s: image reference '%s' matches multiple images; use the full image name or provider id", errMsg, name)
 	}
 	id := matches[0].ID
-	img, err := sw.instanceAPI.GetImage(&instance.GetImageRequest{ImageID: id, Zone: scw.Zone(location)})
+	zone := scw.Zone(location)
+	img, err := sw.instanceAPI.GetImage(&instance.GetImageRequest{ImageID: id, Zone: zone})
 	if err != nil {
 		return errors.Wrap(err, errMsg)
 	}
 
-	err = sw.instanceAPI.DeleteImage(&instance.DeleteImageRequest{ImageID: id, Zone: scw.Zone(location)})
-	if err != nil {
+	if err := sw.instanceAPI.DeleteImage(&instance.DeleteImageRequest{ImageID: id, Zone: zone}); err != nil {
 		return errors.Wrap(err, errMsg)
 	}
 
-	err = sw.instanceAPI.DeleteSnapshot(&instance.DeleteSnapshotRequest{SnapshotID: img.Image.RootVolume.ID, Zone: scw.Zone(location)})
-	if err != nil {
-		return errors.Wrap(err, errMsg)
+	if img.Image != nil && img.Image.RootVolume != nil && img.Image.RootVolume.ID != "" {
+		snapID := img.Image.RootVolume.ID
+		if err := sw.blockAPI.DeleteSnapshot(&block.DeleteSnapshotRequest{SnapshotID: snapID, Zone: zone}); err != nil {
+			if !isScalewayNotFoundError(err) {
+				return errors.Wrap(err, errMsg)
+			}
+			if err := sw.instanceAPI.DeleteSnapshot(&instance.DeleteSnapshotRequest{SnapshotID: snapID, Zone: zone}); err != nil && !isScalewayNotFoundError(err) {
+				return errors.Wrap(err, errMsg)
+			}
+		}
 	}
 
 	return nil
@@ -992,6 +831,17 @@ func isScalewayNotFoundError(err error) bool {
 	return errors.As(err, &notFound)
 }
 
+func isScalewayPermissionsError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var perms *scw.PermissionsDeniedError
+	if errors.As(err, &perms) {
+		return true
+	}
+	return strings.Contains(strings.ToLower(err.Error()), "insufficient permissions")
+}
+
 func isScalewayVolumeNotAttachedError(err error) bool {
 	if err == nil {
 		return false
@@ -1081,15 +931,19 @@ func (sw *scaleway) ensureBootVolume(id string, location string) error {
 
 	volumes := make(map[string]*instance.VolumeServerTemplate, len(resp.Server.Volumes))
 	bootSlot := ""
-	for slot, volume := range resp.Server.Volumes {
-		if bootSlot == "" && !strings.HasPrefix(string(volume.VolumeType), "sbs") {
-			bootSlot = slot
+	if _, ok := resp.Server.Volumes["0"]; ok {
+		bootSlot = "0"
+	} else {
+		for slot, volume := range resp.Server.Volumes {
+			if bootSlot == "" && !strings.HasPrefix(string(volume.VolumeType), "sbs") {
+				bootSlot = slot
+			}
 		}
-	}
-	if bootSlot == "" {
-		for slot := range resp.Server.Volumes {
-			bootSlot = slot
-			break
+		if bootSlot == "" {
+			for slot := range resp.Server.Volumes {
+				bootSlot = slot
+				break
+			}
 		}
 	}
 
@@ -1118,10 +972,6 @@ func (sw *scaleway) ensureBootVolume(id string, location string) error {
 	return nil
 }
 
-//
-// helper methods
-//
-
 func scalewayServerPublicIP(server *instance.Server) (string, error) {
 	if server == nil {
 		return "", errors.New("Scaleway server is nil")
@@ -1132,156 +982,4 @@ func scalewayServerPublicIP(server *instance.Server) (string, error) {
 		}
 	}
 	return "", errors.Errorf("Scaleway server '%s' has no public IP", server.Name)
-}
-
-func (sw *scaleway) cleanImageSSHkeys(keyID string) {
-	err := sw.iamAPI.DeleteSSHKey(&iam.DeleteSSHKeyRequest{SSHKeyID: keyID})
-	if err != nil {
-		log.Error(errors.Wrapf(err, "Failed to clean up Scaleway image upload key with id '%s'", keyID))
-	}
-	log.Infof("Deleted SSH key '%s'", keyID)
-}
-
-func (sw *scaleway) createImageUploadVM(imageID string, location string) (*instance.Server, *instance.Volume, error) {
-
-	//
-	// create volume
-	//
-
-	// Size the staging volume to hold the unified 4 GiB UEFI GPT disk image (PROTOS-ESP + A/B slots + PROTOSDATA).
-	sizeTargetDisk := scw.Size(uint64(5)) * scw.GB
-	createVolumeReq := &instance.CreateVolumeRequest{
-		Name:       "protos-image-uploader-target",
-		VolumeType: instance.VolumeVolumeTypeLSSD,
-		Size:       &sizeTargetDisk,
-		Zone:       scw.Zone(location),
-	}
-
-	log.Info("Creating image volume")
-	targetVolumeResp, err := sw.instanceAPI.CreateVolume(createVolumeReq)
-	if err != nil {
-		return nil, nil, errors.Wrap(err, "Failed to create image volume")
-	}
-
-	//
-	// create server
-	//
-	trueBool := true
-	sizeOSDisk := scw.Size(uint64(19)) * scw.GB
-	volumeMap := make(map[string]*instance.VolumeServerTemplate, 1)
-	osVolumeTemplate := &instance.VolumeServerTemplate{
-		VolumeType: instance.VolumeVolumeTypeLSSD,
-		Size:       &sizeOSDisk,
-		Boot:       &trueBool,
-	}
-	volumeMap["0"] = osVolumeTemplate
-
-	bootType := instance.BootTypeLocal
-	enableIPv6 := false
-	req := &instance.CreateServerRequest{
-		Name:              "protos-image-uploader",
-		Zone:              scw.Zone(location),
-		CommercialType:    "DEV1-S",
-		DynamicIPRequired: &trueBool,
-		EnableIPv6:        &enableIPv6,
-		BootType:          &bootType,
-		Image:             &imageID,
-		Volumes:           volumeMap,
-		Project:           &sw.credentials.projectID,
-	}
-
-	srvResp, err := sw.instanceAPI.CreateServer(req)
-	if err != nil {
-		return nil, nil, errors.Wrap(err, "Failed to create upload VM")
-	}
-	log.Infof("Created server '%s' (%s)", srvResp.Server.Name, srvResp.Server.ID)
-
-	//
-	// attach volume
-	//
-
-	log.Info("Attaching snapshot volume to upload VM")
-	attachVolumeReq := &instance.AttachVolumeRequest{
-		ServerID: srvResp.Server.ID,
-		VolumeID: targetVolumeResp.Volume.ID,
-		Zone:     scw.Zone(location),
-	}
-
-	_, err = sw.instanceAPI.AttachVolume(attachVolumeReq)
-	if err != nil {
-		return nil, nil, errors.Wrap(err, "Failed to attach volume to upload VM")
-	}
-
-	//
-	// start server
-	//
-
-	// default timeout is 5 minutes
-	log.Infof("Starting and waiting for server '%s' (%s)", srvResp.Server.Name, srvResp.Server.ID)
-	startReq := &instance.ServerActionAndWaitRequest{
-		ServerID: srvResp.Server.ID,
-		Zone:     scw.Zone(location),
-		Action:   instance.ServerActionPoweron,
-	}
-	err = sw.instanceAPI.ServerActionAndWait(startReq)
-	if err != nil {
-		return nil, nil, errors.Wrap(err, "Failed to start upload server")
-	}
-	log.Infof("Server '%s' (%s) started successfully", srvResp.Server.Name, srvResp.Server.ID)
-
-	//
-	// refresh IP info
-	//
-
-	srvStatusResp, err := sw.instanceAPI.GetServer(&instance.GetServerRequest{ServerID: srvResp.Server.ID, Zone: scw.Zone(location)})
-	if err != nil {
-		return nil, nil, errors.Wrap(err, "Failed to retrieve upload VM details")
-	}
-
-	return srvStatusResp.Server, targetVolumeResp.Volume, nil
-}
-
-func (sw *scaleway) cleanImageUploadVM(srv *instance.Server, location string) {
-	srvStatusResp, err := sw.instanceAPI.GetServer(&instance.GetServerRequest{ServerID: srv.ID, Zone: scw.Zone(location)})
-	if err != nil {
-		log.Error(errors.Wrap(err, "Failed to refresh upload server info"))
-		return
-	}
-	srv = srvStatusResp.Server
-
-	if srv.State == instance.ServerStateRunning {
-		// default timeout is 5 minutes
-		log.Infof("Stopping and waiting for server '%s' (%s)", srv.Name, srv.ID)
-		stopReq := &instance.ServerActionAndWaitRequest{
-			ServerID: srv.ID,
-			Zone:     scw.Zone(location),
-			Action:   instance.ServerActionPoweroff,
-		}
-		err = sw.instanceAPI.ServerActionAndWait(stopReq)
-		if err != nil {
-			log.Error(errors.Wrap(err, "Failed to stop upload server"))
-			return
-		}
-		log.Infof("Server '%s' (%s) stopped successfully", srv.Name, srv.ID)
-	}
-
-	for _, vol := range srv.Volumes {
-		log.Infof("Deleting volume '%s' for server '%s' (%s)", vol.ID, srv.Name, srv.ID)
-		_, err = sw.instanceAPI.DetachVolume(&instance.DetachVolumeRequest{Zone: scw.Zone(location), VolumeID: vol.ID})
-		if err != nil {
-			log.Errorf("Failed to dettach volume '%s' for server '%s' (%s): %s", vol.ID, srv.Name, srv.ID, err.Error())
-			continue
-		}
-		err = sw.instanceAPI.DeleteVolume(&instance.DeleteVolumeRequest{Zone: scw.Zone(location), VolumeID: vol.ID})
-		if err != nil {
-			log.Errorf("Failed to delete volume '%s' for server '%s' (%s): %s", vol.ID, srv.Name, srv.ID, err.Error())
-		}
-	}
-
-	log.Infof("Deleting server '%s' (%s)", srv.Name, srv.ID)
-	err = sw.instanceAPI.DeleteServer(&instance.DeleteServerRequest{ServerID: srv.ID, Zone: scw.Zone(location)})
-	if err != nil {
-		log.Error(errors.Wrap(err, "Failed to add Protos image to Scaleway"))
-		return
-	}
 }

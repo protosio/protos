@@ -130,16 +130,16 @@ func main() {
 	bootCommitted := !bootEntry.Provisional
 	logger.printf("boot entry=%q provisional=%v", bootEntry.FileName, bootEntry.Provisional)
 
-	logger.printf("ingesting early metadata")
-	meta := hostinit.IngestMetadata(logger.printf)
+	logger.printf("ingesting early local metadata")
+	meta := hostinit.IngestLocalMetadata(logger.printf)
 	logger.printf("bootstrapping base network")
 	if err := hostinit.BootstrapNetwork(meta.Network, logger.printf); err != nil {
 		logger.printf("warn: base network bootstrap: %v", err)
 	}
-	// If local CD-ROM didn't carry metadata, retry cloud IMDS now that base networking is up.
+	// If local CD-ROM didn't carry metadata, query cloud IMDS now that base networking is up.
 	if meta.InitOriginPublicKey == "" && meta.Hostname == "" {
-		logger.printf("retrying cloud IMDS metadata")
-		meta = hostinit.IngestMetadata(logger.printf)
+		logger.printf("querying cloud IMDS metadata")
+		meta = hostinit.IngestCloudMetadata(logger.printf)
 	}
 
 	supervisor := hostinit.NewSupervisor(logger.printf, console)

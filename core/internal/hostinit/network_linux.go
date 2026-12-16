@@ -69,7 +69,7 @@ func BootstrapNetwork(staticCfg *StaticNetConfig, logf func(string, ...any)) err
 	}
 
 	if staticCfg != nil && staticCfg.Address != "" {
-		if err := applyIPv4Config(conn, target.Index, staticCfg.Address, staticCfg.Gateway, staticCfg.DNS); err != nil {
+		if err := applyIPv4Config(conn, target.Index, staticCfg.Address, staticCfg.Gateway, staticCfg.DNS, nil); err != nil {
 			return fmt.Errorf("apply static network on %s: %w", target.Attributes.Name, err)
 		}
 		logf("configured static network on %s (%s gw=%s)", target.Attributes.Name, staticCfg.Address, staticCfg.Gateway)
@@ -83,10 +83,10 @@ func BootstrapNetwork(staticCfg *StaticNetConfig, logf func(string, ...any)) err
 		logf("warn: DHCPv4 on %s failed (continuing offline/local): %v", target.Attributes.Name, err)
 		return nil
 	}
-	if err := applyIPv4Config(conn, target.Index, lease.CIDR, lease.Gateway, lease.DNS); err != nil {
+	if err := applyIPv4Config(conn, target.Index, lease.CIDR, lease.Gateway, lease.DNS, lease.Routes); err != nil {
 		return fmt.Errorf("apply DHCPv4 on %s: %w", target.Attributes.Name, err)
 	}
-	logf("configured DHCPv4 on %s (%s gw=%s)", target.Attributes.Name, lease.CIDR, lease.Gateway)
+	logf("configured DHCPv4 on %s (%s gw=%s routes=%d)", target.Attributes.Name, lease.CIDR, lease.Gateway, len(lease.Routes))
 	return nil
 }
 
@@ -112,7 +112,7 @@ func setLinkUp(conn *rtnetlink.Conn, index uint32) error {
 	})
 }
 
-func applyIPv4Config(conn *rtnetlink.Conn, ifIndex uint32, cidr string, gateway string, dns []string) error {
+func applyIPv4Config(conn *rtnetlink.Conn, ifIndex uint32, cidr string, gateway string, dns []string, extraRoutes []StaticRoute) error {
 	prefix, err := netip.ParsePrefix(strings.TrimSpace(cidr))
 	if err != nil {
 		return fmt.Errorf("parse CIDR %q: %w", cidr, err)
@@ -136,28 +136,13 @@ func applyIPv4Config(conn *rtnetlink.Conn, ifIndex uint32, cidr string, gateway 
 		return fmt.Errorf("add address %s: %w", cidr, err)
 	}
 
-	if gwStr := strings.TrimSpace(gateway); gwStr != "" {
-		gw, err := netip.ParseAddr(gwStr)
-		if err != nil {
-			return fmt.Errorf("parse gateway %q: %w", gwStr, err)
-		}
-		routeFamily := uint8(unix.AF_INET)
-		if gw.Is6() {
-			routeFamily = unix.AF_INET6
-		}
-		err = conn.Route.Replace(&rtnetlink.RouteMessage{
-			Family:   routeFamily,
-			Table:    unix.RT_TABLE_MAIN,
-			Protocol: unix.RTPROT_BOOT,
-			Scope:    unix.RT_SCOPE_UNIVERSE,
-			Type:     unix.RTN_UNICAST,
-			Attributes: rtnetlink.RouteAttributes{
-				Gateway:  gw.AsSlice(),
-				OutIface: ifIndex,
-			},
-		})
-		if err != nil {
-			return fmt.Errorf("add default route via %s: %w", gwStr, err)
+	routes, err := planInterfaceRoutes(prefix, gateway, extraRoutes)
+	if err != nil {
+		return err
+	}
+	for _, r := range routes {
+		if err := installRoute(conn, ifIndex, r); err != nil {
+			return err
 		}
 	}
 
@@ -176,31 +161,58 @@ func applyIPv4Config(conn *rtnetlink.Conn, ifIndex uint32, cidr string, gateway 
 	return nil
 }
 
-type dhcpLease struct {
-	CIDR    string
-	Gateway string
-	DNS     []string
+func installRoute(conn *rtnetlink.Conn, ifIndex uint32, route StaticRoute) error {
+	routeFamily := uint8(unix.AF_INET)
+	if route.Destination.Addr().Is6() || (route.Gateway.IsValid() && route.Gateway.Is6()) {
+		routeFamily = unix.AF_INET6
+	}
+	msg := &rtnetlink.RouteMessage{
+		Family:    routeFamily,
+		DstLength: uint8(route.Destination.Bits()),
+		Table:     unix.RT_TABLE_MAIN,
+		Protocol:  unix.RTPROT_BOOT,
+		Type:      unix.RTN_UNICAST,
+		Attributes: rtnetlink.RouteAttributes{
+			OutIface: ifIndex,
+		},
+	}
+	if route.Destination.Bits() > 0 {
+		msg.Attributes.Dst = route.Destination.Masked().Addr().AsSlice()
+	}
+	if route.Gateway.IsValid() {
+		msg.Scope = unix.RT_SCOPE_UNIVERSE
+		msg.Attributes.Gateway = route.Gateway.AsSlice()
+	} else {
+		msg.Scope = unix.RT_SCOPE_LINK
+	}
+	if err := conn.Route.Replace(msg); err != nil {
+		if route.Gateway.IsValid() {
+			return fmt.Errorf("add route %s via %s: %w", route.Destination, route.Gateway, err)
+		}
+		return fmt.Errorf("add on-link route %s: %w", route.Destination, err)
+	}
+	return nil
 }
 
 // requestDHCPv4 performs a minimal RFC 2131 DISCOVER -> OFFER -> REQUEST -> ACK exchange
 // bound to ifaceName using SO_BINDTODEVICE so it works before the interface has an IP.
-func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (dhcpLease, error) {
+func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (DHCPLease, error) {
 	if len(mac) < 6 {
-		return dhcpLease{}, fmt.Errorf("interface %s has invalid MAC length %d", ifaceName, len(mac))
+		return DHCPLease{}, fmt.Errorf("interface %s has invalid MAC length %d", ifaceName, len(mac))
 	}
 	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC|unix.SOCK_NONBLOCK, unix.IPPROTO_UDP)
 	if err != nil {
-		return dhcpLease{}, err
+		return DHCPLease{}, err
 	}
 	defer unix.Close(fd)
 
 	_ = unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_BROADCAST, 1)
 	_ = unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_REUSEADDR, 1)
 	if err := unix.SetsockoptString(fd, unix.SOL_SOCKET, unix.SO_BINDTODEVICE, ifaceName); err != nil {
-		return dhcpLease{}, fmt.Errorf("SO_BINDTODEVICE(%s): %w", ifaceName, err)
+		return DHCPLease{}, fmt.Errorf("SO_BINDTODEVICE(%s): %w", ifaceName, err)
 	}
 	if err := unix.Bind(fd, &unix.SockaddrInet4{Port: 68}); err != nil {
-		return dhcpLease{}, fmt.Errorf("bind :68: %w", err)
+		return DHCPLease{}, fmt.Errorf("bind :68: %w", err)
 	}
 
 	var xidBytes [4]byte
@@ -217,7 +229,7 @@ func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (dhcpLea
 	for time.Now().Before(deadline) {
 		if err := unix.Sendto(fd, discover, 0, bcast); err != nil {
 			if err != unix.ENETDOWN && err != unix.EAGAIN {
-				return dhcpLease{}, fmt.Errorf("send DHCPDISCOVER: %w", err)
+				return DHCPLease{}, fmt.Errorf("send DHCPDISCOVER: %w", err)
 			}
 		}
 		stepDeadline := time.Now().Add(600 * time.Millisecond)
@@ -229,7 +241,7 @@ func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (dhcpLea
 			if err != nil {
 				break
 			}
-			msgType, yiaddr, srvID, _, _, _ := parseDHCPPacket(pkt, xid)
+			msgType, yiaddr, srvID, _, _, _, _ := parseDHCPPacket(pkt, xid)
 			if msgType == 2 && yiaddr != nil { // DHCPOFFER
 				offeredIP = yiaddr
 				serverID = srvID
@@ -241,14 +253,14 @@ func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (dhcpLea
 		}
 	}
 	if offeredIP == nil {
-		return dhcpLease{}, fmt.Errorf("no DHCPOFFER received")
+		return DHCPLease{}, fmt.Errorf("no DHCPOFFER received")
 	}
 
 	req := buildDHCPPacket(3, xid, mac, offeredIP, serverID) // DHCPREQUEST
 	for time.Now().Before(deadline) {
 		if err := unix.Sendto(fd, req, 0, bcast); err != nil {
 			if err != unix.ENETDOWN && err != unix.EAGAIN {
-				return dhcpLease{}, fmt.Errorf("send DHCPREQUEST: %w", err)
+				return DHCPLease{}, fmt.Errorf("send DHCPREQUEST: %w", err)
 			}
 		}
 		stepDeadline := time.Now().Add(600 * time.Millisecond)
@@ -260,15 +272,16 @@ func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (dhcpLea
 			if err != nil {
 				break
 			}
-			msgType, yiaddr, _, mask, gw, dns := parseDHCPPacket(pkt, xid)
+			msgType, yiaddr, _, mask, gw, dns, routes := parseDHCPPacket(pkt, xid)
 			if msgType == 5 && yiaddr != nil { // DHCPACK
 				ones := 24
 				if len(mask) == 4 {
 					ones, _ = net.IPMask(mask).Size()
 				}
-				lease := dhcpLease{
-					CIDR: fmt.Sprintf("%s/%d", yiaddr.String(), ones),
-					DNS:  dns,
+				lease := DHCPLease{
+					CIDR:   fmt.Sprintf("%s/%d", yiaddr.String(), ones),
+					DNS:    dns,
+					Routes: routes,
 				}
 				if gw != nil {
 					lease.Gateway = gw.String()
@@ -277,7 +290,7 @@ func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (dhcpLea
 			}
 		}
 	}
-	return dhcpLease{}, fmt.Errorf("no DHCPACK received")
+	return DHCPLease{}, fmt.Errorf("no DHCPACK received")
 }
 
 func recvWithDeadline(fd int, deadline time.Time) ([]byte, error) {
@@ -314,91 +327,4 @@ func recvWithDeadline(fd int, deadline time.Time) ([]byte, error) {
 		}
 		return buf[:r], nil
 	}
-}
-
-func buildDHCPPacket(msgType byte, xid uint32, mac []byte, reqIP net.IP, serverID net.IP) []byte {
-	pkt := make([]byte, 300)
-	pkt[0] = 1 // BOOTREQUEST
-	pkt[1] = 1 // Ethernet
-	pkt[2] = 6 // MAC len
-	binary.BigEndian.PutUint32(pkt[4:8], xid)
-	binary.BigEndian.PutUint16(pkt[10:12], 0x8000) // Broadcast flag
-	copy(pkt[28:34], mac[:6])
-	// Magic cookie 99.130.83.99
-	pkt[236], pkt[237], pkt[238], pkt[239] = 99, 130, 83, 99
-	i := 240
-	pkt[i], pkt[i+1], pkt[i+2] = 53, 1, msgType
-	i += 3
-	if reqIP != nil {
-		ip4 := reqIP.To4()
-		pkt[i], pkt[i+1] = 50, 4
-		copy(pkt[i+2:i+6], ip4)
-		i += 6
-	}
-	if serverID != nil {
-		ip4 := serverID.To4()
-		pkt[i], pkt[i+1] = 54, 4
-		copy(pkt[i+2:i+6], ip4)
-		i += 6
-	}
-	// Parameter request list: Subnet Mask (1), Router (3), DNS (6)
-	pkt[i], pkt[i+1], pkt[i+2], pkt[i+3], pkt[i+4] = 55, 3, 1, 3, 6
-	i += 5
-	pkt[i] = 255 // END
-	return pkt[:i+1]
-}
-
-func parseDHCPPacket(pkt []byte, expectedXID uint32) (msgType byte, yiaddr, serverID, mask, gw net.IP, dns []string) {
-	if len(pkt) < 244 || pkt[0] != 2 { // BOOTREPLY
-		return
-	}
-	if binary.BigEndian.Uint32(pkt[4:8]) != expectedXID {
-		return
-	}
-	if pkt[236] != 99 || pkt[237] != 130 || pkt[238] != 83 || pkt[239] != 99 {
-		return
-	}
-	yiaddr = net.IPv4(pkt[16], pkt[17], pkt[18], pkt[19])
-	for i := 240; i < len(pkt); {
-		opt := pkt[i]
-		if opt == 255 {
-			break
-		}
-		if opt == 0 {
-			i++
-			continue
-		}
-		if i+1 >= len(pkt) {
-			break
-		}
-		l := int(pkt[i+1])
-		if i+2+l > len(pkt) {
-			break
-		}
-		val := pkt[i+2 : i+2+l]
-		switch opt {
-		case 53:
-			if l >= 1 {
-				msgType = val[0]
-			}
-		case 1:
-			if l == 4 {
-				mask = append(net.IP(nil), val...)
-			}
-		case 3:
-			if l >= 4 {
-				gw = net.IPv4(val[0], val[1], val[2], val[3])
-			}
-		case 6:
-			for j := 0; j+4 <= l; j += 4 {
-				dns = append(dns, net.IPv4(val[j], val[j+1], val[j+2], val[j+3]).String())
-			}
-		case 54:
-			if l == 4 {
-				serverID = net.IPv4(val[0], val[1], val[2], val[3])
-			}
-		}
-		i += 2 + l
-	}
-	return
 }

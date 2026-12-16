@@ -88,3 +88,35 @@ func ParseTypedUserData(raw []byte) (BootstrapMetadata, error) {
 	meta.InitOriginPublicKey = strings.TrimSpace(meta.InitOriginPublicKey)
 	return meta, nil
 }
+
+// ParseScalewayConf parses the JSON document returned by Scaleway's metadata
+// endpoint (http://169.254.42.42/conf?format=json).
+func ParseScalewayConf(raw []byte) (hostname, instanceID, publicIPv4 string) {
+	var conf struct {
+		ID       string `json:"id"`
+		Hostname string `json:"hostname"`
+		PublicIP *struct {
+			Address string `json:"address"`
+		} `json:"public_ip"`
+		PublicIPs []struct {
+			Address string `json:"address"`
+			Family  string `json:"family"`
+		} `json:"public_ips"`
+	}
+	if err := json.Unmarshal(raw, &conf); err != nil {
+		return "", "", ""
+	}
+	hostname = strings.TrimSpace(conf.Hostname)
+	instanceID = strings.TrimSpace(conf.ID)
+	for _, pip := range conf.PublicIPs {
+		addr := strings.TrimSpace(pip.Address)
+		if addr != "" && (pip.Family == "" || pip.Family == "inet") {
+			publicIPv4 = addr
+			break
+		}
+	}
+	if publicIPv4 == "" && conf.PublicIP != nil {
+		publicIPv4 = strings.TrimSpace(conf.PublicIP.Address)
+	}
+	return hostname, instanceID, publicIPv4
+}
