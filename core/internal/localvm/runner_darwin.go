@@ -157,7 +157,9 @@ func buildVMConfig(instanceDir string, manifest instanceManifest) (vz.VZVirtualM
 	platformConfig.SetMachineIdentifier(&machineID)
 	config.SetPlatform(&platformConfig.VZPlatformConfiguration)
 
-	if strings.TrimSpace(manifest.BootISOPath) != "" {
+	useEFI := strings.TrimSpace(manifest.BootISOPath) != "" ||
+		(strings.TrimSpace(manifest.RootDiskPath) != "" && strings.TrimSpace(manifest.KernelPath) == "")
+	if useEFI {
 		if err := configureEFIBootLoader(config, instanceDir); err != nil {
 			return config, nil, err
 		}

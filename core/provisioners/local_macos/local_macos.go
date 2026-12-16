@@ -1366,6 +1366,16 @@ func resolveLocalMacOSImageSource(imagePath string) (localMacOSImageSource, erro
 		return resolveLocalMacOSImageSourceInDir(imagePath)
 	}
 
+	if strings.HasSuffix(strings.ToLower(imagePath), ".raw") {
+		source := localMacOSImageSource{
+			rootDisk: imagePath,
+		}
+		if err := validateLocalMacOSImageSource(source); err != nil {
+			return localMacOSImageSource{}, err
+		}
+		return source, nil
+	}
+
 	if strings.HasSuffix(strings.ToLower(imagePath), ".iso") {
 		source := localMacOSImageSource{
 			bootISO:  imagePath,
@@ -1432,7 +1442,7 @@ func resolveLocalMacOSImageSourceInDir(dir string) (localMacOSImageSource, error
 }
 
 func validateLocalMacOSImageSource(source localMacOSImageSource) error {
-	if source.bootISO == "" {
+	if source.bootISO == "" && !(source.rootDisk != "" && source.kernel == "" && source.initrd == "") {
 		if source.kernel == "" {
 			return fmt.Errorf("missing kernel file")
 		}

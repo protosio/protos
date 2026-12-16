@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package hostinit;
+
+
+option go_package = "github.com/protosio/protos/internal/hostinit/proto;proto";
+
+service HostInit {
+  rpc HostStatus(HostStatusRequest) returns (HostStatusResponse) {}
+  rpc StageOSUpdate(stream StageOSUpdateChunk) returns (StageOSUpdateResponse) {}
+  rpc CommitBoot(CommitBootRequest) returns (CommitBootResponse) {}
+  rpc Reboot(RebootRequest) returns (RebootResponse) {}
+  rpc StreamDiagnostics(DiagnosticsRequest) returns (stream DiagnosticsChunk) {}
+  rpc RestartService(RestartServiceRequest) returns (RestartServiceResponse) {}
+}
+
+message HostStatusRequest {
+}
+
+message HostStatusResponse {
+  string active_slot = 1;
+  string inactive_slot = 2;
+  string os_version = 3;
+  string verity_root_hash = 4;
+  bool boot_committed = 5;
+  int32 boot_tries_left = 6;
+  int32 boot_tries_done = 7;
+  string boot_entry_name = 8;
+  uint64 uptime_seconds = 9;
+  bool tpm2_available = 10;
+  bool kvm_available = 11;
+  bool state_encrypted = 12;
+  string state_filesystem = 13;
+  repeated ServiceState services = 14;
+}
+
+message ServiceState {
+  string name = 1;
+  int32 pid = 2;
+  string status = 3;
+  uint32 restarts = 4;
+  int32 last_exit_code = 5;
+  string last_error = 6;
+}
+
+message StageOSUpdateHeader {
+  string version = 1;
+  string target_slot = 2;
+  uint64 rootfs_total_bytes = 3;
+  string verity_root_hash = 4;
+  uint64 verity_data_blocks = 5;
+  uint32 verity_data_block_size = 6;
+  uint32 verity_hash_block_size = 7;
+  string verity_salt = 8;
+  uint32 boot_tries = 9;
+  uint64 uki_total_bytes = 10;
+  bytes signature = 11;
+}
+
+message CopySlotRange {
+  uint64 src_offset = 1;
+  uint64 dst_offset = 2;
+  uint64 length = 3;
+}
+
+message SlotDataChunk {
+  uint64 offset = 1;
+  bytes data = 2;
+}
+
+message StageOSUpdateChunk {
+  oneof payload {
+    StageOSUpdateHeader header = 1;
+    SlotDataChunk slot_data = 2;
+    CopySlotRange copy_from_active = 3;
+    bytes uki_data = 4;
+  }
+}
+
+message StageOSUpdateResponse {
+  string target_slot = 1;
+  string staged_entry_name = 2;
+  string verity_root_hash = 3;
+  uint64 bytes_written = 4;
+  uint64 bytes_copied_local = 5;
+  string message = 6;
+}
+
+message CommitBootRequest {
+  string reason = 1;
+}
+
+message CommitBootResponse {
+  bool committed = 1;
+  string boot_entry_name = 2;
+  string active_slot = 3;
+  string message = 4;
+}
+
+message RebootRequest {
+  string mode = 1;
+  string reason = 2;
+}
+
+message RebootResponse {
+  bool accepted = 1;
+  string message = 2;
+}
+
+message DiagnosticsRequest {
+  string source = 1;
+  uint64 max_bytes = 2;
+  bool follow = 3;
+}
+
+message DiagnosticsChunk {
+  string source = 1;
+  bytes data = 2;
+}
+
+message RestartServiceRequest {
+  string name = 1;
+}
+
+message RestartServiceResponse {
+  bool restarted = 1;
+  string message = 2;
+}

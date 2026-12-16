@@ -27,6 +27,7 @@ import (
 	"github.com/protosio/protos/internal/db"
 	"github.com/protosio/protos/internal/dns"
 	"github.com/protosio/protos/internal/files"
+	"github.com/protosio/protos/internal/hostinit"
 	"github.com/protosio/protos/internal/invitations"
 	"github.com/protosio/protos/internal/invitations/mdns"
 	"github.com/protosio/protos/internal/membership"
@@ -458,6 +459,11 @@ func (n *Node) Start() error {
 	}
 
 	log.Info("Started all servers successfully")
+	if committed, entry, commitErr := hostinit.CommitBootIfManaged(context.Background(), "protosd started"); commitErr != nil {
+		log.Warnf("failed to commit provisional OS boot with protos-init: %v", commitErr)
+	} else if committed {
+		log.Infof("committed OS boot entry %q with protos-init", entry)
+	}
 	if n.DB.Initialized() {
 		dbNotifier.Notify()
 		if n.capabilities.AppRuntime && n.AppManager != nil {

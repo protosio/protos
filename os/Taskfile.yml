@@ -1,0 +1,96 @@
+version: "3"
+
+vars:
+  VERSION: '{{default "0.1.0" .VERSION}}'
+  PROFILE: '{{default "prod" .PROFILE}}'
+  ARCH: '{{default "arm64" .ARCH}}'
+  SLOT: '{{default "A" .SLOT}}'
+  BOOT_COMMIT_TIMEOUT: '{{default "90s" .BOOT_COMMIT_TIMEOUT}}'
+  DISK_SIZE_GIB: '{{default "4" .DISK_SIZE_GIB}}'
+  NATIVE_GO_TAGS: '{{default "dolt_purego_zstd,gms_pure_go" .NATIVE_GO_TAGS}}'
+  OUT_DIR: '{{default "./out" .OUT_DIR}}'
+  KEYS_DIR: '{{default "./.keys" .KEYS_DIR}}'
+
+tasks:
+  contracts:
+    desc: Validate and print canonical UEFI OS image contracts from CUE.
+    cmds:
+      - cue export --out yaml -e image ./contracts/schema.cue ./contracts/target_arm64.cue
+      - cue export --out yaml -e image ./contracts/schema.cue ./contracts/target_amd64.cue
+
+  builder:
+    desc: Build the hermetic Debian Stable OS builder Docker image for ARCH (arm64 or amd64).
+    cmds:
+      - DOCKER_BUILDKIT=1 docker build --platform "linux/{{.ARCH}}" -t "protos-os-builder:{{.ARCH}}" -f ./builder/Dockerfile .
+
+  binaries:
+    desc: Cross-compile pure-Go static binaries (protos-stage1, protos-init, protosd) for ARCH.
+    cmds:
+      - mkdir -p "{{.OUT_DIR}}/bin-{{.ARCH}}"
+      - |
+        set -euo pipefail
+        OUT_ABS="$(cd "{{.OUT_DIR}}/bin-{{.ARCH}}" && pwd)"
+        cd ../core
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-stage1" ./cmd/protos-stage1
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-init" ./cmd/protos-init
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -tags "{{.NATIVE_GO_TAGS}}" -ldflags='-s -w' -o "$OUT_ABS/protosd" ./cmd/protosd
+
+  probe-binaries:
+    desc: Cross-compile pure-Go static Milestone 1 probe binaries (protos-stage1, protos-init, protos-os-probe) for ARCH.
+    cmds:
+      - mkdir -p "{{.OUT_DIR}}/bin-probe-{{.ARCH}}"
+      - |
+        set -euo pipefail
+        OUT_ABS="$(cd "{{.OUT_DIR}}/bin-probe-{{.ARCH}}" && pwd)"
+        cd ../core
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-stage1" ./cmd/protos-stage1
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protos-init" ./cmd/protos-init
+        CGO_ENABLED=0 GOOS=linux GOARCH="{{.ARCH}}" go build -ldflags='-s -w' -o "$OUT_ABS/protosd" ./cmd/protos-os-probe
+
+  build:
+    desc: Build UEFI GPT raw disk image (Signed UKI + EROFS/dm-verity + systemd-boot) for ARCH.
+    deps:
+      - task: builder
+        vars: { ARCH: '{{.ARCH}}' }
+      - task: binaries
+        vars: { ARCH: '{{.ARCH}}' }
+    cmds:
+      - mkdir -p "{{.OUT_DIR}}/{{.ARCH}}" "{{.KEYS_DIR}}"
+      - |
+        set -euo pipefail
+        BIN_ABS="$(cd "{{.OUT_DIR}}/bin-{{.ARCH}}" && pwd)"
+        OUT_ABS="$(cd "{{.OUT_DIR}}/{{.ARCH}}" && pwd)"
+        KEYS_ABS="$(cd "{{.KEYS_DIR}}" && pwd)"
+        docker run --rm --platform "linux/{{.ARCH}}" \
+          -v "$BIN_ABS:/input:ro" \
+          -v "$OUT_ABS:/output" \
+          -v "$KEYS_ABS:/keys" \
+          -e "ARCH={{.ARCH}}" \
+          -e "VERSION={{.VERSION}}" \
+          -e "SLOT={{.SLOT}}" \
+          -e "PROFILE={{.PROFILE}}" \
+          -e "BOOT_COMMIT_TIMEOUT={{.BOOT_COMMIT_TIMEOUT}}" \
+          -e "DISK_SIZE_GIB={{.DISK_SIZE_GIB}}" \
+          "protos-os-builder:{{.ARCH}}"
+
+  build:arm64:
+    desc: Build unified arm64 UEFI GPT image (macOS VZ, Linux/Windows/Cloud ARM64).
+    cmds:
+      - task: build
+        vars: { ARCH: arm64 }
+
+  build:amd64:
+    desc: Build unified amd64 UEFI GPT image (Hetzner/Scaleway UEFI, Linux/Windows/Bare Metal).
+    cmds:
+      - task: build
+        vars: { ARCH: amd64 }
+
+  test:ab:
+    desc: Run automated UEFI QEMU A/B boot, dm-verity tamper rollback, crash rollback, and commit tests for ARCH.
+    deps:
+      - task: builder
+        vars: { ARCH: '{{.ARCH}}' }
+      - task: probe-binaries
+        vars: { ARCH: '{{.ARCH}}' }
+    cmds:
+      - ARCH="{{.ARCH}}" OUT_DIR="{{.OUT_DIR}}" KEYS_DIR="{{.KEYS_DIR}}" ./scripts/test-ab-qemu.sh
