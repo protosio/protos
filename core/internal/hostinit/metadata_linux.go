@@ -198,54 +198,68 @@ func readHetznerIMDS(logf func(string, ...any)) (BootstrapMetadata, bool) {
 }
 
 func readScalewayIMDS(logf func(string, ...any)) (BootstrapMetadata, bool) {
-	client := &http.Client{Timeout: 2 * time.Second}
-	confRaw, confOK := fetchIMDSBytes(client, "http://169.254.42.42/conf?format=json")
-	var meta BootstrapMetadata
-	if confOK {
-		meta.Hostname, meta.InstanceID, meta.PublicIPv4 = ParseScalewayConf(confRaw)
+	endpoints := []struct {
+		baseURL string
+		localIP net.IP
+	}{
+		{baseURL: "http://169.254.42.42", localIP: net.IPv4zero},
+		{baseURL: "http://[fd00:42::42]", localIP: net.IPv6zero},
 	}
 
-	// Scaleway requires requests to /user_data/* to originate from a privileged TCP port (< 1024).
-	ud, udOK := fetchPrivilegedIMDSBytes("http://169.254.42.42/user_data/cloud-init")
-	if !confOK && !udOK {
-		return BootstrapMetadata{}, false
-	}
-	if udOK {
-		if legacy, ok2 := parseLegacyProtosJSON(ud); ok2 {
-			if legacy.InitOriginPublicKey != "" {
-				meta.InitOriginPublicKey = legacy.InitOriginPublicKey
-			}
-			if legacy.Network != nil {
-				meta.Network = legacy.Network
-			}
-		} else if parsed, err := ParseTypedUserData(ud); err == nil {
-			if parsed.Hostname != "" && meta.Hostname == "" {
-				meta.Hostname = parsed.Hostname
-			}
-			if parsed.InitOriginPublicKey != "" {
-				meta.InitOriginPublicKey = parsed.InitOriginPublicKey
-			}
-			if parsed.Network != nil {
-				meta.Network = parsed.Network
-			}
-		} else {
-			logf("warn: ignoring invalid Scaleway userdata: %v", err)
+	client := &http.Client{Timeout: 2 * time.Second}
+	for _, ep := range endpoints {
+		confRaw, confOK := fetchIMDSBytes(client, ep.baseURL+"/conf?format=json")
+		var meta BootstrapMetadata
+		if confOK {
+			meta.Hostname, meta.InstanceID, meta.PublicIPv4 = ParseScalewayConf(confRaw)
 		}
+
+		// Scaleway requires requests to /user_data/* to originate from a privileged TCP port (< 1024).
+		ud, udOK := fetchPrivilegedIMDSBytes(ep.baseURL+"/user_data/cloud-init", ep.localIP)
+		if !confOK && !udOK {
+			continue
+		}
+		if udOK {
+			if legacy, ok2 := parseLegacyProtosJSON(ud); ok2 {
+				if legacy.InitOriginPublicKey != "" {
+					meta.InitOriginPublicKey = legacy.InitOriginPublicKey
+				}
+				if legacy.Network != nil {
+					meta.Network = legacy.Network
+				}
+			} else if parsed, err := ParseTypedUserData(ud); err == nil {
+				if parsed.Hostname != "" && meta.Hostname == "" {
+					meta.Hostname = parsed.Hostname
+				}
+				if parsed.InitOriginPublicKey != "" {
+					meta.InitOriginPublicKey = parsed.InitOriginPublicKey
+				}
+				if parsed.Network != nil {
+					meta.Network = parsed.Network
+				}
+			} else {
+				logf("warn: ignoring invalid Scaleway userdata: %v", err)
+			}
+		}
+		logf("ingested metadata from Scaleway IMDS (hostname=%s public_ipv4=%s has_init_key=%v)",
+			meta.Hostname, meta.PublicIPv4, meta.InitOriginPublicKey != "")
+		return meta, true
 	}
-	logf("ingested metadata from Scaleway IMDS (hostname=%s public_ipv4=%s has_init_key=%v)",
-		meta.Hostname, meta.PublicIPv4, meta.InitOriginPublicKey != "")
-	return meta, true
+	return BootstrapMetadata{}, false
 }
 
 // fetchPrivilegedIMDSBytes performs an HTTP GET originating from a privileged TCP
 // source port (< 1024), as required by Scaleway's Instance Metadata user_data API.
-func fetchPrivilegedIMDSBytes(rawURL string) ([]byte, bool) {
+func fetchPrivilegedIMDSBytes(rawURL string, localIP net.IP) ([]byte, bool) {
+	if localIP == nil {
+		localIP = net.IPv4zero
+	}
 	const maxPortAttempts = 16
 	for attempt := 0; attempt < maxPortAttempts; attempt++ {
 		port := 1023 - attempt
 		dialer := &net.Dialer{
 			Timeout:   2 * time.Second,
-			LocalAddr: &net.TCPAddr{IP: net.IPv4zero, Port: port},
+			LocalAddr: &net.TCPAddr{IP: localIP, Port: port},
 		}
 		transport := &http.Transport{
 			DialContext:       dialer.DialContext,

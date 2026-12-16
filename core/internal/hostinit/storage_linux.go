@@ -21,12 +21,18 @@ const (
 
 var btrfsMagic = []byte("_BHRfS_M")
 
-// MountStatePartition locates PROTOSDATA, formats it as Btrfs if blank on first boot,
-// mounts it at /state, and creates standard state subdirectories.
+// MountStatePartition locates PROTOSDATA, auto-grows it to fill enlarged disks,
+// formats it as Btrfs if blank on first boot, mounts it at /state (expanding
+// existing Btrfs filesystems online when grown), and creates standard state subdirectories.
 func MountStatePartition(logf func(string, ...any)) (encrypted bool, fsType string, err error) {
 	part, err := WaitForPartitionByLabel("PROTOSDATA", 10*time.Second)
 	if err != nil {
 		return false, "", fmt.Errorf("locate PROTOSDATA: %w", err)
+	}
+
+	growRes, growErr := GrowStatePartition(part, logf)
+	if growErr != nil {
+		logf("warn: auto-grow %s skipped: %v", part.DevPath, growErr)
 	}
 
 	isBtrfs, err := hasBtrfsSuperblock(part.DevPath)
@@ -52,6 +58,12 @@ func MountStatePartition(logf func(string, ...any)) (encrypted bool, fsType stri
 		}
 	}
 
+	if isBtrfs && growRes.Grown && growRes.NewBytes > growRes.OldBytes {
+		if rErr := resizeBtrfsMax(StateMountPoint, logf); rErr != nil {
+			logf("warn: Btrfs online resize at %s failed: %v", StateMountPoint, rErr)
+		}
+	}
+
 	for _, sub := range []string{
 		"protos",
 		"protos/tmp",
@@ -65,7 +77,14 @@ func MountStatePartition(logf func(string, ...any)) (encrypted bool, fsType stri
 		}
 	}
 
-	logf("mounted persistent Btrfs state at %s (%s)", StateMountPoint, part.DevPath)
+	var st unix.Statfs_t
+	if err := unix.Statfs(StateMountPoint, &st); err == nil && st.Bsize > 0 {
+		totalGiB := float64(st.Blocks) * float64(st.Bsize) / (1024 * 1024 * 1024)
+		availGiB := float64(st.Bavail) * float64(st.Bsize) / (1024 * 1024 * 1024)
+		logf("mounted persistent Btrfs state at %s (%s, total=%.2f GiB avail=%.2f GiB)", StateMountPoint, part.DevPath, totalGiB, availGiB)
+	} else {
+		logf("mounted persistent Btrfs state at %s (%s)", StateMountPoint, part.DevPath)
+	}
 	return false, "btrfs", nil
 }
 

@@ -258,6 +258,7 @@ RUNTIME_MODS=(
   virtio_net e1000 e1000e igb ixgbe r8169
   wireguard veth tun tap nf_tables nft_nat nft_ct ip_tables ip6_tables
   softdog iTCO_wdt tpm_tis tpm_crb kvm kvm_intel kvm_amd
+  evdev button gpio_keys
   virtio_rng virtio_balloon virtio_vsock vmw_vsock_virtio_transport
 )
 extract_modules "$WORK/rtmods" "${RUNTIME_MODS[@]}"

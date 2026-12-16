@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"strings"
+	"time"
 )
 
 // StaticRoute describes an IPv4/IPv6 route parsed from DHCP Option 121 or planned
@@ -17,10 +18,24 @@ type StaticRoute struct {
 
 // DHCPLease contains the parsed IPv4 configuration returned by a DHCPv4 server.
 type DHCPLease struct {
-	CIDR    string
-	Gateway string
-	DNS     []string
-	Routes  []StaticRoute
+	CIDR        string
+	Gateway     string
+	ServerID    string
+	DNS         []string
+	Routes      []StaticRoute
+	LeaseTime   time.Duration
+	RenewAfter  time.Duration
+	RebindAfter time.Duration
+}
+
+// IP returns the bare IPv4 address from CIDR, or nil if invalid.
+func (l DHCPLease) IP() net.IP {
+	p, err := netip.ParsePrefix(strings.TrimSpace(l.CIDR))
+	if err != nil || !p.Addr().Is4() {
+		return nil
+	}
+	a := p.Addr().As4()
+	return net.IPv4(a[0], a[1], a[2], a[3])
 }
 
 func buildDHCPPacket(msgType byte, xid uint32, mac []byte, reqIP net.IP, serverID net.IP) []byte {
@@ -48,24 +63,66 @@ func buildDHCPPacket(msgType byte, xid uint32, mac []byte, reqIP net.IP, serverI
 		copy(pkt[i+2:i+6], ip4)
 		i += 6
 	}
-	// Parameter request list: Subnet Mask (1), Router (3), DNS (6), Classless Static Routes (121).
-	pkt[i], pkt[i+1], pkt[i+2], pkt[i+3], pkt[i+4], pkt[i+5] = 55, 4, 1, 3, 6, 121
-	i += 6
+	// Parameter request list: Subnet Mask (1), Router (3), DNS (6),
+	// Lease Time (51), Renewal T1 (58), Rebinding T2 (59), Classless Static Routes (121).
+	pkt[i], pkt[i+1] = 55, 7
+	pkt[i+2], pkt[i+3], pkt[i+4], pkt[i+5], pkt[i+6], pkt[i+7], pkt[i+8] = 1, 3, 6, 51, 58, 59, 121
+	i += 9
 	pkt[i] = 255 // END
 	return pkt[:i+1]
 }
 
-func parseDHCPPacket(pkt []byte, expectedXID uint32) (msgType byte, yiaddr, serverID, mask, gw net.IP, dns []string, classlessRoutes []StaticRoute) {
+// buildDHCPRenewPacket constructs an RFC 2131 §4.3.2 RENEWING or REBINDING DHCPREQUEST
+// with ciaddr set to clientIP and without Options 50 or 54.
+func buildDHCPRenewPacket(xid uint32, mac []byte, clientIP net.IP, broadcast bool) []byte {
+	pkt := make([]byte, 300)
+	pkt[0] = 1 // BOOTREQUEST
+	pkt[1] = 1 // Ethernet
+	pkt[2] = 6 // MAC len
+	binary.BigEndian.PutUint32(pkt[4:8], xid)
+	if broadcast {
+		binary.BigEndian.PutUint16(pkt[10:12], 0x8000)
+	}
+	if ip4 := clientIP.To4(); ip4 != nil {
+		copy(pkt[12:16], ip4) // ciaddr
+	}
+	copy(pkt[28:34], mac[:6])
+	pkt[236], pkt[237], pkt[238], pkt[239] = 99, 130, 83, 99
+	i := 240
+	pkt[i], pkt[i+1], pkt[i+2] = 53, 1, 3 // DHCPREQUEST
+	i += 3
+	pkt[i], pkt[i+1] = 55, 7
+	pkt[i+2], pkt[i+3], pkt[i+4], pkt[i+5], pkt[i+6], pkt[i+7], pkt[i+8] = 1, 3, 6, 51, 58, 59, 121
+	i += 9
+	pkt[i] = 255 // END
+	return pkt[:i+1]
+}
+
+type parsedDHCP struct {
+	msgType         byte
+	yiaddr          net.IP
+	serverID        net.IP
+	mask            net.IP
+	gw              net.IP
+	dns             []string
+	classlessRoutes []StaticRoute
+	leaseSec        uint32
+	t1Sec           uint32
+	t2Sec           uint32
+}
+
+func parseDHCPPacket(pkt []byte, expectedXID uint32) parsedDHCP {
+	var out parsedDHCP
 	if len(pkt) < 244 || pkt[0] != 2 { // BOOTREPLY
-		return
+		return out
 	}
 	if binary.BigEndian.Uint32(pkt[4:8]) != expectedXID {
-		return
+		return out
 	}
 	if pkt[236] != 99 || pkt[237] != 130 || pkt[238] != 83 || pkt[239] != 99 {
-		return
+		return out
 	}
-	yiaddr = net.IPv4(pkt[16], pkt[17], pkt[18], pkt[19])
+	out.yiaddr = net.IPv4(pkt[16], pkt[17], pkt[18], pkt[19])
 	for i := 240; i < len(pkt); {
 		opt := pkt[i]
 		if opt == 255 {
@@ -86,30 +143,89 @@ func parseDHCPPacket(pkt []byte, expectedXID uint32) (msgType byte, yiaddr, serv
 		switch opt {
 		case 53:
 			if l >= 1 {
-				msgType = val[0]
+				out.msgType = val[0]
 			}
 		case 1:
 			if l == 4 {
-				mask = append(net.IP(nil), val...)
+				out.mask = append(net.IP(nil), val...)
 			}
 		case 3:
 			if l >= 4 {
-				gw = net.IPv4(val[0], val[1], val[2], val[3])
+				out.gw = net.IPv4(val[0], val[1], val[2], val[3])
 			}
 		case 6:
 			for j := 0; j+4 <= l; j += 4 {
-				dns = append(dns, net.IPv4(val[j], val[j+1], val[j+2], val[j+3]).String())
+				out.dns = append(out.dns, net.IPv4(val[j], val[j+1], val[j+2], val[j+3]).String())
+			}
+		case 51:
+			if l == 4 {
+				out.leaseSec = binary.BigEndian.Uint32(val)
 			}
 		case 54:
 			if l == 4 {
-				serverID = net.IPv4(val[0], val[1], val[2], val[3])
+				out.serverID = net.IPv4(val[0], val[1], val[2], val[3])
+			}
+		case 58:
+			if l == 4 {
+				out.t1Sec = binary.BigEndian.Uint32(val)
+			}
+		case 59:
+			if l == 4 {
+				out.t2Sec = binary.BigEndian.Uint32(val)
 			}
 		case 121:
-			classlessRoutes = append(classlessRoutes, parseRFC3442Routes(val)...)
+			out.classlessRoutes = append(out.classlessRoutes, parseRFC3442Routes(val)...)
 		}
 		i += 2 + l
 	}
-	return
+	return out
+}
+
+func computeDHCPTimers(leaseSec, t1Sec, t2Sec uint32) (lease, renew, rebind time.Duration) {
+	if leaseSec == 0 {
+		leaseSec = 3600 // conservative 1h default if server omits Option 51
+	}
+	lease = time.Duration(leaseSec) * time.Second
+	if t1Sec > 0 && t1Sec < leaseSec {
+		renew = time.Duration(t1Sec) * time.Second
+	} else {
+		renew = lease / 2
+	}
+	if t2Sec > 0 && t2Sec < leaseSec && time.Duration(t2Sec)*time.Second > renew {
+		rebind = time.Duration(t2Sec) * time.Second
+	} else {
+		rebind = (lease * 7) / 8
+	}
+	if renew < 30*time.Second && lease >= 60*time.Second {
+		renew = 30 * time.Second
+	}
+	if rebind < renew {
+		rebind = renew
+	}
+	return lease, renew, rebind
+}
+
+func leaseFromParsedACK(p parsedDHCP) DHCPLease {
+	ones := 24
+	if len(p.mask) == 4 {
+		ones, _ = net.IPMask(p.mask).Size()
+	}
+	leaseDur, renewDur, rebindDur := computeDHCPTimers(p.leaseSec, p.t1Sec, p.t2Sec)
+	lease := DHCPLease{
+		CIDR:        fmt.Sprintf("%s/%d", p.yiaddr.String(), ones),
+		DNS:         p.dns,
+		Routes:      p.classlessRoutes,
+		LeaseTime:   leaseDur,
+		RenewAfter:  renewDur,
+		RebindAfter: rebindDur,
+	}
+	if p.gw != nil {
+		lease.Gateway = p.gw.String()
+	}
+	if p.serverID != nil {
+		lease.ServerID = p.serverID.String()
+	}
+	return lease
 }
 
 // parseRFC3442Routes decodes DHCP Option 121 (Classless Static Routes) per RFC 3442.

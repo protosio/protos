@@ -17,6 +17,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -144,13 +145,10 @@ func TestUploadLocalImageNativeSBSFlow(t *testing.T) {
 		uploadedObject []byte
 		createdImgName string
 		bucketExists   bool
-		progressCalls  int
+		progressCalls  atomic.Int64
 	)
 
 	s3Server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-
 		auth := r.Header.Get("Authorization")
 		if !strings.HasPrefix(auth, "AWS4-HMAC-SHA256 Credential=SCWACCESSKEY/") {
 			t.Errorf("missing/invalid AWS4 Authorization header: %q", auth)
@@ -165,6 +163,20 @@ func TestUploadLocalImageNativeSBSFlow(t *testing.T) {
 
 		trimmed := strings.TrimPrefix(r.URL.Path, "/")
 		parts := strings.SplitN(trimmed, "/", 2)
+
+		var putBody []byte
+		if r.Method == http.MethodPut && len(parts) == 2 {
+			var err error
+			putBody, err = io.ReadAll(r.Body)
+			if err != nil {
+				t.Errorf("read S3 PUT body: %v", err)
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+		}
+
+		mu.Lock()
+		defer mu.Unlock()
 		s3Events = append(s3Events, r.Method+" "+r.URL.Path)
 
 		switch {
@@ -178,22 +190,16 @@ func TestUploadLocalImageNativeSBSFlow(t *testing.T) {
 			bucketExists = true
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPut && len(parts) == 2:
-			body, err := io.ReadAll(r.Body)
-			if err != nil {
-				t.Errorf("read S3 PUT body: %v", err)
-				w.WriteHeader(http.StatusInternalServerError)
-				return
-			}
-			sum := sha256.Sum256(body)
+			sum := sha256.Sum256(putBody)
 			if gotHash := r.Header.Get("X-Amz-Content-Sha256"); gotHash != hex.EncodeToString(sum[:]) {
 				t.Errorf("X-Amz-Content-Sha256 = %q, want %q", gotHash, hex.EncodeToString(sum[:]))
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
-			if len(body) < 4 || binary.BigEndian.Uint32(body[0:4]) != qcow2Magic {
+			if len(putBody) < 4 || binary.BigEndian.Uint32(putBody[0:4]) != qcow2Magic {
 				t.Errorf("uploaded S3 object does not start with QCOW2 magic")
 			}
-			uploadedObject = body
+			uploadedObject = putBody
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodDelete && len(parts) == 2:
 			w.WriteHeader(http.StatusNoContent)
@@ -301,9 +307,7 @@ func TestUploadLocalImageNativeSBSFlow(t *testing.T) {
 	sw.s3Client = newScalewayS3Client(sw.credentials.accessKey, sw.credentials.secretKey, s3Server.Client(), s3Server.URL)
 
 	gotID, err := sw.UploadLocalImage(context.Background(), rawPath, "0.1.0", testScalewayZone, 2*time.Minute, func(p provisioners.UploadProgress) error {
-		mu.Lock()
-		progressCalls++
-		mu.Unlock()
+		progressCalls.Add(1)
 		return nil
 	})
 	if err != nil {
@@ -315,7 +319,7 @@ func TestUploadLocalImageNativeSBSFlow(t *testing.T) {
 	if len(uploadedObject) == 0 {
 		t.Fatalf("expected QCOW2 bytes to be uploaded to S3")
 	}
-	if progressCalls == 0 {
+	if progressCalls.Load() == 0 {
 		t.Fatalf("expected upload progress callback to be invoked")
 	}
 	if len(s3Events) != 4 || !strings.HasPrefix(s3Events[0], "HEAD ") || !strings.HasPrefix(s3Events[1], "PUT ") || !strings.HasPrefix(s3Events[2], "PUT ") || !strings.HasPrefix(s3Events[3], "DELETE ") {

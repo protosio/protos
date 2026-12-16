@@ -3,11 +3,13 @@
 package hostinit
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"net"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,8 +18,9 @@ import (
 )
 
 // BootstrapNetwork brings up loopback and the primary Ethernet NIC using either
-// static config from metadata or a minimal pure-Go DHCPv4 client.
-func BootstrapNetwork(staticCfg *StaticNetConfig, logf func(string, ...any)) error {
+// static config from metadata or pure-Go DHCPv4 (with background T1/T2 renewal)
+// plus kernel IPv6 SLAAC (accept_ra=2 so RAs work even with IPv6 forwarding enabled).
+func BootstrapNetwork(ctx context.Context, staticCfg *StaticNetConfig, logf func(string, ...any)) error {
 	conn, err := rtnetlink.Dial(nil)
 	if err != nil {
 		return fmt.Errorf("rtnetlink dial: %w", err)
@@ -64,30 +67,258 @@ func BootstrapNetwork(staticCfg *StaticNetConfig, logf func(string, ...any)) err
 		return nil
 	}
 
+	ifaceName := target.Attributes.Name
+	// Enable IPv6 SLAAC on the primary uplink even when net.ipv6.conf.all.forwarding=1.
+	configureUplinkIPv6SLAAC(ifaceName, logf)
+
 	if err := setLinkUp(conn, target.Index); err != nil {
-		return fmt.Errorf("set link %s up: %w", target.Attributes.Name, err)
+		return fmt.Errorf("set link %s up: %w", ifaceName, err)
 	}
 
 	if staticCfg != nil && staticCfg.Address != "" {
 		if err := applyIPv4Config(conn, target.Index, staticCfg.Address, staticCfg.Gateway, staticCfg.DNS, nil); err != nil {
-			return fmt.Errorf("apply static network on %s: %w", target.Attributes.Name, err)
+			return fmt.Errorf("apply static network on %s: %w", ifaceName, err)
 		}
-		logf("configured static network on %s (%s gw=%s)", target.Attributes.Name, staticCfg.Address, staticCfg.Gateway)
+		logf("configured static network on %s (%s gw=%s)", ifaceName, staticCfg.Address, staticCfg.Gateway)
 		return nil
 	}
 
 	// Best-effort DHCPv4 lease with RFC 2131 retransmission (handles slow link carrier / cloud DHCP).
-	logf("requesting DHCPv4 lease on %s", target.Attributes.Name)
-	lease, err := requestDHCPv4(target.Attributes.Name, target.Attributes.Address, 8*time.Second)
+	logf("requesting DHCPv4 lease on %s", ifaceName)
+	mac := append([]byte(nil), target.Attributes.Address...)
+	lease, err := requestDHCPv4(ifaceName, mac, 8*time.Second)
 	if err != nil {
-		logf("warn: DHCPv4 on %s failed (continuing offline/local): %v", target.Attributes.Name, err)
+		logf("warn: DHCPv4 on %s failed (checking IPv6 SLAAC): %v", ifaceName, err)
+		if addrs := waitForGlobalIPv6(conn, target.Index, 3*time.Second); len(addrs) > 0 {
+			logf("configured IPv6 SLAAC on %s (%s)", ifaceName, strings.Join(addrs, ", "))
+			ensureIPv6FallbackDNS()
+		}
 		return nil
 	}
 	if err := applyIPv4Config(conn, target.Index, lease.CIDR, lease.Gateway, lease.DNS, lease.Routes); err != nil {
-		return fmt.Errorf("apply DHCPv4 on %s: %w", target.Attributes.Name, err)
+		return fmt.Errorf("apply DHCPv4 on %s: %w", ifaceName, err)
 	}
-	logf("configured DHCPv4 on %s (%s gw=%s routes=%d)", target.Attributes.Name, lease.CIDR, lease.Gateway, len(lease.Routes))
+	logf("configured DHCPv4 on %s (%s gw=%s lease=%s renew=%s routes=%d)",
+		ifaceName, lease.CIDR, lease.Gateway, lease.LeaseTime, lease.RenewAfter, len(lease.Routes))
+
+	// Check for dual-stack IPv6 SLAAC without slowing down IPv4-only boots.
+	if addrs := listGlobalIPv6(conn, target.Index); len(addrs) > 0 {
+		logf("configured IPv6 SLAAC on %s (%s)", ifaceName, strings.Join(addrs, ", "))
+	} else {
+		go watchInitialIPv6SLAAC(ctx, ifaceName, target.Index, 6*time.Second, logf)
+	}
+
+	if ctx != nil {
+		go runDHCPv4RenewalLoop(ctx, ifaceName, target.Index, mac, lease, logf)
+	}
 	return nil
+}
+
+func configureUplinkIPv6SLAAC(ifaceName string, logf func(string, ...any)) {
+	base := filepath.Join("/proc/sys/net/ipv6/conf", ifaceName)
+	settings := []struct {
+		key string
+		val string
+	}{
+		{"disable_ipv6", "0"},
+		{"accept_ra", "2"}, // Accept Router Advertisements even with forwarding=1
+		{"autoconf", "1"},
+		{"accept_ra_defrtr", "1"},
+		{"accept_ra_pinfo", "1"},
+	}
+	for _, s := range settings {
+		p := filepath.Join(base, s.key)
+		if err := os.WriteFile(p, []byte(s.val), 0644); err != nil && !os.IsNotExist(err) {
+			logf("note: ipv6 sysctl %s/%s=%s skipped: %v", ifaceName, s.key, s.val, err)
+		}
+	}
+}
+
+func listGlobalIPv6(conn *rtnetlink.Conn, ifIndex uint32) []string {
+	addrs, err := conn.Address.List()
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, a := range addrs {
+		if a.Index != ifIndex || a.Family != unix.AF_INET6 || a.Attributes == nil || len(a.Attributes.Address) != 16 {
+			continue
+		}
+		ip, ok := netip.AddrFromSlice(a.Attributes.Address)
+		if !ok || ip.IsLinkLocalUnicast() || ip.IsLoopback() || ip.IsMulticast() || ip.IsUnspecified() {
+			continue
+		}
+		out = append(out, fmt.Sprintf("%s/%d", ip.String(), a.PrefixLength))
+	}
+	return out
+}
+
+func waitForGlobalIPv6(conn *rtnetlink.Conn, ifIndex uint32, timeout time.Duration) []string {
+	deadline := time.Now().Add(timeout)
+	for {
+		if addrs := listGlobalIPv6(conn, ifIndex); len(addrs) > 0 {
+			return addrs
+		}
+		if time.Now().After(deadline) {
+			return nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+func watchInitialIPv6SLAAC(ctx context.Context, ifaceName string, ifIndex uint32, timeout time.Duration, logf func(string, ...any)) {
+	conn, err := rtnetlink.Dial(nil)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if ctx != nil && ctx.Err() != nil {
+			return
+		}
+		if addrs := listGlobalIPv6(conn, ifIndex); len(addrs) > 0 {
+			logf("configured IPv6 SLAAC on %s (%s)", ifaceName, strings.Join(addrs, ", "))
+			return
+		}
+		time.Sleep(400 * time.Millisecond)
+	}
+}
+
+func ensureIPv6FallbackDNS() {
+	existing, _ := os.ReadFile("/run/resolv.conf")
+	if strings.Contains(string(existing), ":") {
+		return
+	}
+	content := strings.TrimSpace(string(existing))
+	if content != "" {
+		content += "\n"
+	}
+	content += "nameserver 2606:4700:4700::1111\nnameserver 2001:4860:4860::8888\n"
+	_ = os.WriteFile("/run/resolv.conf", []byte(content), 0644)
+}
+
+func runDHCPv4RenewalLoop(ctx context.Context, ifaceName string, ifIndex uint32, mac []byte, lease DHCPLease, logf func(string, ...any)) {
+	for {
+		wait := lease.RenewAfter
+		if wait <= 0 {
+			wait = 30 * time.Minute
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+
+		// Renewing (unicast to serverID) -> Rebinding (broadcast) -> Fresh DISCOVER fallback.
+		newLease, err := renewDHCPv4(ifaceName, mac, lease, 10*time.Second)
+		if err != nil {
+			logf("warn: DHCPv4 unicast renew on %s failed (%v); retrying full DHCPv4", ifaceName, err)
+			newLease, err = requestDHCPv4(ifaceName, mac, 10*time.Second)
+		}
+		if err != nil {
+			logf("warn: DHCPv4 renewal on %s failed: %v (retrying in 30s)", ifaceName, err)
+			retry := time.NewTimer(30 * time.Second)
+			select {
+			case <-ctx.Done():
+				retry.Stop()
+				return
+			case <-retry.C:
+			}
+			continue
+		}
+
+		conn, err := rtnetlink.Dial(nil)
+		if err != nil {
+			logf("warn: rtnetlink dial during DHCPv4 renew: %v", err)
+			lease = newLease
+			continue
+		}
+		if err := applyIPv4Config(conn, ifIndex, newLease.CIDR, newLease.Gateway, newLease.DNS, newLease.Routes); err != nil {
+			logf("warn: apply renewed DHCPv4 lease on %s: %v", ifaceName, err)
+		} else {
+			logf("renewed DHCPv4 lease on %s (%s gw=%s lease=%s)", ifaceName, newLease.CIDR, newLease.Gateway, newLease.LeaseTime)
+		}
+		conn.Close()
+		lease = newLease
+	}
+}
+
+func renewDHCPv4(ifaceName string, mac []byte, current DHCPLease, timeout time.Duration) (DHCPLease, error) {
+	clientIP := current.IP()
+	if clientIP == nil {
+		return DHCPLease{}, fmt.Errorf("invalid current lease IP %q", current.CIDR)
+	}
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC|unix.SOCK_NONBLOCK, unix.IPPROTO_UDP)
+	if err != nil {
+		return DHCPLease{}, err
+	}
+	defer unix.Close(fd)
+
+	_ = unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_BROADCAST, 1)
+	_ = unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_REUSEADDR, 1)
+	if err := unix.SetsockoptString(fd, unix.SOL_SOCKET, unix.SO_BINDTODEVICE, ifaceName); err != nil {
+		return DHCPLease{}, fmt.Errorf("SO_BINDTODEVICE(%s): %w", ifaceName, err)
+	}
+	if err := unix.Bind(fd, &unix.SockaddrInet4{Port: 68}); err != nil {
+		return DHCPLease{}, fmt.Errorf("bind :68: %w", err)
+	}
+
+	var xidBytes [4]byte
+	if n, rErr := unix.Getrandom(xidBytes[:], unix.GRND_NONBLOCK); rErr != nil || n != 4 {
+		binary.BigEndian.PutUint32(xidBytes[:], uint32(time.Now().UnixNano()))
+	}
+	xid := binary.BigEndian.Uint32(xidBytes[:])
+
+	// Try unicast to serverID first (RFC 2131 RENEWING), then broadcast (REBINDING).
+	dests := []struct {
+		addr      unix.SockaddrInet4
+		broadcast bool
+	}{}
+	if srvIP := net.ParseIP(strings.TrimSpace(current.ServerID)).To4(); srvIP != nil {
+		var dst [4]byte
+		copy(dst[:], srvIP)
+		dests = append(dests, struct {
+			addr      unix.SockaddrInet4
+			broadcast bool
+		}{addr: unix.SockaddrInet4{Port: 67, Addr: dst}, broadcast: false})
+	}
+	dests = append(dests, struct {
+		addr      unix.SockaddrInet4
+		broadcast bool
+	}{addr: unix.SockaddrInet4{Port: 67, Addr: [4]byte{255, 255, 255, 255}}, broadcast: true})
+
+	perDest := timeout / time.Duration(len(dests))
+	for _, d := range dests {
+		pkt := buildDHCPRenewPacket(xid, mac, clientIP, d.broadcast)
+		deadline := time.Now().Add(perDest)
+		for time.Now().Before(deadline) {
+			if err := unix.Sendto(fd, pkt, 0, &d.addr); err != nil && err != unix.EAGAIN {
+				break
+			}
+			stepDeadline := time.Now().Add(800 * time.Millisecond)
+			if stepDeadline.After(deadline) {
+				stepDeadline = deadline
+			}
+			for time.Now().Before(stepDeadline) {
+				resp, err := recvWithDeadline(fd, stepDeadline)
+				if err != nil {
+					break
+				}
+				parsed := parseDHCPPacket(resp, xid)
+				if parsed.msgType == 5 && parsed.yiaddr != nil {
+					return leaseFromParsedACK(parsed), nil
+				}
+				if parsed.msgType == 6 { // DHCPNAK
+					return DHCPLease{}, fmt.Errorf("received DHCPNAK during renew")
+				}
+			}
+		}
+	}
+	return DHCPLease{}, fmt.Errorf("no DHCPACK received for renew")
 }
 
 func bringUpLoopback(conn *rtnetlink.Conn) error {
@@ -241,10 +472,10 @@ func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (DHCPLea
 			if err != nil {
 				break
 			}
-			msgType, yiaddr, srvID, _, _, _, _ := parseDHCPPacket(pkt, xid)
-			if msgType == 2 && yiaddr != nil { // DHCPOFFER
-				offeredIP = yiaddr
-				serverID = srvID
+			parsed := parseDHCPPacket(pkt, xid)
+			if parsed.msgType == 2 && parsed.yiaddr != nil { // DHCPOFFER
+				offeredIP = parsed.yiaddr
+				serverID = parsed.serverID
 				break
 			}
 		}
@@ -272,21 +503,12 @@ func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (DHCPLea
 			if err != nil {
 				break
 			}
-			msgType, yiaddr, _, mask, gw, dns, routes := parseDHCPPacket(pkt, xid)
-			if msgType == 5 && yiaddr != nil { // DHCPACK
-				ones := 24
-				if len(mask) == 4 {
-					ones, _ = net.IPMask(mask).Size()
+			parsed := parseDHCPPacket(pkt, xid)
+			if parsed.msgType == 5 && parsed.yiaddr != nil { // DHCPACK
+				if parsed.serverID == nil {
+					parsed.serverID = serverID
 				}
-				lease := DHCPLease{
-					CIDR:   fmt.Sprintf("%s/%d", yiaddr.String(), ones),
-					DNS:    dns,
-					Routes: routes,
-				}
-				if gw != nil {
-					lease.Gateway = gw.String()
-				}
-				return lease, nil
+				return leaseFromParsedACK(parsed), nil
 			}
 		}
 	}

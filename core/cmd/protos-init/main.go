@@ -8,6 +8,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -51,6 +52,9 @@ var runtimeModules = []string{
 	"overlay",
 	"softdog",
 	"iTCO_wdt",
+	"evdev",
+	"button",
+	"gpio_keys",
 	"tpm_tis",
 	"tpm_crb",
 	"kvm",
@@ -91,8 +95,12 @@ func main() {
 	console := openConsole()
 	logger := &initLogger{console: console}
 
-	// Protect PID 1 from OOM killer.
+	// Protect PID 1 from OOM killer and route Ctrl-Alt-Del to SIGINT instead of hard reset.
 	_ = os.WriteFile("/proc/self/oom_score_adj", []byte("-1000"), 0644)
+	_ = unix.Reboot(unix.LINUX_REBOOT_CMD_CAD_OFF)
+
+	rootCtx, rootCancel := context.WithCancel(context.Background())
+	defer rootCancel()
 
 	logger.printf("Protos Linux Server PID 1 starting (pid=%d)", os.Getpid())
 
@@ -133,7 +141,7 @@ func main() {
 	logger.printf("ingesting early local metadata")
 	meta := hostinit.IngestLocalMetadata(logger.printf)
 	logger.printf("bootstrapping base network")
-	if err := hostinit.BootstrapNetwork(meta.Network, logger.printf); err != nil {
+	if err := hostinit.BootstrapNetwork(rootCtx, meta.Network, logger.printf); err != nil {
 		logger.printf("warn: base network bootstrap: %v", err)
 	}
 	// If local CD-ROM didn't carry metadata, query cloud IMDS now that base networking is up.
@@ -142,26 +150,40 @@ func main() {
 		meta = hostinit.IngestCloudMetadata(logger.printf)
 	}
 
+	// Best-effort initial SNTP time sync (bounded to 4s so offline boots stay fast) + 30m periodic loop.
+	sntpInitCtx, sntpInitCancel := context.WithTimeout(rootCtx, 4*time.Second)
+	if _, err := hostinit.SyncClockOnce(sntpInitCtx, nil, logger.printf); err != nil {
+		logger.printf("note: initial SNTP sync skipped: %v", err)
+	}
+	sntpInitCancel()
+	hostinit.StartSNTPLoop(rootCtx, nil, 30*time.Minute, logger.printf)
+
 	supervisor := hostinit.NewSupervisor(logger.printf, console)
 
 	var rollbackTimer *time.Timer
 	var timerMu sync.Mutex
+	var powerOnce sync.Once
 
 	triggerPowerAction := func(mode string, reason string) {
-		logger.printf("initiating %s (reason=%q)", mode, reason)
-		supervisor.StopAll(8 * time.Second)
-		unix.Sync()
-		_ = unix.Unmount(hostinit.StateMountPoint, 0)
-		unix.Sync()
-		cmd := unix.LINUX_REBOOT_CMD_RESTART
-		if mode == "poweroff" {
-			cmd = unix.LINUX_REBOOT_CMD_POWER_OFF
-		}
-		_ = unix.Reboot(cmd)
-		for {
-			time.Sleep(time.Hour)
-		}
+		powerOnce.Do(func() {
+			logger.printf("initiating %s (reason=%q)", mode, reason)
+			rootCancel()
+			supervisor.StopAll(8 * time.Second)
+			unix.Sync()
+			_ = unix.Unmount(hostinit.StateMountPoint, 0)
+			unix.Sync()
+			cmd := unix.LINUX_REBOOT_CMD_RESTART
+			if mode == "poweroff" {
+				cmd = unix.LINUX_REBOOT_CMD_POWER_OFF
+			}
+			_ = unix.Reboot(cmd)
+			for {
+				time.Sleep(time.Hour)
+			}
+		})
 	}
+
+	hostinit.WatchPowerButton(rootCtx, triggerPowerAction, logger.printf)
 
 	rtState := &hostinit.RuntimeState{
 		BootParams:      params,
