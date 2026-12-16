@@ -32,6 +32,7 @@ import (
 	"github.com/protosio/protos/internal/invitations/mdns"
 	"github.com/protosio/protos/internal/membership"
 	"github.com/protosio/protos/internal/network"
+	"github.com/protosio/protos/internal/osota"
 	"github.com/protosio/protos/internal/p2p"
 	"github.com/protosio/protos/internal/pcrypto"
 	"github.com/protosio/protos/internal/provisioners"
@@ -162,6 +163,7 @@ type Node struct {
 	P2PManager         *p2p.P2P
 	TaskManager        *tasks.Manager
 	FilesManager       *files.Manager
+	OSOTAProvider      *osota.Provider
 	SpacesManager      *spaces.Manager
 	ChatManager        *chat.Manager
 	appRuntime         appruntime.RuntimePlatform
@@ -278,6 +280,15 @@ func NewNode(configFile string, version *semver.Version, opts Options) (*Node, e
 		cleanupP2P()
 		return nil, fmt.Errorf("failed to create swarmfs files manager: %w", err)
 	}
+	otaStore, err := osota.NewStore(filepath.Join(cfg.WorkDir, "os-ota"))
+	if err != nil {
+		_ = filesManager.Close()
+		_ = dbcli.Close()
+		cleanupP2P()
+		return nil, fmt.Errorf("failed to create os-ota store: %w", err)
+	}
+	otaProvider := osota.NewProvider(otaStore)
+	p2pManager.SetOSOTAProvider(otaProvider)
 	spacesManager := spaces.NewManager(dbcli, filesManager)
 	chatManager := chat.NewManager(dbcli, spacesManager, filesManager)
 	inviteManager, err := invitations.NewManager(mdns.NewChannel())
@@ -300,6 +311,7 @@ func NewNode(configFile string, version *semver.Version, opts Options) (*Node, e
 		Manager:        userManager,
 		TaskManager:    tasks.NewManager(dbcli),
 		FilesManager:   filesManager,
+		OSOTAProvider:  otaProvider,
 		SpacesManager:  spacesManager,
 		ChatManager:    chatManager,
 		P2PManager:     p2pManager,

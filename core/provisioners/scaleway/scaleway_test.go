@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/protosio/protos/internal/hostinit"
 	block "github.com/scaleway/scaleway-sdk-go/api/block/v1"
 	"github.com/scaleway/scaleway-sdk-go/api/instance/v1"
 	"github.com/scaleway/scaleway-sdk-go/scw"
@@ -19,6 +20,20 @@ const (
 	testScalewayVolumeID = "volume-id"
 	testScalewayServerID = "server-id"
 )
+
+func TestScalewayInitUserDataIsTypedJSON(t *testing.T) {
+	raw, err := scalewayInitUserData("  scw-origin-pub-key  ")
+	if err != nil {
+		t.Fatalf("scalewayInitUserData: %v", err)
+	}
+	meta, err := hostinit.ParseTypedUserData([]byte(raw))
+	if err != nil {
+		t.Fatalf("hostinit.ParseTypedUserData: %v", err)
+	}
+	if meta.InitOriginPublicKey != "scw-origin-pub-key" {
+		t.Fatalf("parsed InitOriginPublicKey = %q, want scw-origin-pub-key", meta.InitOriginPublicKey)
+	}
+}
 
 func TestDeleteVolumeAttachedBlockDetachesBeforeRetryingBlockDelete(t *testing.T) {
 	var mu sync.Mutex

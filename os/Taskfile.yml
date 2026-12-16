@@ -7,6 +7,7 @@ vars:
   SLOT: '{{default "A" .SLOT}}'
   BOOT_COMMIT_TIMEOUT: '{{default "90s" .BOOT_COMMIT_TIMEOUT}}'
   DISK_SIZE_GIB: '{{default "4" .DISK_SIZE_GIB}}'
+  BUILD_VHDX: '{{default "0" .BUILD_VHDX}}'
   NATIVE_GO_TAGS: '{{default "dolt_purego_zstd,gms_pure_go" .NATIVE_GO_TAGS}}'
   OUT_DIR: '{{default "./out" .OUT_DIR}}'
   KEYS_DIR: '{{default "./.keys" .KEYS_DIR}}'
@@ -86,6 +87,7 @@ tasks:
           -e "PROFILE={{.PROFILE}}" \
           -e "BOOT_COMMIT_TIMEOUT={{.BOOT_COMMIT_TIMEOUT}}" \
           -e "DISK_SIZE_GIB={{.DISK_SIZE_GIB}}" \
+          -e "BUILD_VHDX={{.BUILD_VHDX}}" \
           "protos-os-builder:{{.ARCH}}"
 
   build:arm64:
@@ -99,6 +101,18 @@ tasks:
     cmds:
       - task: build
         vars: { ARCH: amd64 }
+
+  build:vhdx:
+    desc: Build Hyper-V Gen 2 UEFI VHDX disk image alongside raw GPT disk for ARCH (default amd64).
+    cmds:
+      - task: build
+        vars: { ARCH: '{{default "amd64" .ARCH}}', BUILD_VHDX: '1' }
+
+  build:all:
+    desc: Build unified arm64 and amd64 UEFI GPT disk images.
+    cmds:
+      - task: build:arm64
+      - task: build:amd64
 
   test:ab:
     desc: Run automated UEFI QEMU A/B boot, dm-verity tamper rollback, crash rollback, and commit tests for ARCH.
@@ -119,3 +133,11 @@ tasks:
         vars: { ARCH: '{{.ARCH}}' }
     cmds:
       - ARCH="{{.ARCH}}" OUT_DIR="{{.OUT_DIR}}" KEYS_DIR="{{.KEYS_DIR}}" ./scripts/test-runtime-qemu.sh
+
+  test:ota:
+    desc: Run live Milestone 3 2-node UEFI QEMU SwarmFS/BLAKE3 P2P delta OTA test for ARCH.
+    deps:
+      - task: builder
+        vars: { ARCH: '{{.ARCH}}' }
+    cmds:
+      - ARCH="{{.ARCH}}" OUT_DIR="{{.OUT_DIR}}" KEYS_DIR="{{.KEYS_DIR}}" ./scripts/test-ota-qemu.sh

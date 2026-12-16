@@ -256,7 +256,7 @@ RUNTIME_MODS=(
   crc32c_generic crc32c_intel xxhash_generic blake2b_generic zstd_compress zstd_decompress
   btrfs efivarfs vfat nls_cp437 nls_iso8859_1 nls_ascii nls_utf8 iso9660 overlay
   virtio_net e1000 e1000e igb ixgbe r8169
-  wireguard bridge veth tun tap nf_tables nft_nat nft_ct ip_tables ip6_tables
+  wireguard veth tun tap nf_tables nft_nat nft_ct ip_tables ip6_tables
   softdog iTCO_wdt tpm_tis tpm_crb kvm kvm_intel kvm_amd
   virtio_rng virtio_balloon virtio_vsock vmw_vsock_virtio_transport
 )

@@ -22,9 +22,9 @@ type preflight struct {
 func main() {
 	var (
 		hostAgentBin    = flag.String("hostagent-bin", "../bin/protos-hostagent", "protos-hostagent binary path")
-		localImage      = flag.String("local-image", "../cloud-provisioning/targets/output/mactest", "local macOS image directory or file")
-		hetznerImage    = flag.String("hetzner-image", "../cloud-provisioning/targets/output/hetzner/hetzner-bios.img", "Hetzner raw image file")
-		scalewayImage   = flag.String("scaleway-image", "../cloud-provisioning/targets/output/scaleway/scaleway-efi.iso", "Scaleway ISO image file")
+		localImage      = flag.String("local-image", "../os/out/arm64/protos-0.1.0-arm64.raw", "local macOS arm64 UEFI raw disk image path")
+		hetznerImage    = flag.String("hetzner-image", "../os/out/amd64/protos-0.1.0-amd64.raw", "Hetzner amd64 UEFI raw disk image file")
+		scalewayImage   = flag.String("scaleway-image", "../os/out/amd64/protos-0.1.0-amd64.raw", "Scaleway amd64 UEFI raw disk image file")
 		hetznerEnv      = flag.String("hetzner-env", "../.env-hetzner", "Hetzner credential env file")
 		scalewayEnv     = flag.String("scaleway-env", "../.env-scaleway", "Scaleway credential env file")
 		scalewayZone    = flag.String("scaleway-zone", "fr-par-1", "Scaleway zone used for API reachability checks")
@@ -40,7 +40,7 @@ func main() {
 	check.docker()
 	check.freeDisk(".", *minFreeGiB)
 	check.hostAgent(*hostAgentBin)
-	check.imagePath("local macOS image", *localImage, "mactest-disk.img")
+	check.imagePath("local macOS image", *localImage, "protos-0.1.0-arm64.raw")
 	check.regularFile("Hetzner image", *hetznerImage)
 	check.regularFile("Scaleway image", *scalewayImage)
 	check.outputPath("probe image archive", *probeArchive, false)

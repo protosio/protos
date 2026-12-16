@@ -243,7 +243,7 @@ tasks:
     deps:
       - hostagent:build
     cmds:
-      - env CGO_ENABLED=0 GOFLAGS="${GOFLAGS:--tags={{.NATIVE_GO_TAGS}}}" go run ./scripts/e2e-preflight --hostagent-bin "{{.HOSTAGENT_BIN}}" --local-image "../cloud-provisioning/targets/output/mactest" --hetzner-image "../cloud-provisioning/targets/output/hetzner/hetzner-bios.img" --scaleway-image "../cloud-provisioning/targets/output/scaleway/scaleway-efi.iso" --hetzner-env "{{.E2E_HETZNER_ENV}}" --scaleway-env "{{.E2E_SCALEWAY_ENV}}" --scaleway-zone "{{.E2E_SCALEWAY_LOCATION}}" --probe-archive "{{.E2E_PROBE_IMAGE_ARCHIVE}}" --summary "{{.E2E_MIXED_CLOUD_SUMMARY}}"
+      - env CGO_ENABLED=0 GOFLAGS="${GOFLAGS:--tags={{.NATIVE_GO_TAGS}}}" go run ./scripts/e2e-preflight --hostagent-bin "{{.HOSTAGENT_BIN}}" --local-image "../os/out/arm64/protos-0.1.0-arm64.raw" --hetzner-image "../os/out/amd64/protos-0.1.0-amd64.raw" --scaleway-image "../os/out/amd64/protos-0.1.0-amd64.raw" --hetzner-env "{{.E2E_HETZNER_ENV}}" --scaleway-env "{{.E2E_SCALEWAY_ENV}}" --scaleway-zone "{{.E2E_SCALEWAY_LOCATION}}" --probe-archive "{{.E2E_PROBE_IMAGE_ARCHIVE}}" --summary "{{.E2E_MIXED_CLOUD_SUMMARY}}"
 
   e2e:summary:
     desc: Print and validate the mixed-cloud E2E summary artifact

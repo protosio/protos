@@ -15,6 +15,28 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
+// Dial connects to the local protos-init 0600 Unix-socket gRPC server.
+func Dial(socketPath string) (pb.HostInitClient, *grpc.ClientConn, error) {
+	sock := strings.TrimSpace(socketPath)
+	if sock == "" {
+		sock = strings.TrimSpace(os.Getenv("PROTOS_HOSTINIT_SOCKET"))
+	}
+	if sock == "" {
+		sock = DefaultSocketPath
+	}
+	conn, err := grpc.NewClient(
+		"unix://"+sock,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithContextDialer(func(dctx context.Context, addr string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(dctx, "unix", strings.TrimPrefix(addr, "unix://"))
+		}),
+	)
+	if err != nil {
+		return nil, nil, fmt.Errorf("dial hostinit %s: %w", sock, err)
+	}
+	return pb.NewHostInitClient(conn), conn, nil
+}
+
 // CommitBootIfManaged connects to the local protos-init Unix socket (if present)
 // and commits a provisional A/B boot once protosd is healthy.
 func CommitBootIfManaged(ctx context.Context, reason string) (bool, string, error) {
@@ -29,21 +51,15 @@ func CommitBootIfManaged(ctx context.Context, reason string) (bool, string, erro
 		return false, "", err
 	}
 
-	conn, err := grpc.NewClient(
-		"unix://"+sock,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithContextDialer(func(dctx context.Context, addr string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(dctx, "unix", strings.TrimPrefix(addr, "unix://"))
-		}),
-	)
+	cli, conn, err := Dial(sock)
 	if err != nil {
-		return false, "", fmt.Errorf("dial hostinit %s: %w", sock, err)
+		return false, "", err
 	}
 	defer conn.Close()
 
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	resp, err := pb.NewHostInitClient(conn).CommitBoot(cctx, &pb.CommitBootRequest{Reason: reason})
+	resp, err := cli.CommitBoot(cctx, &pb.CommitBootRequest{Reason: reason})
 	if err != nil {
 		return false, "", fmt.Errorf("HostInit.CommitBoot: %w", err)
 	}

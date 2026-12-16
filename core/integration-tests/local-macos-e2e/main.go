@@ -25,7 +25,7 @@ import (
 )
 
 func main() {
-	imagePath := flag.String("image", "../cloud-provisioning/targets/output/mactest", "LinuxKit image directory or ISO path")
+	imagePath := flag.String("image", "../os/out/arm64/protos-0.1.0-arm64.raw", "Protos OS arm64 UEFI GPT raw disk image path")
 	flutterApp := flag.String("flutter-app", "", "built Protos macOS Flutter app bundle")
 	hostAgentBin := flag.String("hostagent-bin", "../bin/protos-hostagent", "protos-hostagent binary used by the Flutter node")
 	workDir := flag.String("workdir", "", "temporary Protos workdir")

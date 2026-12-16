@@ -76,9 +76,9 @@ func BootstrapNetwork(staticCfg *StaticNetConfig, logf func(string, ...any)) err
 		return nil
 	}
 
-	// Best-effort DHCPv4 lease (short timeout so offline/air-gapped hosts boot fast).
+	// Best-effort DHCPv4 lease with RFC 2131 retransmission (handles slow link carrier / cloud DHCP).
 	logf("requesting DHCPv4 lease on %s", target.Attributes.Name)
-	lease, err := requestDHCPv4(target.Attributes.Name, target.Attributes.Address, 4*time.Second)
+	lease, err := requestDHCPv4(target.Attributes.Name, target.Attributes.Address, 8*time.Second)
 	if err != nil {
 		logf("warn: DHCPv4 on %s failed (continuing offline/local): %v", target.Attributes.Name, err)
 		return nil
@@ -211,21 +211,32 @@ func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (dhcpLea
 
 	bcast := &unix.SockaddrInet4{Port: 67, Addr: [4]byte{255, 255, 255, 255}}
 	discover := buildDHCPPacket(1, xid, mac, nil, nil) // DHCPDISCOVER
-	if err := unix.Sendto(fd, discover, 0, bcast); err != nil {
-		return dhcpLease{}, fmt.Errorf("send DHCPDISCOVER: %w", err)
-	}
 
 	deadline := time.Now().Add(timeout)
 	var offeredIP, serverID net.IP
 	for time.Now().Before(deadline) {
-		pkt, err := recvWithDeadline(fd, deadline)
-		if err != nil {
-			return dhcpLease{}, fmt.Errorf("wait DHCPOFFER: %w", err)
+		if err := unix.Sendto(fd, discover, 0, bcast); err != nil {
+			if err != unix.ENETDOWN && err != unix.EAGAIN {
+				return dhcpLease{}, fmt.Errorf("send DHCPDISCOVER: %w", err)
+			}
 		}
-		msgType, yiaddr, srvID, _, _, _ := parseDHCPPacket(pkt, xid)
-		if msgType == 2 && yiaddr != nil { // DHCPOFFER
-			offeredIP = yiaddr
-			serverID = srvID
+		stepDeadline := time.Now().Add(600 * time.Millisecond)
+		if stepDeadline.After(deadline) {
+			stepDeadline = deadline
+		}
+		for time.Now().Before(stepDeadline) {
+			pkt, err := recvWithDeadline(fd, stepDeadline)
+			if err != nil {
+				break
+			}
+			msgType, yiaddr, srvID, _, _, _ := parseDHCPPacket(pkt, xid)
+			if msgType == 2 && yiaddr != nil { // DHCPOFFER
+				offeredIP = yiaddr
+				serverID = srvID
+				break
+			}
+		}
+		if offeredIP != nil {
 			break
 		}
 	}
@@ -234,29 +245,36 @@ func requestDHCPv4(ifaceName string, mac []byte, timeout time.Duration) (dhcpLea
 	}
 
 	req := buildDHCPPacket(3, xid, mac, offeredIP, serverID) // DHCPREQUEST
-	if err := unix.Sendto(fd, req, 0, bcast); err != nil {
-		return dhcpLease{}, fmt.Errorf("send DHCPREQUEST: %w", err)
-	}
-
 	for time.Now().Before(deadline) {
-		pkt, err := recvWithDeadline(fd, deadline)
-		if err != nil {
-			return dhcpLease{}, fmt.Errorf("wait DHCPACK: %w", err)
+		if err := unix.Sendto(fd, req, 0, bcast); err != nil {
+			if err != unix.ENETDOWN && err != unix.EAGAIN {
+				return dhcpLease{}, fmt.Errorf("send DHCPREQUEST: %w", err)
+			}
 		}
-		msgType, yiaddr, _, mask, gw, dns := parseDHCPPacket(pkt, xid)
-		if msgType == 5 && yiaddr != nil { // DHCPACK
-			ones := 24
-			if len(mask) == 4 {
-				ones, _ = net.IPMask(mask).Size()
+		stepDeadline := time.Now().Add(600 * time.Millisecond)
+		if stepDeadline.After(deadline) {
+			stepDeadline = deadline
+		}
+		for time.Now().Before(stepDeadline) {
+			pkt, err := recvWithDeadline(fd, stepDeadline)
+			if err != nil {
+				break
 			}
-			lease := dhcpLease{
-				CIDR: fmt.Sprintf("%s/%d", yiaddr.String(), ones),
-				DNS:  dns,
+			msgType, yiaddr, _, mask, gw, dns := parseDHCPPacket(pkt, xid)
+			if msgType == 5 && yiaddr != nil { // DHCPACK
+				ones := 24
+				if len(mask) == 4 {
+					ones, _ = net.IPMask(mask).Size()
+				}
+				lease := dhcpLease{
+					CIDR: fmt.Sprintf("%s/%d", yiaddr.String(), ones),
+					DNS:  dns,
+				}
+				if gw != nil {
+					lease.Gateway = gw.String()
+				}
+				return lease, nil
 			}
-			if gw != nil {
-				lease.Gateway = gw.String()
-			}
-			return lease, nil
 		}
 	}
 	return dhcpLease{}, fmt.Errorf("no DHCPACK received")

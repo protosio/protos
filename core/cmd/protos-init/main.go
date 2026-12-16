@@ -43,7 +43,6 @@ var runtimeModules = []string{
 	"igb",
 	"r8169",
 	"wireguard",
-	"bridge",
 	"veth",
 	"tun",
 	"nf_tables",

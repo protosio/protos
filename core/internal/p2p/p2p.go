@@ -27,6 +27,7 @@ import (
 	"github.com/protosio/protos/internal/config"
 	"github.com/protosio/protos/internal/imageregistry"
 	networkmodule "github.com/protosio/protos/internal/network/module"
+	"github.com/protosio/protos/internal/osota"
 	p2pproto "github.com/protosio/protos/internal/p2p/proto"
 	"github.com/protosio/protos/internal/pcrypto"
 	"github.com/protosio/protos/internal/swarmionlink"
@@ -165,6 +166,7 @@ type P2P struct {
 	ownsHost             bool
 	appManager           AppManager
 	imageManager         ImageManager
+	osOTAProvider        *osota.Provider
 	taskManager          *tasks.Manager
 	grpcServer           *grpc.Server
 	grpcListener         net.Listener
@@ -260,6 +262,28 @@ func (p2p *P2P) SetImageManager(imageManager ImageManager) {
 		return
 	}
 	p2p.imageManager = imageManager
+}
+
+func (p2p *P2P) SetOSOTAProvider(provider *osota.Provider) {
+	if p2p == nil {
+		return
+	}
+	p2p.osOTAProvider = provider
+}
+
+func (p2p *P2P) OSOTAClient(peerID peer.ID) *osota.P2PClient {
+	if p2p == nil || p2p.host == nil || peerID == "" {
+		return nil
+	}
+	return osota.NewP2PClient(p2p.host, peerID)
+}
+
+func (p2p *P2P) handleOSOTAStream(stream network.Stream) {
+	if p2p == nil || p2p.osOTAProvider == nil {
+		_ = stream.Reset()
+		return
+	}
+	p2p.osOTAProvider.HandleStream(context.Background(), stream)
 }
 
 func (p2p *P2P) SetTaskManager(taskManager *tasks.Manager) {

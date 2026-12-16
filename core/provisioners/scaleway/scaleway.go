@@ -487,8 +487,8 @@ func (sw *scaleway) AddImage(url string, hash string, version string, location s
 		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Snapshot volume not found")
 	}
 
-	log.Info("Writing Protos image to volume")
-	out, err = pcrypto.ExecuteCommand(fmt.Sprintf("dd if=%s of=%s", localISO, scalewayImageDisk), sshClient)
+	log.Info("Writing Protos UEFI image to volume")
+	out, err = pcrypto.ExecuteCommand(fmt.Sprintf("dd if=%s of=%s bs=16M conv=fsync status=none && sync", localISO, scalewayImageDisk), sshClient)
 	if err != nil {
 		log.Errorf("Error while writing image to volume: %s", out)
 		return "", errors.Wrap(err, "Failed to add Protos image to Scaleway. Error while writing image to volume")
@@ -683,8 +683,8 @@ func (sw *scaleway) UploadLocalImage(ctx context.Context, imagePath string, imag
 		return "", errors.Wrap(err, errMsg+". Snapshot volume not found")
 	}
 
-	log.Info("Writing Protos image to volume")
-	out, err = pcrypto.ExecuteCommand(fmt.Sprintf("dd if=%s of=%s", remoteImage, scalewayImageDisk), sshClient)
+	log.Info("Writing Protos UEFI image to volume")
+	out, err = pcrypto.ExecuteCommand(fmt.Sprintf("dd if=%s of=%s bs=16M conv=fsync status=none && sync", remoteImage, scalewayImageDisk), sshClient)
 	if err != nil {
 		log.Errorf("Error while writing image to volume: %s", out)
 		return "", errors.Wrap(err, errMsg+". Error while writing image to volume")
@@ -1057,27 +1057,17 @@ func (sw *scaleway) setServerInitMetadata(id string, originPublicKey string, loc
 }
 
 func scalewayInitUserData(originPublicKey string) (string, error) {
-	type entry struct {
-		Perm    string           `json:"perm,omitempty"`
-		Content *string          `json:"content,omitempty"`
-		Entries map[string]entry `json:"entries,omitempty"`
-	}
-	initOriginPublicKey := strings.TrimSpace(originPublicKey) + "\n"
-	data := map[string]entry{
-		"protos": {
-			Entries: map[string]entry{
-				"init_origin_public_key": {
-					Perm:    "0600",
-					Content: &initOriginPublicKey,
-				},
-			},
-		},
-	}
-	encoded, err := json.Marshal(data)
+	payload := struct {
+		Protos struct {
+			InitOriginPublicKey string `json:"init_origin_public_key"`
+		} `json:"protos"`
+	}{}
+	payload.Protos.InitOriginPublicKey = strings.TrimSpace(originPublicKey)
+	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return "", err
 	}
-	return string(encoded), nil
+	return string(encoded) + "\n", nil
 }
 
 func (sw *scaleway) ensureBootVolume(id string, location string) error {
@@ -1158,7 +1148,8 @@ func (sw *scaleway) createImageUploadVM(imageID string, location string) (*insta
 	// create volume
 	//
 
-	sizeTargetDisk := scw.Size(uint64(1)) * scw.GB
+	// Size the staging volume to hold the unified 4 GiB UEFI GPT disk image (PROTOS-ESP + A/B slots + PROTOSDATA).
+	sizeTargetDisk := scw.Size(uint64(5)) * scw.GB
 	createVolumeReq := &instance.CreateVolumeRequest{
 		Name:       "protos-image-uploader-target",
 		VolumeType: instance.VolumeVolumeTypeLSSD,

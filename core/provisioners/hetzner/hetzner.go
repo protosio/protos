@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	stderrors "errors"
 	"fmt"
 	"io"
@@ -1105,6 +1106,9 @@ if [ -z "$disk" ]; then
 fi
 echo "Writing %s to $disk"
 dd if=%s of="$disk" bs=16M conv=fsync status=none
+if command -v sgdisk >/dev/null 2>&1; then
+  sgdisk -e "$disk" >/dev/null 2>&1 || true
+fi
 sync
 `, shellQuote(remoteImage), shellQuote(remoteImage))
 	out, err := pcrypto.ExecuteCommand(cmdString, sshClient)
@@ -1149,12 +1153,15 @@ func shellQuote(value string) string {
 }
 
 func hetznerInitUserData(originPublicKey string) (string, error) {
-	originPublicKey = strings.TrimSpace(originPublicKey) + "\n"
-	return fmt.Sprintf(`#!/bin/sh
-set -eu
-mkdir -p /run/config/protos
-cat > /run/config/protos/init_origin_public_key <<'PROTOS_INIT_ORIGIN_PUBLIC_KEY'
-%sPROTOS_INIT_ORIGIN_PUBLIC_KEY
-chmod 0600 /run/config/protos/init_origin_public_key
-`, originPublicKey), nil
+	payload := struct {
+		Protos struct {
+			InitOriginPublicKey string `json:"init_origin_public_key"`
+		} `json:"protos"`
+	}{}
+	payload.Protos.InitOriginPublicKey = strings.TrimSpace(originPublicKey)
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	return string(encoded) + "\n", nil
 }

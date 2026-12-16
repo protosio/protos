@@ -35,7 +35,7 @@ type appConnectivityPair struct {
 }
 
 func main() {
-	imagePath := flag.String("image", "../cloud-provisioning/targets/output/mactest", "local macOS LinuxKit image directory or ISO path")
+	imagePath := flag.String("image", "../os/out/arm64/protos-0.1.0-arm64.raw", "local macOS Protos OS arm64 UEFI GPT raw disk image path")
 	flutterApp := flag.String("flutter-app", "", "built Protos macOS Flutter app bundle")
 	hostAgentBin := flag.String("hostagent-bin", "../bin/protos-hostagent", "protos-hostagent binary used by the Flutter node")
 	workDir := flag.String("workdir", "", "temporary Protos workdir")
@@ -43,11 +43,11 @@ func main() {
 	timeout := flag.Duration("timeout", 45*time.Minute, "overall verification timeout")
 	imageUploadTimeout := flag.Duration("image-upload-timeout", 30*time.Minute, "per-provider cloud image upload timeout")
 	localMachine := flag.String("local-machine", "vz-2c-2g", "local macOS machine type")
-	hetznerImage := flag.String("hetzner-image", "../cloud-provisioning/targets/output/hetzner/hetzner-bios.img", "Hetzner BIOS raw disk image to upload")
+	hetznerImage := flag.String("hetzner-image", "../os/out/amd64/protos-0.1.0-amd64.raw", "Hetzner UEFI GPT raw disk image to upload")
 	hetznerMachine := flag.String("hetzner-machine", "cpx11", "Hetzner machine type")
 	hetznerLocation := flag.String("hetzner-location", "ash", "Hetzner location")
 	hetznerEnv := flag.String("hetzner-env", ".env-hetzner", "Hetzner credential env file")
-	scalewayImage := flag.String("scaleway-image", "../cloud-provisioning/targets/output/scaleway/scaleway-efi.iso", "Scaleway EFI image to upload")
+	scalewayImage := flag.String("scaleway-image", "../os/out/amd64/protos-0.1.0-amd64.raw", "Scaleway UEFI GPT raw disk image to upload")
 	scalewayMachine := flag.String("scaleway-machine", "DEV1-S", "Scaleway machine type")
 	scalewayLocation := flag.String("scaleway-location", "fr-par-1", "Scaleway zone")
 	scalewayEnv := flag.String("scaleway-env", ".env-scaleway", "Scaleway credential env file")
@@ -649,11 +649,11 @@ func run(cfg harnessConfig) (runErr error) {
 	if err != nil {
 		return err
 	}
-	hetznerImagePath, err := uploadImagePath(cfg.hetznerImage, "hetzner-bios.img")
+	hetznerImagePath, err := uploadImagePath(cfg.hetznerImage, "protos-0.1.0-amd64.raw")
 	if err != nil {
 		return fmt.Errorf("resolve Hetzner image: %w", err)
 	}
-	scalewayImagePath, err := uploadImagePath(cfg.scalewayImage, "scaleway-efi.iso")
+	scalewayImagePath, err := uploadImagePath(cfg.scalewayImage, "protos-0.1.0-amd64.raw")
 	if err != nil {
 		return fmt.Errorf("resolve Scaleway image: %w", err)
 	}

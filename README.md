@@ -5,7 +5,7 @@ This repository contains the shared Protos core and the clients that talk to it.
 ## Layout
 
 - `core/`: Go runtime, daemon, API contracts, provisioners, and shared packages.
-- `cloud-provisioning/`: LinuxKit image contracts and build tasks for local and cloud targets.
+- `os/`: Unified UEFI Protos Linux Server image contracts, hermetic BuildKit builder, and QEMU verification suites.
 - `clients/shared/flutter/`: shared Flutter UI/API package used by the mobile and desktop Flutter clients.
 - `clients/ios/`: iOS Flutter app wrapper.
 - `clients/macos/`: macOS Flutter app wrapper.
@@ -24,7 +24,8 @@ task -t clients/macos/Taskfile.yml build
 task -t clients/macos/Taskfile.yml run
 task -t clients/ios/Taskfile.yml build:no-tunnel
 task -t clients/ios/Taskfile.yml run:no-tunnel DEVICE=<device-id>
-task -t cloud-provisioning/Taskfile.yml image-contracts
+task -t os/Taskfile.yml contracts
+task -t os/Taskfile.yml build:all
 ```
 
 Use `task -t core/Taskfile.yaml test` instead of raw `go test ./core/...`.

@@ -7,6 +7,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/protocol"
 	"github.com/nustiueudinastea/swarmion/transport"
+	"github.com/protosio/protos/internal/osota"
 	"github.com/protosio/protos/internal/swarmionlink"
 )
 
@@ -29,6 +30,7 @@ func (p2p *P2P) registerProtocolScope(registry *swarmionlink.Registry) (transpor
 			controlHandler,
 			{ID: imageBlobStreamProtocol, Handler: p2p.admitProtocolStream(imageBlobStreamProtocol, p2p.handleImageBlobStream)},
 			{ID: imageArchiveUploadProtocol, Handler: p2p.admitProtocolStream(imageArchiveUploadProtocol, p2p.handleImageArchiveUploadStream)},
+			{ID: osota.ProtocolID, Handler: p2p.admitProtocolStream(osota.ProtocolID, p2p.handleOSOTAStream)},
 		},
 	})
 	if err != nil {

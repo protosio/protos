@@ -5,7 +5,25 @@ import (
 	"testing"
 
 	"github.com/hetznercloud/hcloud-go/v2/hcloud"
+	"github.com/protosio/protos/internal/hostinit"
 )
+
+func TestHetznerInitUserDataIsTypedJSON(t *testing.T) {
+	raw, err := hetznerInitUserData("  test-origin-pub-key  ")
+	if err != nil {
+		t.Fatalf("hetznerInitUserData: %v", err)
+	}
+	if strings.HasPrefix(strings.TrimSpace(raw), "#!") {
+		t.Fatalf("hetzner userdata must not be a shell script: %q", raw)
+	}
+	meta, err := hostinit.ParseTypedUserData([]byte(raw))
+	if err != nil {
+		t.Fatalf("hostinit.ParseTypedUserData: %v", err)
+	}
+	if meta.InitOriginPublicKey != "test-origin-pub-key" {
+		t.Fatalf("parsed InitOriginPublicKey = %q, want test-origin-pub-key", meta.InitOriginPublicKey)
+	}
+}
 
 func TestSelectHetznerUploadServerTypeRequiresTargetDisk(t *testing.T) {
 	_, err := selectHetznerUploadServerType([]*hcloud.ServerType{

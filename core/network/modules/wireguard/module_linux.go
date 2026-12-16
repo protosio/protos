@@ -121,9 +121,6 @@ func (m *Module) Up(config networkmodule.Config) error {
 	if _, err := sysctl.Sysctl("net.ipv6.conf.default.forwarding", "1"); err != nil {
 		return fmt.Errorf("failed to set default IPv6 forwarding while initializing network: %w", err)
 	}
-	if err := m.ensureBridge(); err != nil {
-		return err
-	}
 
 	network := createIPv6Net(config.IPv6Address)
 	linkAddrs := []wglink.Address{
