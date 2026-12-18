@@ -88,11 +88,7 @@ message VMConfig {
   string init_origin_public_key = 8;
   string public_ip = 9;
   string mac_address = 10;
-  string kernel_path = 11;
-  string initrd_path = 12;
-  string cmdline_path = 13;
   string root_disk_path = 14;
-  string boot_iso_path = 15;
   string metadata_iso = 16;
   string artifact_dir = 17;
   VMNetworkConfig network = 18;

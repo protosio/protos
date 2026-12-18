@@ -243,7 +243,7 @@ tasks:
     deps:
       - hostagent:build
     cmds:
-      - env CGO_ENABLED=0 GOFLAGS="${GOFLAGS:--tags={{.NATIVE_GO_TAGS}}}" go run ./scripts/e2e-preflight --hostagent-bin "{{.HOSTAGENT_BIN}}" --local-image "../os/out/arm64/protos-0.1.0-arm64.raw" --hetzner-image "../os/out/amd64/protos-0.1.0-amd64.raw" --scaleway-image "../os/out/amd64/protos-0.1.0-amd64.raw" --hetzner-env "{{.E2E_HETZNER_ENV}}" --scaleway-env "{{.E2E_SCALEWAY_ENV}}" --scaleway-zone "{{.E2E_SCALEWAY_LOCATION}}" --probe-archive "{{.E2E_PROBE_IMAGE_ARCHIVE}}" --summary "{{.E2E_MIXED_CLOUD_SUMMARY}}"
+      - env CGO_ENABLED=0 GOFLAGS="${GOFLAGS:--tags={{.NATIVE_GO_TAGS}}}" go run ./scripts/e2e-preflight --hostagent-bin "{{.HOSTAGENT_BIN}}" --local-image "../os/out/arm64/protos-0.1.0-arm64.raw" --hetzner-image "../os/out/arm64/protos-0.1.0-arm64.raw" --scaleway-image "../os/out/amd64/protos-0.1.0-amd64.raw" --hetzner-env "{{.E2E_HETZNER_ENV}}" --scaleway-env "{{.E2E_SCALEWAY_ENV}}" --scaleway-zone "{{.E2E_SCALEWAY_LOCATION}}" --probe-archive "{{.E2E_PROBE_IMAGE_ARCHIVE}}" --summary "{{.E2E_MIXED_CLOUD_SUMMARY}}"
 
   e2e:summary:
     desc: Print and validate the mixed-cloud E2E summary artifact
@@ -276,6 +276,21 @@ tasks:
       - task: verify:contracts
       - task -t ../clients/macos/Taskfile.yml build
       - env CGO_ENABLED=0 GOFLAGS="${GOFLAGS:--tags={{.NATIVE_GO_TAGS}}}" go run ./integration-tests/mixed-cloud-e2e --flutter-app "{{.FLUTTER_APP}}" --hostagent-bin "{{.HOSTAGENT_BIN}}" --hetzner-env {{.E2E_HETZNER_ENV}} --scaleway-env {{.E2E_SCALEWAY_ENV}} --app-image {{.E2E_PROBE_IMAGE}} --seed-image-archive {{.E2E_PROBE_IMAGE_ARCHIVE}} --summary-artifact "{{.E2E_MIXED_CLOUD_SUMMARY}}" {{.CLI_ARGS}}
+
+  e2e:os-cluster:
+    desc: Run the headless Protos OS 3-node cluster E2E (Option-A WireGuard same-host + cross-Internet, default-deny, grant revocation, P2P delta OTA & active-slot re-seeding)
+    cmds:
+      - env CGO_ENABLED=0 GOFLAGS="${GOFLAGS:--tags={{.NATIVE_GO_TAGS}}}" go run ./integration-tests/os-cluster-e2e {{.CLI_ARGS}}
+
+  e2e:os-cluster:hetzner:
+    desc: Run the Protos OS cluster E2E against Hetzner Cloud UEFI (default ARM64 cax11 in fsn1) + local ARM64 VM
+    cmds:
+      - env CGO_ENABLED=0 GOFLAGS="${GOFLAGS:--tags={{.NATIVE_GO_TAGS}}}" go run ./integration-tests/os-cluster-e2e --provider hetzner --cloud-env {{.E2E_HETZNER_ENV}} {{.CLI_ARGS}}
+
+  e2e:os-cluster:scaleway:
+    desc: Run the Protos OS cluster E2E against Scaleway UEFI (default AMD64 PLAY2-PICO in fr-par-1) + local ARM64 VM
+    cmds:
+      - env CGO_ENABLED=0 GOFLAGS="${GOFLAGS:--tags={{.NATIVE_GO_TAGS}}}" go run ./integration-tests/os-cluster-e2e --provider scaleway --cloud-env {{.E2E_SCALEWAY_ENV}} --cloud-location {{.E2E_SCALEWAY_LOCATION}} {{.CLI_ARGS}}
 
   e2e:probe-image:build:
     desc: Build the Protos E2E app probe container image locally

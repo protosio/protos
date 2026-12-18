@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -104,6 +105,66 @@ var cmdApp *cli.Command = &cli.Command{
 				return getAppLogs(name)
 			},
 		},
+		{
+			Name:  "grant",
+			Usage: "Manage declarative Option-A WireGuard / capability app grants",
+			Subcommands: []*cli.Command{
+				{
+					Name:      "ls",
+					ArgsUsage: "[app id or name]",
+					Usage:     "List app grants",
+					Action: func(c *cli.Context) error {
+						return listAppGrants(c.Args().Get(0))
+					},
+				},
+				{
+					Name:      "set",
+					ArgsUsage: "<app id or name>",
+					Usage:     "Grant a subject (app, user, device, or instance) access to an app",
+					Flags: []cli.Flag{
+						&cli.StringFlag{
+							Name:     "subject-kind",
+							Usage:    "Subject kind: app, user, device, or instance",
+							Required: true,
+						},
+						&cli.StringFlag{
+							Name:     "subject",
+							Usage:    "Subject ID (or app name when --subject-kind=app)",
+							Required: true,
+						},
+						&cli.StringFlag{
+							Name:  "capability",
+							Value: "read_api",
+							Usage: "Capability granted to subject",
+						},
+						&cli.StringFlag{
+							Name:  "space",
+							Usage: "Optional Space ID scoping the grant",
+						},
+					},
+					Action: func(c *cli.Context) error {
+						appRef := c.Args().Get(0)
+						if appRef == "" {
+							return showSubcommandHelp(c)
+						}
+						return setAppGrant(appRef, c.String("space"), c.String("subject-kind"), c.String("subject"), c.String("capability"))
+					},
+				},
+				{
+					Name:      "rm",
+					Aliases:   []string{"revoke"},
+					ArgsUsage: "<grant-id>",
+					Usage:     "Revoke an app grant by ID",
+					Action: func(c *cli.Context) error {
+						grantID := c.Args().Get(0)
+						if grantID == "" {
+							return showSubcommandHelp(c)
+						}
+						return revokeAppGrant(grantID)
+					},
+				},
+			},
+		},
 	},
 }
 
@@ -185,5 +246,85 @@ func getAppLogs(name string) error {
 		return fmt.Errorf("failed to retrieve logs for app '%s': %w", name, err)
 	}
 	fmt.Println(string(resp.Logs))
+	return nil
+}
+
+func resolveAppIDByNameOrID(ctx context.Context, ref string) string {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return ""
+	}
+	resp, err := client.GetApps(ctx, &pbApic.GetAppsRequest{})
+	if err != nil {
+		return ref
+	}
+	for _, a := range resp.GetApps() {
+		if a.GetId() == ref || strings.EqualFold(a.GetName(), ref) {
+			return a.GetId()
+		}
+	}
+	return ref
+}
+
+func listAppGrants(appRef string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	appID := resolveAppIDByNameOrID(ctx, appRef)
+	resp, err := client.ListAppGrants(ctx, &pbApic.ListAppGrantsRequest{AppId: appID})
+	if err != nil {
+		return fmt.Errorf("failed to list app grants: %w", err)
+	}
+
+	w := new(tabwriter.Writer)
+	w.Init(os.Stdout, 0, 0, 2, ' ', 0)
+	defer w.Flush()
+
+	fmt.Fprintf(w, " %s\t%s\t%s\t%s\t%s\t%s\t", "ID", "App ID", "Space", "Subject Kind", "Subject ID", "Capability")
+	fmt.Fprintf(w, "\n %s\t%s\t%s\t%s\t%s\t%s\t", "--", "------", "-----", "------------", "----------", "----------")
+	for _, g := range resp.GetGrants() {
+		fmt.Fprintf(w, "\n %s\t%s\t%s\t%s\t%s\t%s\t",
+			g.GetId(),
+			g.GetAppId(),
+			emptyDefault(g.GetSpaceId(), "-"),
+			g.GetSubjectKind(),
+			g.GetSubjectId(),
+			g.GetCapability(),
+		)
+	}
+	fmt.Fprint(w, "\n")
+	return nil
+}
+
+func setAppGrant(appRef, spaceID, subjectKind, subjectRef, capability string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	appID := resolveAppIDByNameOrID(ctx, appRef)
+	subjectID := strings.TrimSpace(subjectRef)
+	if strings.EqualFold(strings.TrimSpace(subjectKind), "app") {
+		subjectID = resolveAppIDByNameOrID(ctx, subjectID)
+	}
+	resp, err := client.SetAppGrant(ctx, &pbApic.SetAppGrantRequest{
+		AppId:       appID,
+		SpaceId:     strings.TrimSpace(spaceID),
+		SubjectKind: strings.TrimSpace(subjectKind),
+		SubjectId:   subjectID,
+		Capability:  strings.TrimSpace(capability),
+	})
+	if err != nil {
+		return fmt.Errorf("failed to set app grant: %w", err)
+	}
+	g := resp.GetGrant()
+	fmt.Printf("Granted %s:%s -> app %s (capability=%s id=%s)\n",
+		g.GetSubjectKind(), g.GetSubjectId(), g.GetAppId(), g.GetCapability(), g.GetId())
+	return nil
+}
+
+func revokeAppGrant(grantID string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := client.RevokeAppGrant(ctx, &pbApic.RevokeAppGrantRequest{GrantId: strings.TrimSpace(grantID)}); err != nil {
+		return fmt.Errorf("failed to revoke app grant '%s': %w", grantID, err)
+	}
+	fmt.Printf("Revoked app grant %s\n", strings.TrimSpace(grantID))
 	return nil
 }

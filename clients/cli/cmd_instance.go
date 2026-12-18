@@ -179,6 +179,37 @@ var cmdInstance *cli.Command = &cli.Command{
 			},
 		},
 		{
+			Name:      "os-version",
+			Aliases:   []string{"os-upgrade"},
+			ArgsUsage: "[instance name]",
+			Usage:     "Set desired Protos OS version for an instance (or all instances with --all)",
+			Flags: []cli.Flag{
+				&cli.StringFlag{
+					Name:     "version",
+					Usage:    "Desired Protos OS `VERSION` (e.g. 0.2.0)",
+					Required: true,
+				},
+				&cli.StringFlag{
+					Name:  "url",
+					Usage: "Optional fallback HTTPS base `URL` for OS release artifacts",
+				},
+				&cli.BoolFlag{
+					Name:  "all",
+					Usage: "Apply desired OS version to all instances in the cluster",
+				},
+			},
+			Action: func(c *cli.Context) error {
+				name := c.Args().Get(0)
+				if !c.Bool("all") && name == "" {
+					return showSubcommandHelp(c)
+				}
+				if c.Bool("all") {
+					name = ""
+				}
+				return setInstanceOSVersion(name, c.String("version"), c.String("url"))
+			},
+		},
+		{
 			Name:      "logs",
 			ArgsUsage: "<instance name>",
 			Usage:     "Pulls and displays Protos logs for instance",
@@ -219,10 +250,10 @@ func listInstances() error {
 
 	defer w.Flush()
 
-	fmt.Fprintf(w, " %s\t%s\t%s\t%s\t%s\t%s\t%s\t", "ID", "Name", "Public IP", "Internal IP", "Provisioner", "Location", "Status")
-	fmt.Fprintf(w, "\n %s\t%s\t%s\t%s\t%s\t%s\t%s\t", "----", "----", "---------", "-----------", "-----", "--------", "------")
+	fmt.Fprintf(w, " %s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t", "ID", "Name", "Public IP", "Internal IP", "Provisioner", "Location", "Desired OS", "Status")
+	fmt.Fprintf(w, "\n %s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t", "----", "----", "---------", "-----------", "-----", "--------", "----------", "------")
 	for _, instance := range resp.Instances {
-		fmt.Fprintf(w, "\n %s\t%s\t%s\t%s\t%s\t%s\t%s\t", instance.VmId, instance.Name, instance.PublicIp, instance.InternalIp, instance.CloudName, instance.Location, instance.Status)
+		fmt.Fprintf(w, "\n %s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t", instance.VmId, instance.Name, instance.PublicIp, instance.InternalIp, instance.CloudName, instance.Location, emptyDefault(instance.GetDesiredOsVersion(), "-"), instance.Status)
 	}
 	fmt.Fprint(w, "\n")
 	return nil
@@ -248,6 +279,22 @@ func infoInstance(instanceName string) error {
 	fmt.Printf("Architecture: %s\n", instance.Architecture)
 	fmt.Printf("Location: %s\n", instance.Location)
 	fmt.Printf("Protosd version: %s\n", instance.ProtosVersion)
+	if desired := instance.GetDesiredOsVersion(); desired != "" {
+		fmt.Printf("Desired OS version: %s\n", desired)
+	}
+	if rtResp, rtErr := client.GetRuntimeState(ctx, &apic.GetRuntimeStateRequest{Instance: instanceName}); rtErr == nil && rtResp.GetState() != nil {
+		st := rtResp.GetState()
+		if st.GetOsVersion() != "" || st.GetOsActiveSlot() != "" {
+			fmt.Printf("OS version: %s (slot=%s committed=%t)\n",
+				emptyDefault(st.GetOsVersion(), "unknown"),
+				emptyDefault(st.GetOsActiveSlot(), "n/a"),
+				st.GetOsBootCommitted(),
+			)
+			if st.GetOsVerityRootHash() != "" {
+				fmt.Printf("OS verity root: %s\n", st.GetOsVerityRootHash())
+			}
+		}
+	}
 	fmt.Printf("Status: %s\n", instance.Status)
 	fmt.Println("Peers:")
 	for name, status := range instance.Peers {
@@ -275,6 +322,22 @@ func deployInstance(instanceName string, provisionerName string, provisionerLoca
 	fmt.Printf("Architecture: %s\n", instance.Architecture)
 	fmt.Printf("Location: %s\n", instance.Location)
 	fmt.Printf("Protosd version: %s\n", instance.ProtosVersion)
+	if desired := instance.GetDesiredOsVersion(); desired != "" {
+		fmt.Printf("Desired OS version: %s\n", desired)
+	}
+	if rtResp, rtErr := client.GetRuntimeState(ctx, &apic.GetRuntimeStateRequest{Instance: instanceName}); rtErr == nil && rtResp.GetState() != nil {
+		st := rtResp.GetState()
+		if st.GetOsVersion() != "" || st.GetOsActiveSlot() != "" {
+			fmt.Printf("OS version: %s (slot=%s committed=%t)\n",
+				emptyDefault(st.GetOsVersion(), "unknown"),
+				emptyDefault(st.GetOsActiveSlot(), "n/a"),
+				st.GetOsBootCommitted(),
+			)
+			if st.GetOsVerityRootHash() != "" {
+				fmt.Printf("OS verity root: %s\n", st.GetOsVerityRootHash())
+			}
+		}
+	}
 	fmt.Printf("Status: %s\n", instance.Status)
 	return nil
 }
@@ -367,5 +430,25 @@ func updateInstance(id string, ip string) error {
 		return fmt.Errorf("could not update instance '%s': %w", id, err)
 	}
 
+	return nil
+}
+
+func setInstanceOSVersion(instanceName string, desiredVersion string, releaseURL string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	resp, err := client.SetInstanceOSVersion(ctx, &apic.SetInstanceOSVersionRequest{
+		Instance:         instanceName,
+		DesiredOsVersion: desiredVersion,
+		OsReleaseUrl:     releaseURL,
+	})
+	if err != nil {
+		return fmt.Errorf("could not set desired OS version: %w", err)
+	}
+	target := instanceName
+	if target == "" {
+		target = "all instances"
+	}
+	fmt.Printf("Updated desired OS version to %s for %s (%d instance(s): %v)\n",
+		desiredVersion, target, len(resp.GetUpdatedInstanceIds()), resp.GetUpdatedInstanceIds())
 	return nil
 }

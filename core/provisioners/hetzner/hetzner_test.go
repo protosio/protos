@@ -1,6 +1,7 @@
 package hetzner
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -50,6 +51,41 @@ func TestSelectHetznerUploadServerTypePrefersSmallestTargetDiskBeforePrice(t *te
 	}
 	if selected.Name != "cpx11-cheap" {
 		t.Fatalf("selected %q, want cpx11-cheap", selected.Name)
+	}
+}
+
+func TestSelectHetznerUploadServerTypeForARM(t *testing.T) {
+	selected, err := selectHetznerUploadServerTypeForArch([]*hcloud.ServerType{
+		hetznerServerType("cpx11", 40, hcloud.ArchitectureX86, "fsn1", true, "3.85", 2),
+		hetznerServerType("cax21", 80, hcloud.ArchitectureARM, "fsn1", true, "6.49", 8),
+		hetznerServerType("cax11", 40, hcloud.ArchitectureARM, "fsn1", true, "3.79", 4),
+	}, "fsn1", hcloud.ArchitectureARM)
+	if err != nil {
+		t.Fatalf("selectHetznerUploadServerTypeForArch(ARM): %v", err)
+	}
+	if selected.Name != "cax11" {
+		t.Fatalf("selected %q, want cax11", selected.Name)
+	}
+}
+
+func TestDetectHetznerImageArchitectureFromUEFIMarkers(t *testing.T) {
+	dir := t.TempDir()
+	armRaw := dir + "/disk-a.raw"
+	amdRaw := dir + "/disk-b.raw"
+	if err := os.WriteFile(armRaw, []byte("...FAT32...BOOTAA64EFI..."), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(amdRaw, []byte("...FAT32...BOOTX64 EFI..."), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := detectHetznerImageArchitecture(armRaw, "generic"); got != hcloud.ArchitectureARM {
+		t.Fatalf("armRaw arch = %q, want arm", got)
+	}
+	if got := detectHetznerImageArchitecture(amdRaw, "generic"); got != hcloud.ArchitectureX86 {
+		t.Fatalf("amdRaw arch = %q, want x86", got)
+	}
+	if got := detectHetznerImageArchitecture("", "protos-0.1.0-arm64"); got != hcloud.ArchitectureARM {
+		t.Fatalf("hint arm64 arch = %q, want arm", got)
 	}
 }
 

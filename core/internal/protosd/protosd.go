@@ -528,6 +528,18 @@ func (n *Node) Start() error {
 	} else if committed {
 		log.Infof("committed OS boot entry %q with protos-init", entry)
 	}
+	if n.OSOTAProvider != nil {
+		go func() {
+			seedCtx, seedCancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer seedCancel()
+			if res, seedErr := osota.SeedActiveSystemSlot(seedCtx, n.OSOTAProvider, "", nil); seedErr != nil {
+				log.Warnf("active-slot P2P OS OTA re-seeding skipped: %v", seedErr)
+			} else if res.Seeded {
+				log.Infof("active-slot P2P OS OTA seeder ready: version=%s arch=%s slot=%s slot_chunks=%d uki_chunks=%d",
+					res.Version, res.Arch, res.ActiveSlot, res.SlotChunks, res.UKIChunks)
+			}
+		}()
+	}
 	if n.DB.Initialized() {
 		dbNotifier.Notify()
 		if n.capabilities.AppRuntime && n.AppManager != nil {

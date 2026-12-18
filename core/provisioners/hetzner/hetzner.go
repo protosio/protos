@@ -1,6 +1,8 @@
 package hetzner
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	scp "github.com/bramvdbogaerde/go-scp"
 	"github.com/hetznercloud/hcloud-go/v2/hcloud"
 	"github.com/hetznercloud/hcloud-go/v2/hcloud/exp/actionutil"
 	"github.com/pkg/errors"
@@ -139,7 +140,7 @@ func (hz *hetzner) SupportedMachines(location string) (map[string]provisioners.M
 
 	vms := map[string]provisioners.MachineSpec{}
 	for _, serverType := range serverTypes {
-		if serverType.Architecture != hcloud.ArchitectureX86 {
+		if serverType.Architecture != hcloud.ArchitectureX86 && serverType.Architecture != hcloud.ArchitectureARM {
 			continue
 		}
 		if !hetznerServerTypeAvailableIn(serverType, location) {
@@ -168,16 +169,20 @@ func (hz *hetzner) NewInstance(name string, imageID string, originPublicKey stri
 		return "", errors.Errorf("There is already an instance with name '%s' on Hetzner", name)
 	}
 
-	image, err := hz.getImage(ctx, imageID)
-	if err != nil {
-		return "", err
-	}
 	serverType, _, err := hz.client.ServerType.Get(ctx, machineType)
 	if err != nil {
 		return "", errors.Wrapf(err, "Failed to retrieve Hetzner server type '%s'", machineType)
 	}
 	if serverType == nil {
 		return "", errors.Errorf("Hetzner server type '%s' not found", machineType)
+	}
+	image, err := hz.getImageForArch(ctx, imageID, serverType.Architecture)
+	if err != nil {
+		return "", err
+	}
+	if image.Architecture != "" && image.Architecture != serverType.Architecture {
+		return "", errors.Errorf("Hetzner image '%s' has architecture '%s' which does not match server type '%s' ('%s')",
+			imageID, image.Architecture, serverType.Name, serverType.Architecture)
 	}
 	serverLocation, _, err := hz.client.Location.Get(ctx, location)
 	if err != nil {
@@ -337,7 +342,8 @@ func (hz *hetzner) AddImage(url string, hash string, version string, location st
 		return "", errors.Wrap(err, errMsg)
 	}
 
-	key, sshKey, server, err := hz.createImageUploadServer(location)
+	arch := detectHetznerImageArchitecture("", version+" "+url)
+	key, sshKey, server, err := hz.createImageUploadServerForArch(location, arch)
 	if err != nil {
 		return "", errors.Wrap(err, errMsg)
 	}
@@ -377,78 +383,38 @@ func (hz *hetzner) UploadLocalImage(ctx context.Context, imagePath string, image
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
 	errMsg := "Failed to upload Protos image to Hetzner"
 	names, err := provisioners.NewProtosCloudImageNames(imageName, time.Now())
 	if err != nil {
 		return "", errors.Wrap(err, errMsg)
 	}
 
-	imageHash, err := fileSHA256(imagePath)
+	imageHash, imageSize, err := fileSHA256AndSize(imagePath)
 	if err != nil {
 		return "", errors.Wrap(err, errMsg)
 	}
+	arch := detectHetznerImageArchitecture(imagePath, imageName)
+	log.Infof("Detected Hetzner target architecture '%s' for image '%s' (%d bytes)", arch, imagePath, imageSize)
 
-	key, sshKey, server, err := hz.createImageUploadServer(location)
+	key, sshKey, server, err := hz.createImageUploadServerForArch(location, arch)
 	if err != nil {
 		return "", errors.Wrap(err, errMsg)
 	}
 	defer hz.cleanImageUploadServer(server)
 	defer hz.cleanImageSSHKey(sshKey)
 
-	if err := util.WaitForPort(hetznerServerPublicIP(server), "22", 30); err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-
-	hostKeyCallback := pcrypto.EphemeralTrustOnFirstUseHostKeyCallback()
-	sshConfig := &ssh.ClientConfig{
-		User: "root",
-		Auth: []ssh.AuthMethod{
-			key.SSHAuth(),
-		},
-		HostKeyCallback: hostKeyCallback,
-	}
-
-	client := scp.NewClient(hetznerServerPublicIP(server)+":22", sshConfig)
-	if timeout > 0 {
-		client.Timeout = timeout
-	}
-	log.Infof("Connecting via SSH and starting SCP transfer to '%s'", hetznerServerPublicIP(server)+":22")
-	if err := client.Connect(); err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-	defer client.Close()
-
-	fdUpload, err := os.Open(imagePath)
-	if err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-	defer fdUpload.Close()
-
-	fInfo, err := fdUpload.Stat()
-	if err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-
-	remoteImage := "/tmp/" + sanitizeRemoteName(names.ImageName)
-	log.Info("Uploading image to Hetzner rescue server. This can take a while...")
-	passThru := func(r io.Reader, total int64) io.Reader {
-		return provisioners.NewUploadProgressReader(r, total, "scp", progress)
-	}
-	err = client.CopyPassThru(ctx, fdUpload, remoteImage, "0655", fInfo.Size(), passThru)
-	if err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-
-	sshClient, err := pcrypto.NewConnectionWithHostKeyCallback(hetznerServerPublicIP(server), "root", key.SSHAuth(), 10, hostKeyCallback)
+	sshClient, err := hz.connectImageUploadServer(server, key)
 	if err != nil {
 		return "", errors.Wrap(err, errMsg+". Failed to connect to Hetzner rescue server")
 	}
 	defer sshClient.Close()
 
-	if err := verifyRemoteDigest(sshClient, remoteImage, imageHash); err != nil {
-		return "", errors.Wrap(err, errMsg)
-	}
-	if err := writeRemoteImageToDisk(sshClient, remoteImage); err != nil {
+	if err := streamLocalImageToRemoteDisk(ctx, sshClient, imagePath, imageSize, imageHash, progress); err != nil {
 		return "", errors.Wrap(err, errMsg)
 	}
 
@@ -683,9 +649,12 @@ func (hz *hetzner) listProtosHcloudImages(ctx context.Context) ([]*hcloud.Image,
 	return filtered, nil
 }
 
-func (hz *hetzner) createImageUploadServer(location string) (*pcrypto.Key, *hcloud.SSHKey, *hcloud.Server, error) {
+func (hz *hetzner) createImageUploadServerForArch(location string, arch hcloud.Architecture) (*pcrypto.Key, *hcloud.SSHKey, *hcloud.Server, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	if arch == "" {
+		arch = hcloud.ArchitectureX86
+	}
 
 	key, err := hz.sm.GenerateKey()
 	if err != nil {
@@ -710,13 +679,13 @@ func (hz *hetzner) createImageUploadServer(location string) (*pcrypto.Key, *hclo
 		}
 	}()
 
-	serverType, err := hz.selectUploadServerType(ctx, location)
+	serverType, err := hz.selectUploadServerTypeForArch(ctx, location, arch)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	baseImage, _, err := hz.client.Image.GetForArchitecture(ctx, hetznerUploadBaseImageName, hcloud.ArchitectureX86)
+	baseImage, _, err := hz.client.Image.GetForArchitecture(ctx, hetznerUploadBaseImageName, arch)
 	if err != nil {
-		return nil, nil, nil, errors.Wrapf(err, "Failed to retrieve Hetzner image '%s'", hetznerUploadBaseImageName)
+		return nil, nil, nil, errors.Wrapf(err, "Failed to retrieve Hetzner image '%s' (%s)", hetznerUploadBaseImageName, arch)
 	}
 	serverLocation, _, err := hz.client.Location.Get(ctx, location)
 	if err != nil {
@@ -784,21 +753,28 @@ func (hz *hetzner) createImageUploadServer(location string) (*pcrypto.Key, *hclo
 	return key, sshKey, server, nil
 }
 
-func (hz *hetzner) selectUploadServerType(ctx context.Context, location string) (*hcloud.ServerType, error) {
+func (hz *hetzner) selectUploadServerTypeForArch(ctx context.Context, location string, arch hcloud.Architecture) (*hcloud.ServerType, error) {
 	serverTypes, err := hz.client.ServerType.All(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "Failed to retrieve Hetzner server types")
 	}
-	return selectHetznerUploadServerType(serverTypes, location)
+	return selectHetznerUploadServerTypeForArch(serverTypes, location, arch)
 }
 
 func selectHetznerUploadServerType(serverTypes []*hcloud.ServerType, location string) (*hcloud.ServerType, error) {
+	return selectHetznerUploadServerTypeForArch(serverTypes, location, hcloud.ArchitectureX86)
+}
+
+func selectHetznerUploadServerTypeForArch(serverTypes []*hcloud.ServerType, location string, arch hcloud.Architecture) (*hcloud.ServerType, error) {
+	if arch == "" {
+		arch = hcloud.ArchitectureX86
+	}
 	candidates := make([]*hcloud.ServerType, 0, len(serverTypes))
 	for _, serverType := range serverTypes {
 		if serverType == nil {
 			continue
 		}
-		if serverType.Architecture != hcloud.ArchitectureX86 {
+		if serverType.Architecture != arch {
 			continue
 		}
 		if !hetznerServerTypeAvailableIn(serverType, location) {
@@ -821,13 +797,13 @@ func selectHetznerUploadServerType(serverTypes []*hcloud.ServerType, location st
 		return candidates[i].Name < candidates[j].Name
 	})
 	if len(candidates) == 0 {
-		return nil, errors.Errorf("No available x86 Hetzner server type found in location '%s'", location)
+		return nil, errors.Errorf("No available %s Hetzner server type found in location '%s'", arch, location)
 	}
 	selected := candidates[0]
 	if selected.Disk > hetznerUploadTargetDiskGB {
-		return nil, errors.Errorf("No Hetzner upload server type with <= %d GB disk is available in location '%s'; smallest available x86 type is '%s' with %d GB disk, which would create an oversized snapshot", hetznerUploadTargetDiskGB, location, selected.Name, selected.Disk)
+		return nil, errors.Errorf("No Hetzner upload server type with <= %d GB disk is available in location '%s'; smallest available %s type is '%s' with %d GB disk, which would create an oversized snapshot", hetznerUploadTargetDiskGB, location, arch, selected.Name, selected.Disk)
 	}
-	log.Infof("Using Hetzner upload server type '%s' in '%s' with %d GB disk", selected.Name, location, selected.Disk)
+	log.Infof("Using Hetzner upload server type '%s' (%s) in '%s' with %d GB disk", selected.Name, arch, location, selected.Disk)
 	return selected, nil
 }
 
@@ -962,13 +938,26 @@ func (hz *hetzner) getServer(ctx context.Context, idOrName string) (*hcloud.Serv
 	return server, nil
 }
 
-func (hz *hetzner) getImage(ctx context.Context, idOrName string) (*hcloud.Image, error) {
-	image, _, err := hz.client.Image.GetForArchitecture(ctx, idOrName, hcloud.ArchitectureX86)
+func (hz *hetzner) getImageForArch(ctx context.Context, idOrName string, arch hcloud.Architecture) (*hcloud.Image, error) {
+	if numericID, err := strconv.ParseInt(strings.TrimSpace(idOrName), 10, 64); err == nil {
+		image, _, err := hz.client.Image.GetByID(ctx, numericID)
+		if err != nil {
+			return nil, errors.Wrapf(err, "Failed to retrieve Hetzner image '%s'", idOrName)
+		}
+		if image == nil {
+			return nil, errors.Errorf("Hetzner image '%s' not found", idOrName)
+		}
+		return image, nil
+	}
+	if arch == "" {
+		arch = hcloud.ArchitectureX86
+	}
+	image, _, err := hz.client.Image.GetForArchitecture(ctx, idOrName, arch)
 	if err != nil {
-		return nil, errors.Wrapf(err, "Failed to retrieve Hetzner image '%s'", idOrName)
+		return nil, errors.Wrapf(err, "Failed to retrieve Hetzner image '%s' (%s)", idOrName, arch)
 	}
 	if image == nil {
-		return nil, errors.Errorf("Hetzner image '%s' not found", idOrName)
+		return nil, errors.Errorf("Hetzner image '%s' (%s) not found", idOrName, arch)
 	}
 	return image, nil
 }
@@ -1070,18 +1059,163 @@ func hetznerProtosImageInfo(image *hcloud.Image) (provisioners.ImageInfo, bool) 
 	return provisioners.ImageInfo{}, false
 }
 
-func fileSHA256(path string) (string, error) {
+func fileSHA256AndSize(path string) (string, int64, error) {
 	fd, err := os.Open(path)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	defer fd.Close()
 
 	h := sha256.New()
-	if _, err := io.Copy(h, fd); err != nil {
-		return "", err
+	n, err := io.Copy(h, fd)
+	if err != nil {
+		return "", 0, err
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return hex.EncodeToString(h.Sum(nil)), n, nil
+}
+
+// detectHetznerImageArchitecture inspects the UEFI FAT32 ESP header of a local
+// unified Protos OS .raw image for BOOTAA64.EFI vs BOOTX64.EFI, falling back to
+// filename/name hints and defaulting to x86.
+func detectHetznerImageArchitecture(imagePath string, hint string) hcloud.Architecture {
+	if strings.TrimSpace(imagePath) != "" {
+		if f, err := os.Open(imagePath); err == nil {
+			buf := make([]byte, 16*1024*1024)
+			n, _ := io.ReadFull(f, buf)
+			_ = f.Close()
+			if n > 0 {
+				chunk := buf[:n]
+				hasAA64 := bytes.Contains(chunk, []byte("BOOTAA64EFI"))
+				hasX64 := bytes.Contains(chunk, []byte("BOOTX64 EFI"))
+				if hasAA64 && !hasX64 {
+					return hcloud.ArchitectureARM
+				}
+				if hasX64 && !hasAA64 {
+					return hcloud.ArchitectureX86
+				}
+			}
+		}
+	}
+	lower := strings.ToLower(imagePath + " " + hint)
+	if strings.Contains(lower, "arm64") || strings.Contains(lower, "aarch64") {
+		return hcloud.ArchitectureARM
+	}
+	return hcloud.ArchitectureX86
+}
+
+// streamLocalImageToRemoteDisk streams a local raw GPT image gzip-compressed
+// directly into the Hetzner rescue server's primary block device (avoiding /tmp
+// RAM tmpfs exhaustion on small rescue servers), verifies the written bytes
+// against expectedSHA256, and relocates the backup GPT header with sgdisk.
+func streamLocalImageToRemoteDisk(
+	ctx context.Context,
+	sshClient *ssh.Client,
+	imagePath string,
+	imageSize int64,
+	expectedSHA256 string,
+	progress provisioners.UploadProgressFunc,
+) error {
+	fd, err := os.Open(imagePath)
+	if err != nil {
+		return err
+	}
+	defer fd.Close()
+
+	session, err := sshClient.NewSession()
+	if err != nil {
+		return errors.Wrap(err, "open SSH session for streaming disk write")
+	}
+	defer session.Close()
+
+	remoteCmd := fmt.Sprintf(`set -euo pipefail
+disk=$(lsblk -dpno NAME,TYPE | awk '$2=="disk" && $1 !~ /loop|ram/ { print $1; exit }')
+if [ -z "$disk" ]; then
+  echo "No target disk found" >&2
+  exit 1
+fi
+echo "Streaming compressed Protos image directly to $disk"
+gzip -dc | dd of="$disk" bs=16M iflag=fullblock conv=fsync status=none
+sync
+actual=$(head -c %d "$disk" | sha256sum | awk '{print $1}')
+if [ "$actual" != %s ]; then
+  echo "disk sha256 mismatch: got $actual want %s" >&2
+  exit 1
+fi
+if command -v sgdisk >/dev/null 2>&1; then
+  sgdisk -e "$disk" >/dev/null 2>&1 || true
+fi
+sync
+echo "Verified $disk ($actual)"
+`, imageSize, shellQuote(expectedSHA256), expectedSHA256)
+
+	stdinPipe, err := session.StdinPipe()
+	if err != nil {
+		return errors.Wrap(err, "open SSH stdin pipe")
+	}
+	var outBuf bytes.Buffer
+	session.Stdout = &outBuf
+	session.Stderr = &outBuf
+
+	if err := session.Start(remoteCmd); err != nil {
+		return errors.Wrap(err, "start remote disk stream command")
+	}
+
+	streamDone := make(chan error, 1)
+	go func() {
+		gz, gzErr := gzip.NewWriterLevel(stdinPipe, gzip.BestSpeed)
+		if gzErr != nil {
+			_ = stdinPipe.Close()
+			streamDone <- gzErr
+			return
+		}
+		var reader io.Reader = fd
+		if progress != nil {
+			reader = provisioners.NewUploadProgressReader(fd, imageSize, "stream", progress)
+		}
+		_, copyErr := io.Copy(gz, reader)
+		closeGzErr := gz.Close()
+		closeInErr := stdinPipe.Close()
+		if copyErr != nil {
+			streamDone <- copyErr
+			return
+		}
+		if closeGzErr != nil {
+			streamDone <- closeGzErr
+			return
+		}
+		streamDone <- closeInErr
+	}()
+
+	waitDone := make(chan error, 1)
+	go func() {
+		waitDone <- session.Wait()
+	}()
+
+	var copyErr, waitErr error
+	select {
+	case <-ctx.Done():
+		_ = session.Close()
+		return ctx.Err()
+	case copyErr = <-streamDone:
+		select {
+		case <-ctx.Done():
+			_ = session.Close()
+			return ctx.Err()
+		case waitErr = <-waitDone:
+		}
+	case waitErr = <-waitDone:
+		copyErr = <-streamDone
+	}
+
+	if waitErr != nil {
+		log.Errorf("Streaming Hetzner image write failed: %s", strings.TrimSpace(outBuf.String()))
+		return errors.Wrapf(waitErr, "stream image to Hetzner disk (%s)", strings.TrimSpace(outBuf.String()))
+	}
+	if copyErr != nil {
+		return errors.Wrap(copyErr, "stream gzipped image over SSH")
+	}
+	log.Infof("Hetzner rescue disk write complete: %s", strings.TrimSpace(outBuf.String()))
+	return nil
 }
 
 func verifyRemoteDigest(sshClient *ssh.Client, remoteImage string, expectedHash string) error {

@@ -80,6 +80,14 @@ func (p *Provider) ServedStats() (chunks uint64, bytes uint64) {
 // exact offset/length for zero-duplication P2P serving via ReadAt, also saving
 // the binary ChunkIndex into Store.
 func (p *Provider) IndexBackingFile(path string) (entries []ChunkEntry, indexHash [32]byte, fullHash [32]byte, totalBytes uint64, err error) {
+	return p.IndexBackingFileLimit(path, 0)
+}
+
+// IndexBackingFileLimit streams up to maxBytes (0 = full file) from path with
+// SwarmFS FastCDC and registers every chunk's exact offset/length for zero-duplication
+// P2P serving via ReadAt (used for raw OS slot block partitions whose valid EROFS+verity
+// payload is smaller than the partition size).
+func (p *Provider) IndexBackingFileLimit(path string, maxBytes uint64) (entries []ChunkEntry, indexHash [32]byte, fullHash [32]byte, totalBytes uint64, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, [32]byte{}, [32]byte{}, 0, err
@@ -87,7 +95,7 @@ func (p *Provider) IndexBackingFile(path string) (entries []ChunkEntry, indexHas
 	defer f.Close()
 
 	spans := make(map[[32]byte]fileBackedSpan, 16384)
-	fullHash, totalBytes, err = ChunkStream(f, 0, func(e ChunkEntry, _ []byte) error {
+	fullHash, totalBytes, err = ChunkStream(f, maxBytes, func(e ChunkEntry, _ []byte) error {
 		entries = append(entries, e)
 		if _, ok := spans[e.Hash]; !ok {
 			spans[e.Hash] = fileBackedSpan{path: path, offset: e.Offset, length: e.Length}

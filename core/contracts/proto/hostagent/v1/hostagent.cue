@@ -75,11 +75,7 @@ package hostagentv1
 	init_origin_public_key?: string
 	public_ip?:              string
 	mac_address?:            string
-	kernel_path?:            string
-	initrd_path?:            string
-	cmdline_path?:           string
 	root_disk_path?:         string
-	boot_iso_path?:          string
 	metadata_iso?:           string
 	artifact_dir?:           string
 	network?:                #VMNetworkConfig
@@ -323,11 +319,7 @@ contract: {
 				{type: "string", name: "init_origin_public_key", number: 8},
 				{type: "string", name: "public_ip", number: 9},
 				{type: "string", name: "mac_address", number: 10},
-				{type: "string", name: "kernel_path", number: 11},
-				{type: "string", name: "initrd_path", number: 12},
-				{type: "string", name: "cmdline_path", number: 13},
 				{type: "string", name: "root_disk_path", number: 14},
-				{type: "string", name: "boot_iso_path", number: 15},
 				{type: "string", name: "metadata_iso", number: 16},
 				{type: "string", name: "artifact_dir", number: 17},
 				{type: "VMNetworkConfig", name: "network", number: 18},

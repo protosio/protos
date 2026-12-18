@@ -12,6 +12,7 @@ const (
 	DefaultVerityHashBlockSize = uint32(4096)
 	DefaultBootCommitTimeout   = 90 * time.Second
 	DefaultVerityMode          = "restart_on_corruption"
+	DefaultStateEncryptMode    = "auto"
 )
 
 // BootParams holds the Protos-specific parameters parsed from /proc/cmdline.
@@ -26,6 +27,7 @@ type BootParams struct {
 	VerityMode           string
 	Profile              string
 	BootCommitTimeout    time.Duration
+	StateEncrypt         string
 }
 
 // ParseCmdline extracts Protos boot parameters from a Linux kernel command line string.
@@ -36,6 +38,7 @@ func ParseCmdline(raw string) (BootParams, error) {
 		VerityMode:          DefaultVerityMode,
 		Profile:             "prod",
 		BootCommitTimeout:   DefaultBootCommitTimeout,
+		StateEncrypt:        DefaultStateEncryptMode,
 	}
 
 	for _, tok := range splitCmdline(raw) {
@@ -94,6 +97,14 @@ func ParseCmdline(raw string) (BootParams, error) {
 				return p, fmt.Errorf("invalid protos.boot_commit_timeout %q", v)
 			}
 			p.BootCommitTimeout = d
+		case "protos.state_encrypt":
+			mode := strings.ToLower(strings.TrimSpace(v))
+			switch mode {
+			case "auto", "required", "off":
+				p.StateEncrypt = mode
+			default:
+				return p, fmt.Errorf("invalid protos.state_encrypt %q (must be auto, required, or off)", v)
+			}
 		}
 	}
 

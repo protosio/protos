@@ -3,9 +3,7 @@
 package localvm
 
 import (
-	"compress/gzip"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -44,11 +42,7 @@ type instanceManifest struct {
 	MACAddress   string           `json:"mac_address"`
 	Status       string           `json:"status"`
 	PID          int              `json:"pid,omitempty"`
-	KernelPath   string           `json:"kernel_path"`
-	InitrdPath   string           `json:"initrd_path"`
-	CmdlinePath  string           `json:"cmdline_path"`
 	RootDiskPath string           `json:"root_disk_path,omitempty"`
-	BootISOPath  string           `json:"boot_iso_path,omitempty"`
 	MetadataISO  string           `json:"metadata_iso,omitempty"`
 	Volumes      []attachedVolume `json:"volumes,omitempty"`
 }
@@ -157,16 +151,11 @@ func buildVMConfig(instanceDir string, manifest instanceManifest) (vz.VZVirtualM
 	platformConfig.SetMachineIdentifier(&machineID)
 	config.SetPlatform(&platformConfig.VZPlatformConfiguration)
 
-	useEFI := strings.TrimSpace(manifest.BootISOPath) != "" ||
-		(strings.TrimSpace(manifest.RootDiskPath) != "" && strings.TrimSpace(manifest.KernelPath) == "")
-	if useEFI {
-		if err := configureEFIBootLoader(config, instanceDir); err != nil {
-			return config, nil, err
-		}
-	} else {
-		if err := configureLinuxBootLoader(config, instanceDir, manifest); err != nil {
-			return config, nil, err
-		}
+	if strings.TrimSpace(manifest.RootDiskPath) == "" {
+		return config, nil, fmt.Errorf("VM manifest is missing unified UEFI root_disk_path")
+	}
+	if err := configureEFIBootLoader(config, instanceDir); err != nil {
+		return config, nil, err
 	}
 	config.SetCPUCount(uint(manifest.Cores))
 	config.SetMemorySize(uint64(manifest.MemoryMiB) * 1048576)
@@ -191,30 +180,6 @@ func buildVMConfig(instanceDir string, manifest instanceManifest) (vz.VZVirtualM
 		return config, nil, err
 	}
 	return config, netCleanup, nil
-}
-
-func configureLinuxBootLoader(config vz.VZVirtualMachineConfiguration, instanceDir string, manifest instanceManifest) error {
-	kernelPath, err := usableKernel(instanceDir, manifest.KernelPath)
-	if err != nil {
-		return err
-	}
-	cmdline, err := commandLine(manifest.CmdlinePath)
-	if err != nil {
-		return err
-	}
-
-	kernelURL := foundation.NewURLFileURLWithPath(kernelPath)
-	bootLoader := vz.NewLinuxBootLoaderWithKernelURL(kernelURL)
-	if bootLoader.ID == 0 {
-		return fmt.Errorf("failed to create Linux bootloader")
-	}
-	if strings.TrimSpace(manifest.InitrdPath) != "" {
-		initrdURL := foundation.NewURLFileURLWithPath(manifest.InitrdPath)
-		bootLoader.SetInitialRamdiskURL(initrdURL)
-	}
-	bootLoader.SetCommandLine(cmdline)
-	config.SetBootLoader(&bootLoader.VZBootLoader)
-	return nil
 }
 
 func configureEFIBootLoader(config vz.VZVirtualMachineConfiguration, instanceDir string) error {
@@ -331,9 +296,6 @@ func configureStorage(config vz.VZVirtualMachineConfiguration, manifest instance
 		return nil
 	}
 	if err := addDisk(manifest.RootDiskPath, false); err != nil {
-		return err
-	}
-	if err := addDisk(manifest.BootISOPath, true); err != nil {
 		return err
 	}
 	for _, volume := range manifest.Volumes {
@@ -454,56 +416,4 @@ func runVMOperation(timeout time.Duration, operation func(func(error))) error {
 			vzvm.RunLoopOnce()
 		}
 	}
-}
-
-func commandLine(path string) (string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", fmt.Errorf("failed to read kernel cmdline: %w", err)
-	}
-	args := strings.Fields(string(data))
-	for _, arg := range args {
-		if arg == "console=hvc0" {
-			return strings.Join(args, " "), nil
-		}
-	}
-	args = append(args, "console=hvc0")
-	return strings.Join(args, " "), nil
-}
-
-func usableKernel(instanceDir string, kernelPath string) (string, error) {
-	file, err := os.Open(kernelPath)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-	var header [2]byte
-	n, err := file.Read(header[:])
-	if err != nil && !errors.Is(err, io.EOF) {
-		return "", err
-	}
-	if _, err := file.Seek(0, 0); err != nil {
-		return "", err
-	}
-	if n != 2 || header[0] != 0x1f || header[1] != 0x8b {
-		return kernelPath, nil
-	}
-	gzipReader, err := gzip.NewReader(file)
-	if err != nil {
-		return "", err
-	}
-	defer gzipReader.Close()
-	uncompressedPath := filepath.Join(instanceDir, "kernel-uncompressed")
-	output, err := os.OpenFile(uncompressedPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
-	if err != nil {
-		return "", err
-	}
-	if _, err := io.Copy(output, gzipReader); err != nil {
-		_ = output.Close()
-		return "", err
-	}
-	if err := output.Close(); err != nil {
-		return "", err
-	}
-	return uncompressedPath, nil
 }

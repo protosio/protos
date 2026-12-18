@@ -22,9 +22,10 @@ const (
 var btrfsMagic = []byte("_BHRfS_M")
 
 // MountStatePartition locates PROTOSDATA, auto-grows it to fill enlarged disks,
-// formats it as Btrfs if blank on first boot, mounts it at /state (expanding
-// existing Btrfs filesystems online when grown), and creates standard state subdirectories.
-func MountStatePartition(logf func(string, ...any)) (encrypted bool, fsType string, err error) {
+// unlocks or formats LUKS2+TPM2 encryption when available, formats it as Btrfs
+// if blank on first boot, mounts it at /state (expanding existing LUKS2 and
+// Btrfs layers online when grown), and creates standard state subdirectories.
+func MountStatePartition(stateEncryptMode string, logf func(string, ...any)) (encrypted bool, fsType string, err error) {
 	part, err := WaitForPartitionByLabel("PROTOSDATA", 10*time.Second)
 	if err != nil {
 		return false, "", fmt.Errorf("locate PROTOSDATA: %w", err)
@@ -35,26 +36,36 @@ func MountStatePartition(logf func(string, ...any)) (encrypted bool, fsType stri
 		logf("warn: auto-grow %s skipped: %v", part.DevPath, growErr)
 	}
 
-	isBtrfs, err := hasBtrfsSuperblock(part.DevPath)
+	blockDev, isEncrypted, err := OpenOrFormatLUKSState(part.DevPath, stateEncryptMode, logf)
 	if err != nil {
-		return false, "", fmt.Errorf("probe %s: %w", part.DevPath, err)
+		return false, "", fmt.Errorf("prepare encrypted state on %s: %w", part.DevPath, err)
+	}
+	if isEncrypted && growRes.Grown && growRes.NewBytes > growRes.OldBytes {
+		if rErr := ResizeLUKSState(logf); rErr != nil {
+			logf("warn: LUKS2 online resize failed: %v", rErr)
+		}
+	}
+
+	isBtrfs, err := hasBtrfsSuperblock(blockDev)
+	if err != nil {
+		return isEncrypted, "", fmt.Errorf("probe %s: %w", blockDev, err)
 	}
 	if !isBtrfs {
-		logf("first boot: formatting %s as Btrfs (label PROTOSDATA)", part.DevPath)
+		logf("first boot: formatting %s as Btrfs (label PROTOSDATA, encrypted=%v)", blockDev, isEncrypted)
 		mkfsBin := "/os/bin/mkfs.btrfs"
-		cmd := exec.Command(mkfsBin, "-f", "-L", "PROTOSDATA", part.DevPath)
+		cmd := exec.Command(mkfsBin, "-f", "-L", "PROTOSDATA", blockDev)
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return false, "", fmt.Errorf("mkfs.btrfs %s: %w (output: %s)", part.DevPath, err, string(out))
+			return isEncrypted, "", fmt.Errorf("mkfs.btrfs %s: %w (output: %s)", blockDev, err, string(out))
 		}
 	}
 
 	if err := os.MkdirAll(StateMountPoint, 0755); err != nil {
-		return false, "", err
+		return isEncrypted, "", err
 	}
-	if err := unix.Mount(part.DevPath, StateMountPoint, "btrfs", unix.MS_NOATIME, "compress=zstd"); err != nil {
+	if err := unix.Mount(blockDev, StateMountPoint, "btrfs", unix.MS_NOATIME, "compress=zstd"); err != nil {
 		// Retry without compress=zstd if zstd module wasn't built-in.
-		if err2 := unix.Mount(part.DevPath, StateMountPoint, "btrfs", unix.MS_NOATIME, ""); err2 != nil {
-			return false, "", fmt.Errorf("mount %s at %s: %w (fallback: %v)", part.DevPath, StateMountPoint, err, err2)
+		if err2 := unix.Mount(blockDev, StateMountPoint, "btrfs", unix.MS_NOATIME, ""); err2 != nil {
+			return isEncrypted, "", fmt.Errorf("mount %s at %s: %w (fallback: %v)", blockDev, StateMountPoint, err, err2)
 		}
 	}
 
@@ -73,7 +84,7 @@ func MountStatePartition(logf func(string, ...any)) (encrypted bool, fsType stri
 		"logs",
 	} {
 		if err := os.MkdirAll(filepath.Join(StateMountPoint, sub), 0755); err != nil {
-			return false, "", err
+			return isEncrypted, "", err
 		}
 	}
 
@@ -81,11 +92,11 @@ func MountStatePartition(logf func(string, ...any)) (encrypted bool, fsType stri
 	if err := unix.Statfs(StateMountPoint, &st); err == nil && st.Bsize > 0 {
 		totalGiB := float64(st.Blocks) * float64(st.Bsize) / (1024 * 1024 * 1024)
 		availGiB := float64(st.Bavail) * float64(st.Bsize) / (1024 * 1024 * 1024)
-		logf("mounted persistent Btrfs state at %s (%s, total=%.2f GiB avail=%.2f GiB)", StateMountPoint, part.DevPath, totalGiB, availGiB)
+		logf("mounted persistent Btrfs state at %s (%s, encrypted=%v, total=%.2f GiB avail=%.2f GiB)", StateMountPoint, blockDev, isEncrypted, totalGiB, availGiB)
 	} else {
-		logf("mounted persistent Btrfs state at %s (%s)", StateMountPoint, part.DevPath)
+		logf("mounted persistent Btrfs state at %s (%s, encrypted=%v)", StateMountPoint, blockDev, isEncrypted)
 	}
-	return false, "btrfs", nil
+	return isEncrypted, "btrfs", nil
 }
 
 func hasBtrfsSuperblock(devPath string) (bool, error) {

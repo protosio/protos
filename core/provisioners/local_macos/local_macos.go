@@ -34,11 +34,7 @@ import (
 const (
 	localMacOSLocation      = "local"
 	localMacOSAuthVMDir     = "VM_DIR"
-	localMacOSImageKernel   = "kernel"
-	localMacOSImageInitrd   = "initrd.img"
-	localMacOSImageCmdline  = "cmdline"
 	localMacOSImageRootDisk = "root.raw"
-	localMacOSImageBootISO  = "boot.iso"
 	localMacOSMetadataISO   = "metadata.iso"
 	localMacOSMetadataFile  = "metadata.json"
 	localMacOSDiagMaxBytes  = 8192
@@ -80,11 +76,7 @@ type localMacOSImageMetadata struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
 	Location     string `json:"location"`
-	KernelPath   string `json:"kernel_path"`
-	InitrdPath   string `json:"initrd_path"`
-	CmdlinePath  string `json:"cmdline_path"`
-	RootDiskPath string `json:"root_disk_path,omitempty"`
-	BootISOPath  string `json:"boot_iso_path,omitempty"`
+	RootDiskPath string `json:"root_disk_path"`
 }
 
 type localMacOSVolumeMetadata struct {
@@ -122,11 +114,7 @@ type localMacOSVMConfig struct {
 	InitOriginPublicKey string                     `json:"init_origin_public_key"`
 	PublicIP            string                     `json:"public_ip"`
 	MACAddress          string                     `json:"mac_address"`
-	KernelPath          string                     `json:"kernel_path"`
-	InitrdPath          string                     `json:"initrd_path"`
-	CmdlinePath         string                     `json:"cmdline_path"`
 	RootDiskPath        string                     `json:"root_disk_path,omitempty"`
-	BootISOPath         string                     `json:"boot_iso_path,omitempty"`
 	MetadataISO         string                     `json:"metadata_iso,omitempty"`
 	Network             localMacOSNetworkConfig    `json:"network,omitempty"`
 	Volumes             []localMacOSAttachedVolume `json:"volumes,omitempty"`
@@ -139,11 +127,7 @@ type localMacOSNATNetwork struct {
 }
 
 type localMacOSImageSource struct {
-	kernel   string
-	initrd   string
-	cmdline  string
 	rootDisk string
-	bootISO  string
 }
 
 type localMacOSMetadataEntry struct {
@@ -281,38 +265,12 @@ func (lm *localMacOS) NewInstance(name string, imageID string, originPublicKey s
 		return "", fmt.Errorf("failed to create instance directory: %w", err)
 	}
 
-	kernelPath := ""
-	initrdPath := ""
-	cmdlinePath := ""
-	if image.KernelPath != "" {
-		kernelPath = filepath.Join(instanceDir, localMacOSImageKernel)
-		initrdPath = filepath.Join(instanceDir, localMacOSImageInitrd)
-		cmdlinePath = filepath.Join(instanceDir, localMacOSImageCmdline)
-		if err := copyLocalMacOSFile(image.KernelPath, kernelPath); err != nil {
-			return "", err
-		}
-		if err := copyLocalMacOSFile(image.InitrdPath, initrdPath); err != nil {
-			return "", err
-		}
-		if err := copyLocalMacOSFile(image.CmdlinePath, cmdlinePath); err != nil {
-			return "", err
-		}
+	if strings.TrimSpace(image.RootDiskPath) == "" {
+		return "", fmt.Errorf("image '%s' is missing unified UEFI root disk", imageID)
 	}
-
-	bootISOPath := ""
-	if image.BootISOPath != "" {
-		bootISOPath = filepath.Join(instanceDir, localMacOSImageBootISO)
-		if err := copyLocalMacOSFile(image.BootISOPath, bootISOPath); err != nil {
-			return "", err
-		}
-	}
-
-	rootDiskPath := ""
-	if image.RootDiskPath != "" {
-		rootDiskPath = filepath.Join(instanceDir, localMacOSImageRootDisk)
-		if err := copyLocalMacOSFile(image.RootDiskPath, rootDiskPath); err != nil {
-			return "", err
-		}
+	rootDiskPath := filepath.Join(instanceDir, localMacOSImageRootDisk)
+	if err := copyLocalMacOSFile(image.RootDiskPath, rootDiskPath); err != nil {
+		return "", err
 	}
 
 	macAddress, err := newLocalMacOSMACAddress()
@@ -336,11 +294,7 @@ func (lm *localMacOS) NewInstance(name string, imageID string, originPublicKey s
 		InitOriginPublicKey: strings.TrimSpace(originPublicKey),
 		PublicIP:            network.IPAddress,
 		MACAddress:          macAddress,
-		KernelPath:          kernelPath,
-		InitrdPath:          initrdPath,
-		CmdlinePath:         cmdlinePath,
 		RootDiskPath:        rootDiskPath,
-		BootISOPath:         bootISOPath,
 		Network:             network,
 	}
 	if _, err := lm.applyHostAgentVM(id, "configured", &vmConfig); err != nil {
@@ -614,53 +568,16 @@ func (lm *localMacOS) UploadLocalImage(ctx context.Context, imagePath string, im
 	if err := os.MkdirAll(imageDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create local image directory: %w", err)
 	}
-	kernelPath := ""
-	initrdPath := ""
-	cmdlinePath := ""
-	if source.kernel != "" {
-		kernelPath = filepath.Join(imageDir, localMacOSImageKernel)
-		initrdPath = filepath.Join(imageDir, localMacOSImageInitrd)
-		cmdlinePath = filepath.Join(imageDir, localMacOSImageCmdline)
-		if err := copyLocalMacOSFileWithProgress(ctx, source.kernel, kernelPath, "kernel", progress); err != nil {
-			return "", err
-		}
-		if err := copyLocalMacOSFileWithProgress(ctx, source.initrd, initrdPath, "initrd", progress); err != nil {
-			return "", err
-		}
-		if source.cmdline != "" {
-			if err := copyLocalMacOSFileWithProgress(ctx, source.cmdline, cmdlinePath, "cmdline", progress); err != nil {
-				return "", err
-			}
-		} else if err := os.WriteFile(cmdlinePath, []byte("console=hvc0\n"), 0644); err != nil {
-			return "", fmt.Errorf("failed to write default cmdline: %w", err)
-		}
-	}
-
-	bootISOPath := ""
-	if source.bootISO != "" {
-		bootISOPath = filepath.Join(imageDir, localMacOSImageBootISO)
-		if err := copyLocalMacOSFileWithProgress(ctx, source.bootISO, bootISOPath, "boot_iso", progress); err != nil {
-			return "", err
-		}
-	}
-
-	rootDiskPath := ""
-	if source.rootDisk != "" {
-		rootDiskPath = filepath.Join(imageDir, localMacOSImageRootDisk)
-		if err := copyLocalMacOSFileWithProgress(ctx, source.rootDisk, rootDiskPath, "root_disk", progress); err != nil {
-			return "", err
-		}
+	rootDiskPath := filepath.Join(imageDir, localMacOSImageRootDisk)
+	if err := copyLocalMacOSFileWithProgress(ctx, source.rootDisk, rootDiskPath, "root_disk", progress); err != nil {
+		return "", err
 	}
 
 	metadata := localMacOSImageMetadata{
 		ID:           imageID,
 		Name:         imageName,
 		Location:     localMacOSLocation,
-		KernelPath:   kernelPath,
-		InitrdPath:   initrdPath,
-		CmdlinePath:  cmdlinePath,
 		RootDiskPath: rootDiskPath,
-		BootISOPath:  bootISOPath,
 	}
 	if err := writeJSONFile(filepath.Join(imageDir, localMacOSMetadataFile), metadata); err != nil {
 		return "", err
@@ -1277,11 +1194,7 @@ func vmConfigToProto(config *localMacOSVMConfig) *hostagentpb.VMConfig {
 		InitOriginPublicKey: config.InitOriginPublicKey,
 		PublicIp:            config.PublicIP,
 		MacAddress:          config.MACAddress,
-		KernelPath:          config.KernelPath,
-		InitrdPath:          config.InitrdPath,
-		CmdlinePath:         config.CmdlinePath,
 		RootDiskPath:        config.RootDiskPath,
-		BootIsoPath:         config.BootISOPath,
 		MetadataIso:         config.MetadataISO,
 		ArtifactDir:         config.ArtifactDir,
 	}
@@ -1319,11 +1232,7 @@ func vmConfigFromProto(config *hostagentpb.VMConfig) localMacOSVMConfig {
 		InitOriginPublicKey: config.GetInitOriginPublicKey(),
 		PublicIP:            config.GetPublicIp(),
 		MACAddress:          config.GetMacAddress(),
-		KernelPath:          config.GetKernelPath(),
-		InitrdPath:          config.GetInitrdPath(),
-		CmdlinePath:         config.GetCmdlinePath(),
 		RootDiskPath:        config.GetRootDiskPath(),
-		BootISOPath:         config.GetBootIsoPath(),
 		MetadataISO:         config.GetMetadataIso(),
 	}
 	if network := config.GetNetwork(); network != nil {
@@ -1376,64 +1285,21 @@ func resolveLocalMacOSImageSource(imagePath string) (localMacOSImageSource, erro
 		return source, nil
 	}
 
-	if strings.HasSuffix(strings.ToLower(imagePath), ".iso") {
-		source := localMacOSImageSource{
-			bootISO:  imagePath,
-			rootDisk: firstExistingLocalMacOSPath(strings.TrimSuffix(imagePath, ".iso")+"-disk.img", strings.TrimSuffix(imagePath, ".iso")+"-root.raw"),
-		}
-		if err := validateLocalMacOSImageSource(source); err != nil {
-			return localMacOSImageSource{}, err
-		}
-		return source, nil
-	}
-
-	for _, suffix := range []string{"-kernel", "-initrd.img", "-cmdline"} {
-		if strings.HasSuffix(imagePath, suffix) {
-			imagePath = strings.TrimSuffix(imagePath, suffix)
-			break
-		}
-	}
-	source := localMacOSImageSource{
-		kernel:  imagePath + "-kernel",
-		initrd:  imagePath + "-initrd.img",
-		cmdline: imagePath + "-cmdline",
-	}
-	if err := validateLocalMacOSImageSource(source); err == nil {
-		source.rootDisk = firstExistingLocalMacOSPath(imagePath+"-disk.img", imagePath+"-root.raw")
-		return source, nil
-	}
-	return localMacOSImageSource{}, fmt.Errorf("could not find LinuxKit kernel/initrd files for image path '%s'", imagePath)
+	return localMacOSImageSource{}, fmt.Errorf("local_macos requires a unified Protos OS UEFI GPT .raw disk image (got %q)", imagePath)
 }
 
 func resolveLocalMacOSImageSourceInDir(dir string) (localMacOSImageSource, error) {
 	base := filepath.Join(dir, filepath.Base(dir))
+	candidates := []string{
+		filepath.Join(dir, localMacOSImageRootDisk),
+		base + "-root.raw",
+		base + ".raw",
+	}
+	if matches, err := filepath.Glob(filepath.Join(dir, "*.raw")); err == nil && len(matches) == 1 {
+		candidates = append(candidates, matches[0])
+	}
 	source := localMacOSImageSource{
-		bootISO: firstExistingLocalMacOSPath(
-			filepath.Join(dir, localMacOSImageBootISO),
-			base+"-efi-initrd.iso",
-			base+"-efi.iso",
-			base+".iso",
-		),
-		kernel: firstExistingLocalMacOSPath(
-			filepath.Join(dir, localMacOSImageKernel),
-			filepath.Join(dir, "vmlinux"),
-			base+"-kernel",
-		),
-		initrd: firstExistingLocalMacOSPath(
-			filepath.Join(dir, localMacOSImageInitrd),
-			filepath.Join(dir, "initrd"),
-			base+"-initrd.img",
-		),
-		cmdline: firstExistingLocalMacOSPath(
-			filepath.Join(dir, localMacOSImageCmdline),
-			base+"-cmdline",
-		),
-		rootDisk: firstExistingLocalMacOSPath(
-			filepath.Join(dir, localMacOSImageRootDisk),
-			filepath.Join(dir, "disk.img"),
-			base+"-disk.img",
-			base+"-root.raw",
-		),
+		rootDisk: firstExistingLocalMacOSPath(candidates...),
 	}
 	if err := validateLocalMacOSImageSource(source); err != nil {
 		return localMacOSImageSource{}, err
@@ -1442,37 +1308,13 @@ func resolveLocalMacOSImageSourceInDir(dir string) (localMacOSImageSource, error
 }
 
 func validateLocalMacOSImageSource(source localMacOSImageSource) error {
-	if source.bootISO == "" && !(source.rootDisk != "" && source.kernel == "" && source.initrd == "") {
-		if source.kernel == "" {
-			return fmt.Errorf("missing kernel file")
-		}
-		if source.initrd == "" {
-			return fmt.Errorf("missing initrd file")
-		}
+	if strings.TrimSpace(source.rootDisk) == "" {
+		return fmt.Errorf("missing unified UEFI GPT .raw root disk image")
 	}
-	for _, path := range []string{source.bootISO, source.kernel, source.initrd} {
-		if path == "" {
-			continue
-		}
-		if stat, err := os.Stat(path); err != nil {
-			return err
-		} else if stat.IsDir() {
-			return fmt.Errorf("image component '%s' is a directory", path)
-		}
-	}
-	if source.cmdline != "" {
-		if stat, err := os.Stat(source.cmdline); err != nil {
-			return err
-		} else if stat.IsDir() {
-			return fmt.Errorf("cmdline component '%s' is a directory", source.cmdline)
-		}
-	}
-	if source.rootDisk != "" {
-		if stat, err := os.Stat(source.rootDisk); err != nil {
-			return err
-		} else if stat.IsDir() {
-			return fmt.Errorf("root disk component '%s' is a directory", source.rootDisk)
-		}
+	if stat, err := os.Stat(source.rootDisk); err != nil {
+		return err
+	} else if stat.IsDir() {
+		return fmt.Errorf("root disk component '%s' is a directory", source.rootDisk)
 	}
 	return nil
 }

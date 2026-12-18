@@ -208,12 +208,13 @@ if [ -d "/usr/local/bin/gvisor-bin" ]; then
 fi
 install -m 0755 "$WASMTIME_BIN" "$ROOTFS/os/bin/wasmtime"
 
-# Bundle mkfs.btrfs + btrfs and any dynamic ELF loaders/libs needed by runtimes inside /os/lib via patchelf (no /usr tree!).
+# Bundle mkfs.btrfs + btrfs + cryptsetup and any dynamic ELF loaders/libs needed by runtimes inside /os/lib via patchelf (no /usr tree!).
 install -m 0755 "$(command -v mkfs.btrfs)" "$ROOTFS/os/bin/mkfs.btrfs"
 install -m 0755 "$(command -v btrfs)" "$ROOTFS/os/bin/btrfs"
+install -m 0755 "$(command -v cryptsetup)" "$ROOTFS/os/bin/cryptsetup"
 
 declare -A COPIED_INTERP=()
-for bin in "$ROOTFS/os/bin/mkfs.btrfs" "$ROOTFS/os/bin/btrfs" "$ROOTFS/os/bin/runsc" "$ROOTFS/os/bin/wasmtime"; do
+for bin in "$ROOTFS/os/bin/mkfs.btrfs" "$ROOTFS/os/bin/btrfs" "$ROOTFS/os/bin/cryptsetup" "$ROOTFS/os/bin/runsc" "$ROOTFS/os/bin/wasmtime"; do
   interp="$(patchelf --print-interpreter "$bin" 2>/dev/null || true)"
   if [ -z "$interp" ]; then
     continue
@@ -258,12 +259,14 @@ ln -s /os/certs/ca-certificates.crt "$ROOTFS/etc/ssl/certs/ca-certificates.crt"
 ln -s /run/resolv.conf "$ROOTFS/etc/resolv.conf"
 ln -s /os/kernel/modules "$ROOTFS/lib/modules"
 
-# Extract runtime kernel modules (Btrfs, FAT32 ESP, ISO9660, WireGuard, nftables, NICs, TPM2, KVM).
+# Extract runtime kernel modules (Btrfs, FAT32 ESP, ISO9660, WireGuard, nftables, dm-crypt, NICs, TPM2, KVM).
 RUNTIME_MODS=(
   crc32c_generic crc32c_intel xxhash_generic blake2b_generic zstd_compress zstd_decompress
   btrfs efivarfs vfat nls_cp437 nls_iso8859_1 nls_ascii nls_utf8 iso9660 overlay
+  cryptd aes_ti aes_ce_cipher aes_ce_blk aes_neon_blk sha256_arm64 aesni_intel sha256_ssse3
+  xts essiv algif_skcipher algif_hash algif_aead dm-crypt
   virtio_net e1000 e1000e igb ixgbe r8169
-  wireguard veth tun tap nf_tables nft_nat nft_ct ip_tables ip6_tables
+  wireguard veth tun tap nf_tables nft_nat nft_ct nft_reject nft_reject_inet nft_reject_ipv4 nft_reject_ipv6 ip_tables ip6_tables
   softdog iTCO_wdt tpm_tis tpm_crb kvm kvm_intel kvm_amd
   evdev button gpio_keys
   virtio_rng virtio_balloon virtio_vsock vmw_vsock_virtio_transport

@@ -758,11 +758,7 @@ type vmManifest struct {
 	MACAddress          string          `json:"mac_address"`
 	Status              string          `json:"status"`
 	PID                 int             `json:"pid,omitempty"`
-	KernelPath          string          `json:"kernel_path"`
-	InitrdPath          string          `json:"initrd_path"`
-	CmdlinePath         string          `json:"cmdline_path"`
 	RootDiskPath        string          `json:"root_disk_path,omitempty"`
-	BootISOPath         string          `json:"boot_iso_path,omitempty"`
 	MetadataISO         string          `json:"metadata_iso,omitempty"`
 	Network             vmNetworkConfig `json:"network,omitempty"`
 	Volumes             []vmVolume      `json:"volumes,omitempty"`
@@ -955,11 +951,7 @@ func manifestFromProto(config *hostagentpb.VMConfig) vmManifest {
 		InitOriginPublicKey: strings.TrimSpace(config.GetInitOriginPublicKey()),
 		PublicIP:            strings.TrimSpace(config.GetPublicIp()),
 		MACAddress:          strings.TrimSpace(config.GetMacAddress()),
-		KernelPath:          strings.TrimSpace(config.GetKernelPath()),
-		InitrdPath:          strings.TrimSpace(config.GetInitrdPath()),
-		CmdlinePath:         strings.TrimSpace(config.GetCmdlinePath()),
 		RootDiskPath:        strings.TrimSpace(config.GetRootDiskPath()),
-		BootISOPath:         strings.TrimSpace(config.GetBootIsoPath()),
 		MetadataISO:         strings.TrimSpace(config.GetMetadataIso()),
 	}
 	if network := config.GetNetwork(); network != nil {
@@ -997,11 +989,7 @@ func protoFromManifest(manifestPath string, manifest vmManifest) *hostagentpb.VM
 		InitOriginPublicKey: manifest.InitOriginPublicKey,
 		PublicIp:            manifest.PublicIP,
 		MacAddress:          manifest.MACAddress,
-		KernelPath:          manifest.KernelPath,
-		InitrdPath:          manifest.InitrdPath,
-		CmdlinePath:         manifest.CmdlinePath,
 		RootDiskPath:        manifest.RootDiskPath,
-		BootIsoPath:         manifest.BootISOPath,
 		MetadataIso:         manifest.MetadataISO,
 		ArtifactDir:         filepath.Dir(manifestPath),
 	}

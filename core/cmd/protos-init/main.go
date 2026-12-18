@@ -49,7 +49,25 @@ var runtimeModules = []string{
 	"nf_tables",
 	"nft_nat",
 	"nft_ct",
+	"nft_reject",
+	"nft_reject_inet",
+	"nft_reject_ipv4",
+	"nft_reject_ipv6",
 	"overlay",
+	"cryptd",
+	"aes_ti",
+	"aes_ce_cipher",
+	"aes_ce_blk",
+	"aes_neon_blk",
+	"sha256_arm64",
+	"aesni_intel",
+	"sha256_ssse3",
+	"xts",
+	"essiv",
+	"algif_skcipher",
+	"algif_hash",
+	"algif_aead",
+	"dm_crypt",
 	"softdog",
 	"iTCO_wdt",
 	"evdev",
@@ -127,7 +145,7 @@ func main() {
 	logger.printf("OS version=%q arch=%q profile=%q slot=%s",
 		manifest.Version, manifest.Arch, params.Profile, params.Slot)
 
-	stateEncrypted, stateFS, err := hostinit.MountStatePartition(logger.printf)
+	stateEncrypted, stateFS, err := hostinit.MountStatePartition(params.StateEncrypt, logger.printf)
 	if err != nil {
 		fatalReboot(logger, "mount persistent state: %v", err)
 	}
@@ -171,6 +189,7 @@ func main() {
 			supervisor.StopAll(8 * time.Second)
 			unix.Sync()
 			_ = unix.Unmount(hostinit.StateMountPoint, 0)
+			hostinit.CloseLUKSState(logger.printf)
 			unix.Sync()
 			cmd := unix.LINUX_REBOOT_CMD_RESTART
 			if mode == "poweroff" {

@@ -54,6 +54,7 @@ func main() {
 			cmdInstance,
 			cmdRoute,
 			cmdInspect,
+			cmdOS,
 			cmdRelease,
 			cmdDvc,
 			cmdTask,

@@ -229,3 +229,36 @@ func TestWriteJSONFileReplacesExistingFileAtomically(t *testing.T) {
 		t.Fatalf("mode = %v, want 0600", mode)
 	}
 }
+
+func TestResolveLocalMacOSImageSourceAcceptsUnifiedRawAndRejectsLegacy(t *testing.T) {
+	dir := t.TempDir()
+	rawPath := filepath.Join(dir, "protos-0.1.0-arm64.raw")
+	if err := os.WriteFile(rawPath, []byte("fake-gpt-raw"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	src, err := resolveLocalMacOSImageSource(rawPath)
+	if err != nil {
+		t.Fatalf("expected .raw image to resolve: %v", err)
+	}
+	if src.rootDisk != rawPath {
+		t.Fatalf("rootDisk = %q, want %q", src.rootDisk, rawPath)
+	}
+
+	dirSrc, err := resolveLocalMacOSImageSource(dir)
+	if err != nil || dirSrc.rootDisk != rawPath {
+		t.Fatalf("expected directory with single .raw image to resolve, got %+v err=%v", dirSrc, err)
+	}
+
+	isoPath := filepath.Join(dir, "legacy-efi.iso")
+	_ = os.WriteFile(isoPath, []byte("iso"), 0644)
+	if _, err := resolveLocalMacOSImageSource(isoPath); err == nil {
+		t.Fatalf("expected legacy .iso image to be rejected")
+	}
+
+	kernelPath := filepath.Join(dir, "linuxkit-kernel")
+	_ = os.WriteFile(kernelPath, []byte("kern"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "linuxkit-initrd.img"), []byte("initrd"), 0644)
+	if _, err := resolveLocalMacOSImageSource(kernelPath); err == nil {
+		t.Fatalf("expected legacy LinuxKit kernel/initrd bundle to be rejected")
+	}
+}

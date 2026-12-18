@@ -101,6 +101,7 @@ type Store struct {
 	chunksDir   string
 	indicesDir  string
 	releasesDir string
+	ukisDir     string
 }
 
 func NewStore(root string) (*Store, error) {
@@ -112,8 +113,9 @@ func NewStore(root string) (*Store, error) {
 		chunksDir:   filepath.Join(root, "chunks"),
 		indicesDir:  filepath.Join(root, "indices"),
 		releasesDir: filepath.Join(root, "releases"),
+		ukisDir:     filepath.Join(root, "ukis"),
 	}
-	for _, d := range []string{s.chunksDir, s.indicesDir, s.releasesDir} {
+	for _, d := range []string{s.chunksDir, s.indicesDir, s.releasesDir, s.ukisDir} {
 		if err := os.MkdirAll(d, 0755); err != nil {
 			return nil, fmt.Errorf("mkdir %s: %w", d, err)
 		}
@@ -132,6 +134,46 @@ func (s *Store) indexPath(hash [32]byte) string {
 
 func (s *Store) releasePath(arch, version string) string {
 	return filepath.Join(s.releasesDir, fmt.Sprintf("%s-%s.json", arch, version))
+}
+
+func (s *Store) UKIPath(arch, version string) string {
+	return filepath.Join(s.ukisDir, fmt.Sprintf("%s-%s.efi", strings.TrimSpace(arch), strings.TrimSpace(version)))
+}
+
+// PutUKI atomically persists a verified UKI binary under ukis/<arch>-<version>.efi
+// so an upgraded node can immediately re-seed its active release to peers after reboot
+// without remounting PROTOS-ESP.
+func (s *Store) PutUKI(arch, version string, data []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := os.MkdirAll(s.ukisDir, 0755); err != nil {
+		return err
+	}
+	p := s.UKIPath(arch, version)
+	tmp := fmt.Sprintf("%s.tmp.%d", p, os.Getpid())
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 func (s *Store) HasChunk(hash [32]byte) bool {

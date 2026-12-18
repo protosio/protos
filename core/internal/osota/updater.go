@@ -203,6 +203,11 @@ func StageDeltaUpdate(ctx context.Context, opts StageOptions) (StageResult, erro
 	if got := blake3.Sum256(ukiBuf); got != wantUKIB3 {
 		return StageResult{}, fmt.Errorf("reassembled UKI BLAKE3 mismatch: got %x want %x", got[:8], wantUKIB3[:8])
 	}
+	// Persist verified UKI binary in LocalStore so after rebooting into this slot
+	// the node can immediately re-seed the full OS release (slot + UKI) to peers.
+	if err := opts.LocalStore.PutUKI(sr.Manifest.Arch, sr.Manifest.Version, ukiBuf); err != nil {
+		logf("warn: cache verified UKI for post-reboot P2P re-seeding: %v", err)
+	}
 
 	// 5. Stream coalesced CopyFromActive + delta SlotData + verified UKI to HostInit.StageOSUpdate.
 	stream, err := opts.OpenStageStream(ctx)

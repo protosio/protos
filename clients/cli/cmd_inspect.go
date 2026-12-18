@@ -375,6 +375,14 @@ func printRuntimeState(instance string, state *pbApic.RuntimeState) {
 	}
 	fmt.Printf("State Providers: %s\n", emptyDefault(strings.Join(state.GetStateProviders(), ","), "none"))
 	fmt.Printf("Routed Peers: %s\n", emptyDefault(strings.Join(state.GetRoutedPeers(), ","), "none"))
+	if state.GetOsVersion() != "" || state.GetOsActiveSlot() != "" {
+		fmt.Printf("OS: version=%s slot=%s committed=%t verity=%s\n",
+			emptyDefault(state.GetOsVersion(), "n/a"),
+			emptyDefault(state.GetOsActiveSlot(), "n/a"),
+			state.GetOsBootCommitted(),
+			emptyDefault(shortValue(state.GetOsVerityRootHash(), 16), "n/a"),
+		)
+	}
 	printRuntimePeerStatuses(state.GetPeerStatuses())
 	printRuntimeCompatibility(state.GetCompatibility())
 	printRuntimeTrace(state.GetContentSyncTrace())
